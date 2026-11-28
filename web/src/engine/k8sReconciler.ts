@@ -776,7 +776,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'configmap',
       namespace: entry.parsed.namespace,
-      position: [4.25, 0.6, -3.2 - idx * 2.0],
+      position: [4.55, 0.6, -2.55 - idx * 2.0],
       health,
       metrics: brokenPort
         ? 'ParseError'
@@ -972,7 +972,7 @@ export function reconcileCluster(
     }
 
     const zBase = depCount <= 1 ? -0.55 : idx === 0 ? -1.0 : 2.7 + (idx - 1) * 2.5
-    const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -0.2 : 3.6 + (idx - 1) * 2.5
+    const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -0.75 : 3.6 + (idx - 1) * 2.5
     const rsHash = hashShort(`${imageFull}|${JSON.stringify(templateLabels)}`)
     const rsNodeId = `rs-${entry.manifest.id}`
     const rsName = `${entry.parsed.name}-${rsHash}`
@@ -1084,7 +1084,7 @@ export function reconcileCluster(
         name: rsName,
         kind: 'replicaset',
         namespace: entry.parsed.namespace,
-        position: [4.25, 0.7, rsZ],
+        position: [3.95, 0.7, rsZ],
         health: depHealth,
         replicas: `${readyPodsCount}/${effectiveReplicas}`,
         imageTag,
@@ -1208,7 +1208,7 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = svcCount <= 1 ? 1.55 : 0.6 + idx * 2.4
+    const zPos = svcCount <= 1 ? 1.55 : Number((0.45 + idx * 2.75).toFixed(2))
     const health: ResourceHealth =
       readyTargets.length === 0
         ? 'degraded'
@@ -1301,7 +1301,8 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = ingCount <= 1 ? 2.45 : 1.0 + idx * 2.4
+    const xPos = ingCount <= 1 ? -4.55 : Number(Math.min(-3.4, -4.35 + idx * 0.35).toFixed(2))
+    const zPos = ingCount <= 1 ? 2.45 : Number((1.75 + idx * 2.25).toFixed(2))
     const health: ResourceHealth =
       missingServices.length > 0 || backendTargets.length === 0
         ? 'degraded'
@@ -1315,7 +1316,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'ingress',
       namespace: entry.parsed.namespace,
-      position: [-4.55, 0.7, zPos],
+      position: [xPos, 0.7, zPos],
       health,
       metrics: hostList[0] ?? 'HTTP :80',
       summary:
