@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LAB_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+CLUSTER_NAME="k8s-gitops-lab"
+
+for tool in docker k3d kubectl; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "[ERROR] '$tool' 이 필요합니다. 먼저 ./lab/scripts/install-tools.sh 를 실행하세요." >&2
+    exit 1
+  fi
+done
+
+if ! docker info >/dev/null 2>&1; then
+  echo "[ERROR] Docker 데몬이 실행 중이 아닙니다. Docker Desktop을 먼저 켜주세요." >&2
+  exit 1
+fi
+
+if k3d cluster list | awk 'NR>1 {print $1}' | grep -qx "$CLUSTER_NAME"; then
+  echo "[INFO] 클러스터 '$CLUSTER_NAME' 이 이미 존재합니다. kubeconfig만 갱신합니다."
+  k3d kubeconfig merge "$CLUSTER_NAME" --kubeconfig-switch-context
+else
+  echo "[STEP 1] k3d 클러스터 생성 ($CLUSTER_NAME)..."
+  k3d cluster create --config "$LAB_DIR/cluster/k3d-config.yaml"
+fi
+
+echo "[STEP 2] Argo CD 네임스페이스 및 최신 안정 매니페스트 설치..."
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+echo "[STEP 3] Argo CD 핵심 컴포넌트 준비 대기..."
+kubectl rollout status deployment/argocd-server -n argocd --timeout=180s
+kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=180s
+kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=180s
+
+echo ""
+echo "=== 준비 완료 (웹페이지 없이 CLI로 제어 가능) ==="
+echo "- 클러스터 확인: kubectl get nodes"
+echo "- TUI 모니터링 : k9s"
+echo "- 초기 비밀번호: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"

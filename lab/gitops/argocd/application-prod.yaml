@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    # GitHub 또는 로컬 Gitea 저장소 URL로 변경한 뒤 적용하세요.
+    repoURL: https://github.com/YOUR_USERNAME/k8s-gitops-visualizer.git
+    targetRevision: HEAD
+    path: lab/gitops/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
