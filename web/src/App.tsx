@@ -11,22 +11,41 @@ export function App() {
     stepIndex,
     selectedNodeId,
     isPlaying,
+    playbackSpeed,
+    layers,
+    cameraPreset,
+    cameraNonce,
+    sandboxOverride,
     selectNode,
     nextStep,
     prevStep,
     togglePlaying,
+    setCameraPreset,
+    setLeftOpen,
+    setRightOpen,
   } = useClusterStore()
 
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
 
+  const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
+  const effectiveEdges = sandboxOverride?.edges ?? currentStep.edges
+
+  useEffect(() => {
+    if (window.innerWidth < 1024) {
+      setLeftOpen(false)
+      setRightOpen(false)
+    }
+  }, [setLeftOpen, setRightOpen])
+
   useEffect(() => {
     if (!isPlaying) return
+    const intervalMs = Math.round(3200 / playbackSpeed)
     const timer = window.setInterval(() => {
       nextStep()
-    }, 3200)
+    }, intervalMs)
     return () => window.clearInterval(timer)
-  }, [isPlaying, nextStep])
+  }, [isPlaying, playbackSpeed, nextStep])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -36,18 +55,25 @@ export function App() {
       else if (e.key === ' ') {
         e.preventDefault()
         togglePlaying()
-      }
+      } else if (e.key === '1') setCameraPreset('iso')
+      else if (e.key === '2') setCameraPreset('top')
+      else if (e.key === '3') setCameraPreset('control')
+      else if (e.key === '4') setCameraPreset('workloads')
+      else if (e.key === 'Escape') selectNode(null)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [nextStep, prevStep, togglePlaying])
+  }, [nextStep, prevStep, togglePlaying, setCameraPreset, selectNode])
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#080c14]">
+    <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
       <ClusterScene
-        nodes={currentStep.nodes}
-        edges={currentStep.edges}
+        nodes={effectiveNodes}
+        edges={effectiveEdges}
         selectedNodeId={selectedNodeId}
+        layers={layers}
+        cameraPreset={cameraPreset}
+        cameraNonce={cameraNonce}
         onSelectNode={selectNode}
       />
       <ControlPanel />
