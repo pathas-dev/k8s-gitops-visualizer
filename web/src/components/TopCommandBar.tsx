@@ -3,6 +3,7 @@ import {
   BookOpen,
   Box,
   GitBranch,
+  HelpCircle,
   PanelLeft,
   PanelRight,
   PlayCircle,
@@ -87,7 +88,7 @@ export function TopCommandBar() {
     clearImportError,
   } = useClusterStore()
 
-  const { manifests, runtime } = useSimulationStore()
+  const { templateId, manifests, runtime, openTour } = useSimulationStore()
   const simReconciled = useMemo(
     () => reconcileCluster(manifests, runtime),
     [manifests, runtime],
@@ -316,6 +317,21 @@ export function TopCommandBar() {
                   <span className="hidden sm:inline">스냅샷</span>
                 </button>
               </>
+            )}
+
+            {activeView === 'simulation' && (
+              <button
+                type="button"
+                onClick={() =>
+                  openTour(templateId === 'empty' && manifests.length === 0 ? 'empty' : 'main')
+                }
+                className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[#49b3f2]/50 hover:bg-[var(--bg-elevated)] hover:text-[#7cc4f5] cursor-pointer"
+                title="시뮬레이션 사용 가이드 다시 보기"
+                aria-label="시뮬레이션 사용 가이드"
+              >
+                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#49b3f2]" />
+                <span className="hidden 2xl:inline">가이드</span>
+              </button>
             )}
 
             <button

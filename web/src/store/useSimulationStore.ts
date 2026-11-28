@@ -1,6 +1,7 @@
 import * as yaml from 'js-yaml'
 import { create } from 'zustand'
 import {
+  STARTER_TEMPLATES,
   buildStarterTemplate,
   createDefaultManifest,
   parseManifestYaml,
@@ -15,6 +16,31 @@ import {
 } from '../engine/k8sReconciler'
 import type { ClusterNode } from '../types/topology'
 
+export type TourKind = 'main' | 'empty'
+
+const TOUR_STORAGE_KEYS: Record<TourKind, string> = {
+  main: 'k8s-viz-tour-main-v1',
+  empty: 'k8s-viz-tour-empty-v1',
+}
+
+export function hasSeenTour(kind: TourKind): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(TOUR_STORAGE_KEYS[kind]) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markTourSeen(kind: TourKind): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(TOUR_STORAGE_KEYS[kind], '1')
+    }
+  } catch {
+    // Ignore storage errors in private browsing or restricted sandboxes.
+  }
+}
+
 interface SimulationStoreState {
   templateId: StarterTemplateId
   sessionSeq: number
@@ -25,8 +51,11 @@ interface SimulationStoreState {
   wireNotice: string | null
   events: string[]
   lastCurl: CurlTraceResult | null
+  activeTour: TourKind | null
+  tourStepIndex: number
 
   loadTemplate: (id: StarterTemplateId) => void
+  importTemplateIntoCurrent: (id: StarterTemplateId) => void
   addResource: (kind: SimResourceKind) => void
   addRawManifest: (rawYaml: string, label?: string) => void
   importScenarioManifests: (nodes: ClusterNode[], scenarioTitle: string) => void
@@ -42,6 +71,10 @@ interface SimulationStoreState {
   killPod: (podNodeId: string, isManagedByDeployment: boolean) => void
   saveGitBaseline: () => void
   runArgoSelfHeal: () => void
+  openTour: (kind: TourKind) => void
+  closeTour: (markSeen?: boolean) => void
+  nextTourStep: (totalSteps: number) => void
+  prevTourStep: () => void
 }
 
 function tsNow(): string {
@@ -70,6 +103,8 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
     `${tsNow()} cluster: "기본 웹앱" 템플릿이 로드되었습니다 (Ingress → Service → Deployment · 2 Pods).`,
   ],
   lastCurl: null,
+  activeTour: null,
+  tourStepIndex: 0,
 
   loadTemplate: (id) => {
     const nextManifests = buildStarterTemplate(id)
@@ -78,17 +113,69 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       return p.ok && p.kind === 'deployment'
     })
     const first = dep ?? nextManifests[0]
-    set((s) => ({
-      templateId: id,
-      sessionSeq: s.sessionSeq + 1,
-      manifests: nextManifests,
-      runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
-      selectedNodeId: first ? `m-${first.id}` : null,
-      wiringFromManifestId: null,
-      wireNotice: null,
-      lastCurl: null,
-      events: appendLog(s.events, `template: "${id}" 구성으로 초기화했습니다 (${nextManifests.length} manifests).`),
-    }))
+    set((s) => {
+      let nextTour = s.activeTour
+      let nextTourStep = s.tourStepIndex
+
+      if (id === 'empty') {
+        if (s.activeTour === 'main') {
+          markTourSeen('main')
+        }
+        nextTour = !hasSeenTour('empty') ? 'empty' : null
+        nextTourStep = 0
+      } else if (s.activeTour === 'empty') {
+        markTourSeen('empty')
+        nextTour = null
+        nextTourStep = 0
+      }
+
+      return {
+        templateId: id,
+        sessionSeq: s.sessionSeq + 1,
+        manifests: nextManifests,
+        runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
+        selectedNodeId: first ? `m-${first.id}` : null,
+        wiringFromManifestId: null,
+        wireNotice: null,
+        lastCurl: null,
+        activeTour: nextTour,
+        tourStepIndex: nextTourStep,
+        events: appendLog(
+          s.events,
+          `template: "${id}" 구성으로 초기화했습니다 (${nextManifests.length} manifests).`,
+        ),
+      }
+    })
+  },
+
+  importTemplateIntoCurrent: (id) => {
+    const nextManifests = buildStarterTemplate(id)
+    const tplLabel = STARTER_TEMPLATES.find((t) => t.id === id)?.label ?? id
+    const dep = nextManifests.find((m) => {
+      const p = parseManifestYaml(m.yaml)
+      return p.ok && p.kind === 'deployment'
+    })
+    const first = dep ?? nextManifests[0]
+    set((s) => {
+      if (s.activeTour === 'empty') {
+        markTourSeen('empty')
+      }
+      return {
+        sessionSeq: s.sessionSeq + 1,
+        manifests: nextManifests,
+        runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
+        selectedNodeId: first ? `m-${first.id}` : null,
+        wiringFromManifestId: null,
+        wireNotice: `"${tplLabel}" 구성을 현재 클러스터 작업 공간으로 가져왔습니다.`,
+        lastCurl: null,
+        activeTour: s.activeTour === 'empty' ? null : s.activeTour,
+        tourStepIndex: s.activeTour === 'empty' ? 0 : s.tourStepIndex,
+        events: appendLog(
+          s.events,
+          `import: "${tplLabel}" 구성을 현재 클러스터 작업 공간으로 불러왔습니다 (${nextManifests.length} manifests).`,
+        ),
+      }
+    })
   },
 
   addResource: (kind) => {
@@ -101,6 +188,8 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       selectedNodeId: `m-${created.id}`,
       wiringFromManifestId: null,
       wireNotice: null,
+      tourStepIndex:
+        s.activeTour === 'empty' && s.tourStepIndex === 0 ? 1 : s.tourStepIndex,
       events: appendLog(s.events, `kubectl apply: ${label} 리소스를 추가했습니다.`),
     }))
   },
@@ -373,4 +462,27 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       }
     })
   },
+
+  openTour: (kind) => set({ activeTour: kind, tourStepIndex: 0 }),
+
+  closeTour: (markSeen = true) => {
+    const current = get().activeTour
+    if (markSeen && current) {
+      markTourSeen(current)
+    }
+    set({ activeTour: null, tourStepIndex: 0 })
+  },
+
+  nextTourStep: (totalSteps) => {
+    const s = get()
+    if (s.tourStepIndex + 1 >= totalSteps) {
+      if (s.activeTour) markTourSeen(s.activeTour)
+      set({ activeTour: null, tourStepIndex: 0 })
+      return
+    }
+    set({ tourStepIndex: s.tourStepIndex + 1 })
+  },
+
+  prevTourStep: () =>
+    set((s) => ({ tourStepIndex: Math.max(0, s.tourStepIndex - 1) })),
 }))

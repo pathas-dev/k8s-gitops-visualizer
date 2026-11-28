@@ -128,3 +128,30 @@
 .yaml-punct {
   color: oklch(0.60 0.015 245);
 }
+
+@keyframes tour-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(73, 179, 242, 0.35),
+      0 0 22px rgba(73, 179, 242, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(73, 179, 242, 0.16),
+      0 0 32px rgba(73, 179, 242, 0.55);
+  }
+}
+
+.tour-spotlight-ring {
+  animation: tour-pulse 2s var(--ease-architectural) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spotlight-ring {
+    animation: none;
+    box-shadow:
+      0 0 0 2px rgba(73, 179, 242, 0.4),
+      0 0 18px rgba(73, 179, 242, 0.25);
+  }
+}

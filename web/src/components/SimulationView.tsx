@@ -25,9 +25,10 @@ import {
   type SimResourceKind,
 } from '../engine/k8sReconciler'
 import { useClusterStore } from '../store/useClusterStore'
-import { useSimulationStore } from '../store/useSimulationStore'
+import { hasSeenTour, useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceHealth } from '../types/topology'
 import { ClusterScene } from './ClusterScene'
+import { SimulationTour } from './SimulationTour'
 import { YamlCode } from './YamlCode'
 import { YamlEditor } from './YamlEditor'
 
@@ -83,6 +84,7 @@ export function SimulationView() {
     events,
     lastCurl,
     loadTemplate,
+    importTemplateIntoCurrent,
     addResource,
     removeManifest,
     applyManifestYaml,
@@ -96,7 +98,14 @@ export function SimulationView() {
     killPod,
     saveGitBaseline,
     runArgoSelfHeal,
+    openTour,
   } = useSimulationStore()
+
+  useEffect(() => {
+    if (!hasSeenTour('main') && !useSimulationStore.getState().activeTour) {
+      openTour('main')
+    }
+  }, [openTour])
 
   const reconciled = useMemo(
     () => reconcileCluster(manifests, runtime),
@@ -178,7 +187,7 @@ export function SimulationView() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `k8s-sim-${templateId}.yaml`
+    link.download = `k8s-sim-${templateId === 'empty' && manifests.length > 0 ? 'custom' : templateId}.yaml`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -207,7 +216,7 @@ export function SimulationView() {
   return (
     <>
       {/* 3D Topology Canvas */}
-      <div className={canvasViewportClass}>
+      <div className={canvasViewportClass} data-tour="sim-canvas">
         <ClusterScene
           nodes={reconciled.nodes}
           edges={reconciled.edges}
@@ -226,11 +235,12 @@ export function SimulationView() {
                 빈 클러스터가 준비되었습니다
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                좌측 팔레트에서 Ingress, Service, Deployment 등을 추가해 직접 연결하거나 스타터 템플릿을 선택해 보세요.
+                좌측 팔레트에서 Ingress, Service, Deployment 등을 추가해 직접 연결하거나 기본 웹앱 구성을 바로 불러와 수정할 수 있습니다.
               </p>
               <button
                 type="button"
-                onClick={() => loadTemplate('basic-web')}
+                data-tour="empty-import-basic"
+                onClick={() => importTemplateIntoCurrent('basic-web')}
                 className="mt-3 rounded border border-[#49b3f2]/45 bg-[#49b3f2]/15 px-3 py-1.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/25 cursor-pointer"
               >
                 기본 웹앱 불러오기
@@ -307,6 +317,7 @@ export function SimulationView() {
                 <button
                   key={tpl.id}
                   type="button"
+                  data-tour={tpl.id === 'empty' ? 'tpl-empty' : undefined}
                   onClick={() => loadTemplate(tpl.id)}
                   title={tpl.description}
                   className={`rounded border px-2 py-1.5 text-left text-[11px] font-medium transition cursor-pointer ${
@@ -323,7 +334,7 @@ export function SimulationView() {
         </div>
 
         {/* Add Resource Palette */}
-        <div className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
+        <div data-tour="sim-palette" className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
           <div className="font-mono-tech mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
             리소스 추가
           </div>
@@ -343,94 +354,96 @@ export function SimulationView() {
         </div>
 
         {/* Active Manifests List */}
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
-          <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-            Cluster Manifests ({manifests.length})
-          </span>
-          <span className="font-mono-tech text-[9.5px] text-[var(--ink-muted)]">
-            클릭 선택 / 연결
-          </span>
-        </div>
+        <div data-tour="sim-manifest-list" className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
+            <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+              Cluster Manifests ({manifests.length})
+            </span>
+            <span className="font-mono-tech text-[9.5px] text-[var(--ink-muted)]">
+              클릭 선택 / 연결
+            </span>
+          </div>
 
-        <div className="hud-scroll min-h-0 flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
-          {manifests.map((m) => {
-            const parsed = parseManifestYaml(m.yaml)
-            const nodeId = parsed.ok ? `m-${m.id}` : `err-${m.id}`
-            const matchedNode = reconciled.nodes.find((n) => n.id === nodeId)
-            const health = matchedNode?.health ?? 'degraded'
-            const isSelected = activeManifestId === m.id
-            const isWiringSource = wiringFromManifestId === m.id
+          <div className="hud-scroll min-h-0 flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+            {manifests.map((m) => {
+              const parsed = parseManifestYaml(m.yaml)
+              const nodeId = parsed.ok ? `m-${m.id}` : `err-${m.id}`
+              const matchedNode = reconciled.nodes.find((n) => n.id === nodeId)
+              const health = matchedNode?.health ?? 'degraded'
+              const isSelected = activeManifestId === m.id
+              const isWiringSource = wiringFromManifestId === m.id
 
-            return (
-              <div
-                key={m.id}
-                onClick={() => {
-                  if (wiringFromManifestId) {
-                    if (wiringFromManifestId === m.id) cancelWiring()
-                    else completeWiring(m.id)
-                    return
-                  }
-                  selectNode(nodeId)
-                  if (window.innerWidth < 1024) setLeftOpen(false)
-                }}
-                className={`relative flex items-center justify-between gap-2 px-3.5 py-2 transition cursor-pointer ${
-                  isWiringSource
-                    ? 'bg-[#49b3f2]/15'
-                    : isSelected
-                      ? 'bg-[var(--bg-elevated)]/85'
-                      : 'hover:bg-[var(--bg-elevated)]/45'
-                }`}
-              >
-                {isSelected && (
-                  <span className="absolute inset-y-0 left-0 w-0.5 bg-[#49b3f2]" />
-                )}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: HEALTH_STYLE[health].dot }}
-                    />
-                    <span className="font-mono-tech text-[9.5px] uppercase text-[var(--ink-muted)]">
-                      {parsed.ok ? parsed.rawKind : 'YAML Error'}
-                    </span>
-                  </div>
-                  <div className="truncate text-xs font-medium text-[var(--ink-primary)]">
-                    {parsed.ok ? parsed.name : m.id}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
+              return (
+                <div
+                  key={m.id}
+                  onClick={() => {
+                    if (wiringFromManifestId) {
                       if (wiringFromManifestId === m.id) cancelWiring()
-                      else startWiring(m.id)
-                    }}
-                    title="다른 리소스와 연결"
-                    className={`rounded p-1 transition cursor-pointer ${
-                      isWiringSource
-                        ? 'bg-[#49b3f2]/25 text-[#7cc4f5]'
-                        : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[#49b3f2]'
-                    }`}
-                  >
-                    <Link2 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      removeManifest(m.id)
-                    }}
-                    title="리소스 삭제"
-                    className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#ea5b65]/15 hover:text-[#ea5b65] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                      else completeWiring(m.id)
+                      return
+                    }
+                    selectNode(nodeId)
+                    if (window.innerWidth < 1024) setLeftOpen(false)
+                  }}
+                  className={`relative flex items-center justify-between gap-2 px-3.5 py-2 transition cursor-pointer ${
+                    isWiringSource
+                      ? 'bg-[#49b3f2]/15'
+                      : isSelected
+                        ? 'bg-[var(--bg-elevated)]/85'
+                        : 'hover:bg-[var(--bg-elevated)]/45'
+                  }`}
+                >
+                  {isSelected && (
+                    <span className="absolute inset-y-0 left-0 w-0.5 bg-[#49b3f2]" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: HEALTH_STYLE[health].dot }}
+                      />
+                      <span className="font-mono-tech text-[9.5px] uppercase text-[var(--ink-muted)]">
+                        {parsed.ok ? parsed.rawKind : 'YAML Error'}
+                      </span>
+                    </div>
+                    <div className="truncate text-xs font-medium text-[var(--ink-primary)]">
+                      {parsed.ok ? parsed.name : m.id}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (wiringFromManifestId === m.id) cancelWiring()
+                        else startWiring(m.id)
+                      }}
+                      title="다른 리소스와 연결"
+                      className={`rounded p-1 transition cursor-pointer ${
+                        isWiringSource
+                          ? 'bg-[#49b3f2]/25 text-[#7cc4f5]'
+                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[#49b3f2]'
+                      }`}
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        removeManifest(m.id)
+                      }}
+                      title="리소스 삭제"
+                      className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#ea5b65]/15 hover:text-[#ea5b65] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
 
         {/* Live Diagnostics Footer */}
@@ -465,6 +478,7 @@ export function SimulationView() {
 
       {/* Bottom Live Experiment & Console Dock */}
       <section
+        data-tour="sim-dock"
         className={`rail-surface fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3 shadow-2xl transition-all duration-200 ${dockDesktopBounds}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -588,6 +602,7 @@ export function SimulationView() {
       )}
 
       <aside
+        data-tour="sim-editor"
         className={`rail-surface fixed bottom-0 right-0 top-13 z-[28] flex w-[24rem] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
           rightOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
@@ -746,6 +761,8 @@ export function SimulationView() {
           </ul>
         </div>
       </aside>
+
+      <SimulationTour />
     </>
   )
 }
