@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Dual-Mode 3D Kubernetes & GitOps Visualizer and Terminal-First Local k3d + Argo CD Lab",
+  "packageManager": "pnpm@12.10.1",
   "scripts": {
     "dev": "pnpm --dir web dev",
     "build": "pnpm --dir web build",
