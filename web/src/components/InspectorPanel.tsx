@@ -101,14 +101,14 @@ export function InspectorPanel() {
       {/* Mobile Drawer Scrim */}
       {rightOpen && (
         <div
-          className="fixed inset-0 top-13 z-20 bg-black/45 lg:hidden"
+          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
           onClick={() => setRightOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`rail-surface fixed bottom-0 right-0 top-13 z-25 flex w-[22rem] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
+        className={`rail-surface fixed bottom-0 right-0 top-13 z-[28] flex w-[22rem] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
           rightOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >

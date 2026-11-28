@@ -201,8 +201,23 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       cameraNonce: s.cameraNonce + 1,
     })),
 
-  setLeftOpen: (leftOpen) => set({ leftOpen }),
-  setRightOpen: (rightOpen) => set({ rightOpen }),
+  setLeftOpen: (leftOpen) =>
+    set((s) => {
+      const isCompact = typeof window !== 'undefined' && window.innerWidth < 1024
+      return {
+        leftOpen,
+        rightOpen: isCompact && leftOpen ? false : s.rightOpen,
+      }
+    }),
+
+  setRightOpen: (rightOpen) =>
+    set((s) => {
+      const isCompact = typeof window !== 'undefined' && window.innerWidth < 1024
+      return {
+        rightOpen,
+        leftOpen: isCompact && rightOpen ? false : s.leftOpen,
+      }
+    }),
 
   injectPodKill: (podId) => {
     const state = get()

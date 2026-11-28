@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type MutableRefObject,
+} from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   ContactShadows,
   Environment,
   Grid,
-  Html,
   Lightformer,
   Line,
   OrbitControls,
@@ -54,16 +60,15 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { position: [number, number, number]; target: [number, number, number] }
 > = {
-  iso: { position: [0.6, 10.2, 13.4], target: [0.6, 0.2, 0.0] },
-  top: { position: [0.6, 18.8, 0.01], target: [0.6, 0.0, 0.0] },
-  control: { position: [-3.8, 6.2, 5.4], target: [-3.4, 0.4, -1.6] },
-  workloads: { position: [5.8, 7.6, 9.6], target: [4.2, 0.4, 0.2] },
+  iso: { position: [0.85, 14.8, 20.4], target: [0.85, -0.75, 0.7] },
+  top: { position: [0.7, 26.5, 0.01], target: [0.7, 0.0, 0.6] },
+  control: { position: [-3.6, 8.2, 7.6], target: [-3.2, 0.1, -1.0] },
+  workloads: { position: [5.4, 10.2, 12.6], target: [3.9, -0.2, 0.5] },
 }
 
 interface NodeMeshProps {
   node: ClusterNode
   selected: boolean
-  showLabel: boolean
   onSelect: (id: string) => void
 }
 
@@ -340,7 +345,7 @@ function ResourceShape({
   }
 }
 
-function ResourceNodeMesh({ node, selected, showLabel, onSelect }: NodeMeshProps) {
+function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
   const groupRef = useRef<THREE.Group>(null)
   const ringRef = useRef<THREE.Mesh>(null)
   const [hovered, setHovered] = useState(false)
@@ -348,7 +353,6 @@ function ResourceNodeMesh({ node, selected, showLabel, onSelect }: NodeMeshProps
   const accent = HEALTH_COLOR[node.health]
   const isTerminating = node.health === 'terminating'
   const isSyncing = node.health === 'syncing'
-  const badgeText = node.replicas ?? node.metrics
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
@@ -407,46 +411,65 @@ function ResourceNodeMesh({ node, selected, showLabel, onSelect }: NodeMeshProps
         isTerminating={isTerminating}
         isSyncing={isSyncing}
       />
-
-      {showLabel && (
-        <Html position={[0, 1.04, 0]} center distanceFactor={13.5} zIndexRange={[10, 0]}>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onSelect(node.id)
-            }}
-            style={{
-              borderColor: selected ? accent : 'rgba(98, 114, 138, 0.42)',
-              boxShadow: selected ? `0 0 18px ${accent}40` : '0 4px 16px rgba(4, 8, 14, 0.55)',
-            }}
-            className={`group flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-left backdrop-blur-md transition-all whitespace-nowrap cursor-pointer ${
-              selected ? 'bg-[#121a26]/95' : 'bg-[#0b1018]/88 hover:bg-[#121a26]/95'
-            }`}
-          >
-            <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: accent, boxShadow: `0 0 6px ${accent}` }}
-            />
-            <span className="font-mono-tech text-[9px] font-semibold tracking-wider text-[oklch(0.62_0.015_245)]">
-              {KIND_LABEL[node.kind]}
-            </span>
-            <span className="text-[11px] font-medium text-[oklch(0.93_0.008_245)]">
-              {node.name}
-            </span>
-            {badgeText && (
-              <span
-                className="font-mono-tech rounded bg-[oklch(0.22_0.016_248)] px-1.5 py-0.2 text-[9.5px] font-medium"
-                style={{ color: accent }}
-              >
-                {badgeText}
-              </span>
-            )}
-          </button>
-        </Html>
-      )}
     </group>
   )
+}
+
+function LabelProjector({
+  nodes,
+  selectedNodeId,
+  enabled,
+  labelRefs,
+}: {
+  nodes: ClusterNode[]
+  selectedNodeId: string | null
+  enabled: boolean
+  labelRefs: MutableRefObject<Map<string, HTMLButtonElement>>
+}) {
+  const { camera, size } = useThree()
+  const projectedVec = useMemo(() => new THREE.Vector3(), [])
+  const worldVec = useMemo(() => new THREE.Vector3(), [])
+
+  const projectAll = () => {
+    if (!enabled) return
+    camera.updateMatrixWorld()
+
+    for (const node of nodes) {
+      const btn = labelRefs.current.get(node.id)
+      if (!btn) continue
+
+      const yLift = node.id === selectedNodeId ? 0.24 : 0
+      const labelOffset = node.kind === 'deployment' ? 1.18 : 1.02
+      worldVec.set(node.position[0], node.position[1] + yLift + labelOffset, node.position[2])
+      projectedVec.copy(worldVec).project(camera)
+
+      if (projectedVec.z > 1 || projectedVec.z < -1) {
+        btn.style.opacity = '0'
+        btn.style.pointerEvents = 'none'
+        continue
+      }
+
+      const px = (projectedVec.x * 0.5 + 0.5) * size.width
+      const py = (-projectedVec.y * 0.5 + 0.5) * size.height
+      const dist = camera.position.distanceTo(worldVec)
+      const scale = THREE.MathUtils.clamp(19.2 / Math.max(dist, 1), 0.72, 0.94)
+
+      btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
+      btn.style.opacity = '1'
+      btn.style.pointerEvents = 'auto'
+      btn.style.zIndex = node.id === selectedNodeId ? '20' : String(Math.max(1, Math.round((1 - projectedVec.z) * 10)))
+    }
+  }
+
+  useEffect(() => {
+    projectAll()
+  })
+
+  useFrame(() => {
+    projectAll()
+  })
+
+  return null
 }
 
 function EdgeConnection({
@@ -547,6 +570,44 @@ function EdgeConnection({
   )
 }
 
+function ZoneFloorCaption({
+  text,
+  color,
+  position,
+}: {
+  text: string
+  color: string
+  position: [number, number, number]
+}) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.font = '600 24px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.fillStyle = color
+      ctx.globalAlpha = 0.65
+      ctx.textBaseline = 'middle'
+      ctx.fillText(text, 8, canvas.height / 2)
+    }
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.anisotropy = 4
+    tex.needsUpdate = true
+    return tex
+  }, [text, color])
+
+  useEffect(() => () => texture.dispose(), [texture])
+
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[4.4, 0.44]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    </mesh>
+  )
+}
+
 function ZonePlates({ hasPreview }: { hasPreview: boolean }) {
   const zones = useMemo(() => {
     const baseZones: Array<{
@@ -569,17 +630,17 @@ function ZonePlates({ hasPreview }: { hasPreview: boolean }) {
       },
       {
         label: 'KUBERNETES WORKLOADS',
-        center: [4.2, -0.45, hasPreview ? -0.1 : 0.1],
-        size: [7.4, hasPreview ? 5.2 : 10.2],
+        center: [4.0, -0.45, hasPreview ? -0.1 : 0.1],
+        size: [8.0, hasPreview ? 5.2 : 10.2],
         color: '#c5a880',
       },
     ]
 
     if (hasPreview) {
       baseZones.push({
-        label: 'PREVIEW NAMESPACE (demo-preview)',
+        label: 'PREVIEW NAMESPACE',
         center: [0.95, -0.45, 4.4],
-        size: [13.9, 2.4],
+        size: [14.1, 2.4],
         color: '#e8a838',
       })
     }
@@ -613,16 +674,11 @@ function ZonePlates({ hasPreview }: { hasPreview: boolean }) {
               transparent
               opacity={0.28}
             />
-            <Html
-              position={[-halfW + 0.22, 0.02, -halfD + 0.22]}
-              transform
-              rotation={[-Math.PI / 2, 0, 0]}
-              zIndexRange={[1, 0]}
-            >
-              <div className="font-mono-tech pointer-events-none select-none text-[9.5px] font-semibold tracking-[0.2em] text-[oklch(0.58_0.02_245/0.85)] whitespace-nowrap">
-                {z.label}
-              </div>
-            </Html>
+            <ZoneFloorCaption
+              text={z.label}
+              color={z.color}
+              position={[-halfW + 2.35, 0.015, -halfD + 0.34]}
+            />
           </group>
         )
       })}
@@ -711,7 +767,7 @@ function CameraRig({
       enableDamping
       dampingFactor={0.06}
       minDistance={5.5}
-      maxDistance={28}
+      maxDistance={32}
       maxPolarAngle={Math.PI / 2.12}
       target={CAMERA_PRESETS.iso.target}
       onStart={() => {
@@ -740,6 +796,8 @@ export function ClusterScene({
   cameraNonce = 0,
   onSelectNode,
 }: ClusterSceneProps) {
+  const labelRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+
   const nodeMap = useMemo(() => {
     const map = new Map<string, ClusterNode>()
     for (const n of nodes) map.set(n.id, n)
@@ -757,70 +815,133 @@ export function ClusterScene({
   )
 
   return (
-    <Canvas
-      camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 120 }}
-      dpr={[1, 2]}
-      onPointerMissed={() => onSelectNode(null)}
-    >
-      <color attach="background" args={[BG_VOID]} />
-      <fog attach="fog" args={[BG_VOID, 20, 46]} />
+    <div className="relative h-full w-full overflow-hidden">
+      <Canvas
+        camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 120 }}
+        dpr={[1, 2]}
+        onPointerMissed={() => onSelectNode(null)}
+      >
+        <color attach="background" args={[BG_VOID]} />
+        <fog attach="fog" args={[BG_VOID, 22, 50]} />
 
-      <StudioLighting />
+        <StudioLighting />
 
-      <Grid
-        position={[0, -0.47, 0]}
-        args={[44, 44]}
-        cellSize={1}
-        cellThickness={0.45}
-        cellColor="#17202d"
-        sectionSize={4}
-        sectionThickness={0.95}
-        sectionColor="#243144"
-        fadeDistance={30}
-        fadeStrength={1.6}
-      />
-
-      <ContactShadows
-        position={[0, -0.46, 0]}
-        opacity={0.5}
-        scale={28}
-        blur={2.4}
-        far={5}
-        color="#030508"
-      />
-
-      <ZonePlates hasPreview={hasPreview} />
-
-      {visibleEdges.map((edge, index) => {
-        const fromNode = nodeMap.get(edge.from)
-        const toNode = nodeMap.get(edge.to)
-        if (!fromNode || !toNode) return null
-        const isFocused =
-          selectedNodeId !== null && (edge.from === selectedNodeId || edge.to === selectedNodeId)
-        return (
-          <EdgeConnection
-            key={edge.id}
-            edge={edge}
-            fromNode={fromNode}
-            toNode={toNode}
-            index={index}
-            isFocused={isFocused}
-            hasSelection={selectedNodeId !== null}
-          />
-        )
-      })}
-
-      {nodes.map((node) => (
-        <ResourceNodeMesh
-          key={node.id}
-          node={node}
-          selected={node.id === selectedNodeId}
-          showLabel={layers.labels}
-          onSelect={(id) => onSelectNode(id)}
+        <Grid
+          position={[0, -0.47, 0]}
+          args={[44, 44]}
+          cellSize={1}
+          cellThickness={0.45}
+          cellColor="#17202d"
+          sectionSize={4}
+          sectionThickness={0.95}
+          sectionColor="#243144"
+          fadeDistance={32}
+          fadeStrength={1.6}
         />
-      ))}
 
-      <CameraRig preset={cameraPreset} nonce={cameraNonce} />
-    </Canvas>
+        <ContactShadows
+          position={[0, -0.46, 0]}
+          opacity={0.5}
+          scale={28}
+          blur={2.4}
+          far={5}
+          color="#030508"
+        />
+
+        <ZonePlates hasPreview={hasPreview} />
+
+        {visibleEdges.map((edge, index) => {
+          const fromNode = nodeMap.get(edge.from)
+          const toNode = nodeMap.get(edge.to)
+          if (!fromNode || !toNode) return null
+          const isFocused =
+            selectedNodeId !== null && (edge.from === selectedNodeId || edge.to === selectedNodeId)
+          return (
+            <EdgeConnection
+              key={edge.id}
+              edge={edge}
+              fromNode={fromNode}
+              toNode={toNode}
+              index={index}
+              isFocused={isFocused}
+              hasSelection={selectedNodeId !== null}
+            />
+          )
+        })}
+
+        {nodes.map((node) => (
+          <ResourceNodeMesh
+            key={node.id}
+            node={node}
+            selected={node.id === selectedNodeId}
+            onSelect={(id) => onSelectNode(id)}
+          />
+        ))}
+
+        <LabelProjector
+          nodes={nodes}
+          selectedNodeId={selectedNodeId}
+          enabled={layers.labels}
+          labelRefs={labelRefs}
+        />
+
+        <CameraRig preset={cameraPreset} nonce={cameraNonce} />
+      </Canvas>
+
+      {/* Projected 3D Resource Labels Overlay (no nested ReactDOM.createRoot) */}
+      {layers.labels && (
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {nodes.map((node) => {
+            const accent = HEALTH_COLOR[node.health]
+            const selected = node.id === selectedNodeId
+            const badgeText = node.replicas ?? node.metrics
+            return (
+              <button
+                key={node.id}
+                ref={(el) => {
+                  if (el) labelRefs.current.set(node.id, el)
+                  else labelRefs.current.delete(node.id)
+                }}
+                type="button"
+                onClick={() => onSelectNode(node.id)}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  opacity: 0,
+                  transformOrigin: 'center center',
+                  borderColor: selected ? accent : 'rgba(98, 114, 138, 0.42)',
+                  boxShadow: selected
+                    ? `0 0 18px ${accent}40`
+                    : '0 4px 16px rgba(4, 8, 14, 0.55)',
+                }}
+                className={`flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
+                  selected ? 'bg-[#121a26]/95' : 'bg-[#0b1018]/88 hover:bg-[#121a26]/95'
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: accent, boxShadow: `0 0 6px ${accent}` }}
+                />
+                <span className="font-mono-tech text-[9px] font-semibold tracking-wider text-[oklch(0.62_0.015_245)]">
+                  {KIND_LABEL[node.kind]}
+                </span>
+                <span className="max-w-[128px] truncate text-[10.5px] font-medium text-[oklch(0.93_0.008_245)]">
+                  {node.name}
+                </span>
+                {badgeText && (
+                  <span
+                    className="font-mono-tech rounded bg-[oklch(0.22_0.016_248)] px-1 py-0.2 text-[9px] font-medium"
+                    style={{ color: accent }}
+                  >
+                    {badgeText}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }

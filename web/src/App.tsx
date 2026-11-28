@@ -15,6 +15,8 @@ export function App() {
     layers,
     cameraPreset,
     cameraNonce,
+    leftOpen,
+    rightOpen,
     sandboxOverride,
     selectNode,
     nextStep,
@@ -32,10 +34,16 @@ export function App() {
   const effectiveEdges = sandboxOverride?.edges ?? currentStep.edges
 
   useEffect(() => {
-    if (window.innerWidth < 1024) {
-      setLeftOpen(false)
-      setRightOpen(false)
+    const mql = window.matchMedia('(min-width: 1024px)')
+    const syncRails = (matches: boolean) => {
+      setLeftOpen(matches)
+      setRightOpen(matches)
     }
+
+    syncRails(mql.matches)
+    const onChange = (e: MediaQueryListEvent) => syncRails(e.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
   }, [setLeftOpen, setRightOpen])
 
   useEffect(() => {
@@ -65,17 +73,23 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [nextStep, prevStep, togglePlaying, setCameraPreset, selectNode])
 
+  const canvasViewportClass = `fixed inset-x-0 bottom-0 top-13 ${
+    leftOpen ? 'lg:left-[18.5rem]' : 'lg:left-0'
+  } ${rightOpen ? 'lg:right-[22rem]' : 'lg:right-0'}`
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
-      <ClusterScene
-        nodes={effectiveNodes}
-        edges={effectiveEdges}
-        selectedNodeId={selectedNodeId}
-        layers={layers}
-        cameraPreset={cameraPreset}
-        cameraNonce={cameraNonce}
-        onSelectNode={selectNode}
-      />
+      <div className={canvasViewportClass}>
+        <ClusterScene
+          nodes={effectiveNodes}
+          edges={effectiveEdges}
+          selectedNodeId={selectedNodeId}
+          layers={layers}
+          cameraPreset={cameraPreset}
+          cameraNonce={cameraNonce}
+          onSelectNode={selectNode}
+        />
+      </div>
       <ControlPanel />
       <InspectorPanel />
     </main>

@@ -69,7 +69,7 @@ const CAMERA_OPTIONS: Array<{ key: CameraPreset; label: string; shortcut: string
 const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'All', label: '전체' },
   { value: 'GitOps', label: 'GitOps' },
-  { value: 'Resilience', label: '장애·복구' },
+  { value: 'Resilience', label: '복구' },
   { value: 'Release', label: '배포' },
   { value: 'Scaling', label: '스케일' },
   { value: 'Overlay', label: '오버레이' },
@@ -319,7 +319,7 @@ export function ControlPanel() {
       {/* Mobile Drawer Scrim */}
       {leftOpen && (
         <div
-          className="fixed inset-0 top-13 z-20 bg-black/45 lg:hidden"
+          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
           onClick={() => setLeftOpen(false)}
           aria-hidden="true"
         />
@@ -327,7 +327,7 @@ export function ControlPanel() {
 
       {/* Left Docked Scenario Rail */}
       <aside
-        className={`rail-surface fixed bottom-0 left-0 top-13 z-25 flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
+        className={`rail-surface fixed bottom-0 left-0 top-13 z-[28] flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
           leftOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -351,7 +351,7 @@ export function ControlPanel() {
         </div>
 
         {/* Category Filter Strip */}
-        <div className="flex flex-wrap gap-1 border-b border-[var(--border-hairline)] px-3 py-2">
+        <div className="flex items-center gap-0.5 overflow-x-auto border-b border-[var(--border-hairline)] px-2.5 py-2">
           {categoryItems.map((cat) => {
             const active = categoryFilter === cat.value
             return (
@@ -359,9 +359,9 @@ export function ControlPanel() {
                 key={cat.value}
                 type="button"
                 onClick={() => setCategoryFilter(cat.value)}
-                className={`rounded px-2 py-0.5 text-[10.5px] font-medium transition cursor-pointer ${
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium transition cursor-pointer ${
                   active
-                    ? 'bg-[#49b3f2]/18 text-[#49b3f2] border border-[#49b3f2]/35'
+                    ? 'border border-[#49b3f2]/35 bg-[#49b3f2]/18 text-[#49b3f2]'
                     : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-secondary)]'
                 }`}
               >
