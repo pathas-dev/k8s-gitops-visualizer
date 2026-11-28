@@ -1,0 +1,67 @@
+# Impeccable Design System — K8s · GitOps 3D Visualizer
+
+## 1. Aesthetic Direction: Precision Architectural Telemetry
+
+이 애플리케이션은 **Kubernetes 제어 평면과 GitOps 동기화 루프를 다루는 건축적 텔레메트리 콘솔**입니다. 흔한 AI 생성 대시보드 패턴(네온 시안-인디고 그라데이션, 카드 안의 중첩 카드, 무채색 `#000` 배경, 획일적인 `Inter` 기본 폰트, 불필요한 발광 그림자)을 배제하고, 다음 원칙으로 UI와 3D 공간을 설계합니다.
+
+- **Obsidian Mineral Depth (틴트된 무채색)**: 순수 블랙/그레이 대신 차가운 미네랄 블루-그라파이트 색조(Hue `245°–250°`)를 띤 OKLCH 표면 토큰을 사용합니다.
+- **Architectural Framing over Card Soup**: 부유하는 둥근 유리 카드를 겹쳐 쌓는 대신, 상단 52px 커맨드 바 · 좌측 시나리오 레일 · 우측 리소스 인스펙터 레일을 `1px` 헤어라인 경계선과 리세스드 웰(recessed well)로 정갈하게 구획합니다.
+- **Intentional Signal Accent**: 색상 채도는 오직 상태(Synced, Syncing, Drift, Degraded, Terminating)와 엣지 흐름(GitOps, Traffic, Owns)을 읽는 데만 집중합니다.
+
+---
+
+## 2. OKLCH Color System
+
+| Token | OKLCH Value | Hex Approx | Role |
+|---|---|---|---|
+| `--bg-void` | `oklch(0.155 0.016 250)` | `#0a0e14` | 3D 캔버스 및 앱 최하단 베이스 |
+| `--bg-rail` | `oklch(0.185 0.015 248 / 0.90)` | `#101620` | 도킹 레일 및 커맨드 바 반투명 배경 |
+| `--bg-elevated` | `oklch(0.22 0.016 248)` | `#171f2c` | 활성 항목, 툴바 버튼, 팝오버 표면 |
+| `--bg-well` | `oklch(0.138 0.014 250)` | `#070b10` | YAML 코드·CLI 커맨드·이벤트 로그 리세스드 웰 |
+| `--border-hairline` | `oklch(0.32 0.016 248 / 0.65)` | — | 기본 1px 구조 구분선 |
+| `--border-strong` | `oklch(0.45 0.024 245 / 0.75)` | — | 호버·포커스·활성 경계선 |
+| `--ink-primary` | `oklch(0.935 0.008 245)` | `#e6ebf2` | 제목 및 핵심 본문 (눈부심 없는 웜 알라바스터) |
+| `--ink-secondary` | `oklch(0.73 0.015 245)` | `#9aa7b8` | 설명문, 보조 메타데이터 |
+| `--ink-muted` | `oklch(0.55 0.015 245)` | `#687588` | 섹션 캡션, 타임스탬프, 비활성 레이블 |
+| `--accent-signal` | `oklch(0.74 0.14 234)` | `#49b3f2` | 포커스 링, 활성 스텝 트랙, 주요 신호 강조 |
+| `--status-synced` | `oklch(0.73 0.155 162)` | `#2ec28b` | 정상 동기화 (Synced · Healthy) |
+| `--status-syncing` | `oklch(0.74 0.14 234)` | `#49b3f2` | 진행 중 (Progressing · Syncing) |
+| `--status-drift` | `oklch(0.78 0.145 78)` | `#e8a838` | 수동 드리프트 (OutOfSync · Drift) |
+| `--status-degraded` | `oklch(0.66 0.185 18)` | `#ea5b65` | 장애·프로브 실패 (Degraded) |
+| `--status-terminating` | `oklch(0.62 0.115 12)` | `#c46872` | 종료 중인 워크로드 (Terminating) |
+| `--edge-gitops` | `oklch(0.74 0.14 234)` | `#49b3f2` | Git -> Argo CD -> Workload 제어 흐름 |
+| `--edge-traffic` | `oklch(0.73 0.155 162)` | `#2ec28b` | Ingress -> Service -> Pod 데이터 트래픽 |
+| `--edge-owns` | `oklch(0.75 0.055 75)` | `#c5a880` | Deployment -> ReplicaSet -> Pod 소유 계층 (웜 샌드/브라스) |
+
+---
+
+## 3. Typography & Rhythm
+
+- **Display / Headings (`--font-display`)**: `Space Grotesk`, `Pretendard Variable`, sans-serif — 기하학적 아키텍처 타이틀과 영문/숫자 헤딩에 적용.
+- **UI & Korean Prose (`--font-sans`)**: `Pretendard Variable`, `Pretendard`, `-apple-system`, sans-serif — 한글 시나리오 설명 및 버튼 레이블 가독성 최적화.
+- **Telemetry & Code (`--font-mono`)**: `JetBrains Mono`, `ui-monospace`, monospace — YAML 매니페스트, CLI 명령, 이벤트 스트림, 스텝 카운터.
+- **Tabular Numerals**: 모든 카운터(`STEP 01/04`, `Replicas 2/2`, YAML 줄 번호, 이벤트 타임스탬프)는 `font-variant-numeric: tabular-nums`를 적용해 재생 중 자간 흔들림을 방지합니다.
+
+---
+
+## 4. Spatial Shell & Responsive Architecture
+
+1. **Top Command Bar (`52px` / `h-13`)**:
+   - 좌측: 레일 토글, 기하학 마크, 앱 워드마크, 현재 모드 배지(`Simulation` / `Live Replay` / `Sandbox Modified`).
+   - 중앙(`lg+`): 활성 노드/레디 파드 텔레메트리 요약 및 Argo CD 상태 인디케이터.
+   - 우측: 3D 레이어 토글(`GitOps`, `Traffic`, `Owns`, `Labels`), 카메라 프리셋(`ISO`, `TOP`, `CTRL`, `WORK`), JSON 스냅샷 업로드, 인스펙터 토글.
+2. **Left Scenario Rail (`18.5rem`)**:
+   - 상단 카테고리 필터 + 스크롤 가능한 헤어라인 분할 시나리오 목록(활성 시나리오 2px 좌측 시그널 바 표시).
+   - 하단 엣지 범례 및 단축키 힌트. `< lg` 뷰포트에서는 슬라이드 오버 드로어로 동작.
+3. **Right Inspector Rail (`22rem`)**:
+   - 선택 리소스 헤더, 상태 배지, 메타 칩(`Replicas`, `Tag`, `Metrics`), **Interactive Sandbox 조작 바**(Pod 장애 주입 / Scale Drift 주입 / Argo CD Self-Heal), 구문 강조된 Manifest YAML 웰, Cluster Events 스트림 웰.
+4. **Bottom CLI & Timeline Console Dock**:
+   - 열려 있는 좌우 레일 폭에 맞춰 동적으로 좌우 여백을 계산하며, 스텝 제목 · 재생/속도 제어 · 설명 · 복사 가능한 CLI 커맨드 · 클릭 가능한 세그먼트 진행 트랙을 제공합니다.
+
+---
+
+## 5. 3D PBR & Motion Rules
+
+- **Procedural Studio Lighting**: 외부 네트워크 HDR 요청 없이 `<Environment resolution={256} frames={1}>` 내 `<Lightformer>` 소프트박스 3개(천정 쿨 화이트, 좌측 스카이 림, 우측 웜 샌드 반사)로 무광 아노다이징 금속과 반투명 Pod 외피 질감을 표현합니다.
+- **Distinct Silhouettes across 9 Resource Kinds**: `git`, `argocd`, `ingress`, `service`, `deployment`, `replicaset`, `pod`(반투명 큐브 인클로저 내부 발광 컨테이너 코어), `hpa`(트윈 메트릭 파일런), `configmap`(적층 슬레이트 웨이퍼).
+- **Motion Discipline**: 바운스/탄성 이징(elastic/bounce)을 금지하고, 부드러운 감속 큐빅 보간(`cubic-bezier(0.22, 1, 0.36, 1)`)과 절제된 상태 펄스만 사용합니다.

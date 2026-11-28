@@ -1,5 +1,43 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: dark;
+
+  /* Tinted mineral obsidian neutrals (OKLCH) */
+  --bg-void: oklch(0.155 0.016 250);
+  --bg-rail: oklch(0.185 0.015 248 / 0.9);
+  --bg-elevated: oklch(0.22 0.016 248);
+  --bg-elevated-hover: oklch(0.255 0.018 248);
+  --bg-well: oklch(0.138 0.014 250);
+
+  --border-hairline: oklch(0.32 0.016 248 / 0.65);
+  --border-strong: oklch(0.45 0.024 245 / 0.78);
+
+  --ink-primary: oklch(0.935 0.008 245);
+  --ink-secondary: oklch(0.73 0.015 245);
+  --ink-muted: oklch(0.55 0.015 245);
+
+  /* Semantic health & topology tokens */
+  --accent-signal: oklch(0.74 0.14 234);
+  --status-synced: oklch(0.73 0.155 162);
+  --status-syncing: oklch(0.74 0.14 234);
+  --status-drift: oklch(0.78 0.145 78);
+  --status-degraded: oklch(0.66 0.185 18);
+  --status-terminating: oklch(0.62 0.115 12);
+
+  --edge-gitops: oklch(0.74 0.14 234);
+  --edge-traffic: oklch(0.73 0.155 162);
+  --edge-owns: oklch(0.75 0.055 75);
+
+  /* Typography */
+  --font-display: "Space Grotesk", "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Motion */
+  --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
   html,
   body,
@@ -9,15 +47,51 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #080c14;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Inter", "Segoe UI", sans-serif;
+    background-color: var(--bg-void);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+  }
+
+  button,
+  [role="button"] {
+    transition-timing-function: var(--ease-architectural);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 1.5px solid var(--accent-signal);
+    outline-offset: 2px;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-surface {
+  background-color: var(--bg-rail);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.well-surface {
+  background-color: var(--bg-well);
+}
+
+/* Minimal custom scrollbar */
 .hud-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .hud-scroll::-webkit-scrollbar-track {
@@ -25,10 +99,32 @@
 }
 
 .hud-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: oklch(0.45 0.015 248 / 0.32);
   border-radius: 9999px;
 }
 
 .hud-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: oklch(0.58 0.02 248 / 0.55);
+}
+
+/* YAML syntax highlighting tokens */
+.yaml-comment {
+  color: oklch(0.55 0.016 245);
+  font-style: italic;
+}
+
+.yaml-key {
+  color: oklch(0.76 0.115 234);
+}
+
+.yaml-string {
+  color: oklch(0.79 0.115 155);
+}
+
+.yaml-number {
+  color: oklch(0.81 0.13 78);
+}
+
+.yaml-punct {
+  color: oklch(0.60 0.015 245);
 }
