@@ -14,24 +14,24 @@
 
 | Token | OKLCH Value | Hex Approx | Role |
 |---|---|---|---|
-| `--bg-void` | `oklch(0.155 0.016 250)` | `#0a0e14` | 3D 캔버스 및 앱 최하단 베이스 |
-| `--bg-rail` | `oklch(0.185 0.015 248 / 0.90)` | `#101620` | 도킹 레일 및 커맨드 바 반투명 배경 |
-| `--bg-elevated` | `oklch(0.22 0.016 248)` | `#171f2c` | 활성 항목, 툴바 버튼, 팝오버 표면 |
-| `--bg-well` | `oklch(0.138 0.014 250)` | `#070b10` | YAML 코드·CLI 커맨드·이벤트 로그 리세스드 웰 |
-| `--border-hairline` | `oklch(0.32 0.016 248 / 0.65)` | — | 기본 1px 구조 구분선 |
-| `--border-strong` | `oklch(0.45 0.024 245 / 0.75)` | — | 호버·포커스·활성 경계선 |
-| `--ink-primary` | `oklch(0.935 0.008 245)` | `#e6ebf2` | 제목 및 핵심 본문 (눈부심 없는 웜 알라바스터) |
-| `--ink-secondary` | `oklch(0.73 0.015 245)` | `#9aa7b8` | 설명문, 보조 메타데이터 |
-| `--ink-muted` | `oklch(0.55 0.015 245)` | `#687588` | 섹션 캡션, 타임스탬프, 비활성 레이블 |
-| `--accent-signal` | `oklch(0.74 0.14 234)` | `#49b3f2` | 포커스 링, 활성 스텝 트랙, 주요 신호 강조 |
-| `--status-synced` | `oklch(0.73 0.155 162)` | `#2ec28b` | 정상 동기화 (Synced · Healthy) |
-| `--status-syncing` | `oklch(0.74 0.14 234)` | `#49b3f2` | 진행 중 (Progressing · Syncing) |
-| `--status-drift` | `oklch(0.78 0.145 78)` | `#e8a838` | 수동 드리프트 (OutOfSync · Drift) |
-| `--status-degraded` | `oklch(0.66 0.185 18)` | `#ea5b65` | 장애·프로브 실패 (Degraded) |
-| `--status-terminating` | `oklch(0.62 0.115 12)` | `#c46872` | 종료 중인 워크로드 (Terminating) |
-| `--edge-gitops` | `oklch(0.74 0.14 234)` | `#49b3f2` | Git -> Argo CD -> Workload 제어 흐름 |
-| `--edge-traffic` | `oklch(0.73 0.155 162)` | `#2ec28b` | Ingress -> Service -> Pod 데이터 트래픽 |
-| `--edge-owns` | `oklch(0.75 0.055 75)` | `#c5a880` | Deployment -> ReplicaSet -> Pod 소유 계층 (웜 샌드/브라스) |
+| `--bg-void` | `oklch(0.175 0.008 255)` | `#111317` | 3D 캔버스 및 앱 최하단 베이스 |
+| `--bg-rail` | `oklch(0.205 0.008 255 / 0.94)` | `#16191f` | 도킹 레일 및 커맨드 바 반투명 배경 |
+| `--bg-elevated` | `oklch(0.245 0.009 255)` | `#1f242c` | 활성 항목, 툴바 버튼, 팝오버 표면 |
+| `--bg-well` | `oklch(0.155 0.007 255)` | `#0e1014` | YAML 코드·CLI 커맨드·이벤트 로그 리세스드 웰 |
+| `--border-hairline` | `oklch(0.36 0.008 255 / 0.55)` | — | 기본 1px 구조 구분선 |
+| `--border-strong` | `oklch(0.50 0.012 255 / 0.72)` | — | 호버·포커스·활성 경계선 |
+| `--ink-primary` | `oklch(0.945 0.005 255)` | `#eceff4` | 제목 및 핵심 본문 (눈부심 없는 알라바스터) |
+| `--ink-secondary` | `oklch(0.765 0.010 255)` | `#adb5c2` | 설명문, 보조 메타데이터 |
+| `--ink-muted` | `oklch(0.63 0.010 255)` | `#848e9e` | 섹션 캡션, 타임스탬프, 비활성 레이블 |
+| `--accent-signal` | `oklch(0.71 0.068 242)` | `#7ca4cc` | 포커스 링, 활성 스텝 트랙, 주요 신호 강조 |
+| `--status-synced` | `oklch(0.69 0.068 164)` | `#6ca88e` | 정상 동기화 (Synced · Healthy) |
+| `--status-syncing` | `oklch(0.71 0.068 242)` | `#7ca4cc` | 진행 중 (Progressing · Syncing) |
+| `--status-drift` | `oklch(0.73 0.088 78)` | `#c89f5d` | 수동 드리프트 (OutOfSync · Drift) |
+| `--status-degraded` | `oklch(0.65 0.095 16)` | `#c97074` | 장애·프로브 실패 (Degraded) |
+| `--status-terminating` | `oklch(0.58 0.062 10)` | `#a66d74` | 종료 중인 워크로드 (Terminating) |
+| `--edge-gitops` | `oklch(0.71 0.068 242)` | `#7ca4cc` | Git -> Argo CD -> Workload 제어 흐름 |
+| `--edge-traffic` | `oklch(0.69 0.068 164)` | `#6ca88e` | Ingress -> Service -> Pod 데이터 트래픽 |
+| `--edge-owns` | `oklch(0.72 0.042 75)` | `#b3a188` | Deployment -> ReplicaSet -> Pod 소유 계층 (매트 스톤/웜 샌드) |
 
 ---
 

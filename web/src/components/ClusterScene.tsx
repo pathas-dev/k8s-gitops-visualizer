@@ -21,14 +21,14 @@ import * as THREE from 'three'
 import type { CameraPreset, SceneLayers } from '../store/useClusterStore'
 import type { ClusterEdge, ClusterNode, ResourceHealth, ResourceKind } from '../types/topology'
 
-const BG_VOID = '#0a0e14'
+const BG_VOID = '#111317'
 
 const HEALTH_COLOR: Record<ResourceHealth, string> = {
-  synced: '#2ec28b',
-  syncing: '#49b3f2',
-  'out-of-sync': '#e8a838',
-  degraded: '#ea5b65',
-  terminating: '#c46872',
+  synced: '#6ca88e',
+  syncing: '#7ca4cc',
+  'out-of-sync': '#c89f5d',
+  degraded: '#c97074',
+  terminating: '#a66d74',
 }
 
 const KIND_LABEL: Record<ResourceKind, string> = {
@@ -44,9 +44,9 @@ const KIND_LABEL: Record<ResourceKind, string> = {
 }
 
 const EDGE_COLOR: Record<ClusterEdge['kind'], string> = {
-  gitops: '#49b3f2',
-  traffic: '#2ec28b',
-  owns: '#c5a880',
+  gitops: '#7ca4cc',
+  traffic: '#6ca88e',
+  owns: '#b3a188',
 }
 
 const DEFAULT_LAYERS: SceneLayers = {
@@ -60,7 +60,7 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { position: [number, number, number]; target: [number, number, number] }
 > = {
-  iso: { position: [0.85, 14.8, 20.4], target: [0.85, -0.75, 0.7] },
+  iso: { position: [0.85, 16.2, 22.4], target: [0.85, -0.65, 0.55] },
   top: { position: [0.7, 26.5, 0.85], target: [0.7, 0.0, 0.35] },
   control: { position: [-3.6, 8.2, 7.6], target: [-3.2, 0.1, -1.0] },
   workloads: { position: [5.4, 10.2, 12.6], target: [3.9, -0.2, 0.5] },
@@ -98,19 +98,19 @@ function ResourceShape({
 
   const bodyOpacity = isTerminating ? 0.42 : 0.97
   const chassisProps = {
-    color: '#17202e',
-    metalness: 0.62,
-    roughness: 0.32,
-    envMapIntensity: 1.15,
+    color: '#232832',
+    metalness: 0.42,
+    roughness: 0.48,
+    envMapIntensity: 1.0,
     transparent: isTerminating,
     opacity: bodyOpacity,
   } as const
 
   const trimProps = {
-    color: '#222e42',
-    metalness: 0.72,
-    roughness: 0.24,
-    envMapIntensity: 1.2,
+    color: '#313846',
+    metalness: 0.5,
+    roughness: 0.36,
+    envMapIntensity: 1.05,
     transparent: isTerminating,
     opacity: bodyOpacity,
   } as const
@@ -123,16 +123,16 @@ function ResourceShape({
             <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
           <RoundedBox args={[1.1, 0.06, 1.1]} radius={0.02} smoothness={2} position={[0, -0.07, 0]}>
-            <meshStandardMaterial color="#1e293b" emissive={accent} emissiveIntensity={0.35} metalness={0.5} roughness={0.25} />
+            <meshStandardMaterial color="#272e3a" emissive={accent} emissiveIntensity={0.2} metalness={0.44} roughness={0.38} />
           </RoundedBox>
           <mesh ref={rotorRef} position={[0, 0.34, 0]}>
             <octahedronGeometry args={[0.4, 0]} />
             <meshStandardMaterial
-              color="#1c2738"
+              color="#252c38"
               emissive={accent}
-              emissiveIntensity={0.5}
-              metalness={0.55}
-              roughness={0.2}
+              emissiveIntensity={0.26}
+              metalness={0.46}
+              roughness={0.32}
             />
           </mesh>
         </group>
@@ -144,25 +144,25 @@ function ResourceShape({
           <mesh position={[0, -0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.64, 0.065, 16, 48]} />
             <meshStandardMaterial
-              color="#1c2738"
+              color="#252c38"
               emissive={accent}
-              emissiveIntensity={0.65}
-              metalness={0.68}
-              roughness={0.22}
+              emissiveIntensity={0.28}
+              metalness={0.52}
+              roughness={0.34}
             />
           </mesh>
           <mesh ref={counterRingRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2.25, 0.22, 0]}>
             <torusGeometry args={[0.47, 0.04, 14, 40]} />
-            <meshStandardMaterial {...trimProps} emissive={accent} emissiveIntensity={0.35} />
+            <meshStandardMaterial {...trimProps} emissive={accent} emissiveIntensity={0.18} />
           </mesh>
           <mesh ref={rotorRef} position={[0, 0.24, 0]}>
             <octahedronGeometry args={[0.32, 0]} />
             <meshStandardMaterial
-              color="#111927"
+              color="#1e242e"
               emissive={accent}
-              emissiveIntensity={0.58}
-              metalness={0.55}
-              roughness={0.18}
+              emissiveIntensity={0.26}
+              metalness={0.46}
+              roughness={0.3}
             />
           </mesh>
         </group>
@@ -182,15 +182,15 @@ function ResourceShape({
           </RoundedBox>
           <RoundedBox args={[1.2, 0.15, 0.7]} radius={0.04} smoothness={4} position={[0, 0.51, 0]}>
             <meshStandardMaterial
-              color="#1b2638"
+              color="#262d39"
               emissive={accent}
-              emissiveIntensity={0.42}
-              metalness={0.6}
-              roughness={0.22}
+              emissiveIntensity={0.22}
+              metalness={0.48}
+              roughness={0.34}
             />
           </RoundedBox>
           <RoundedBox args={[0.74, 0.05, 0.12]} radius={0.02} smoothness={2} position={[0, -0.17, 0.36]}>
-            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.85} />
+            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.38} />
           </RoundedBox>
         </group>
       )
@@ -209,11 +209,11 @@ function ResourceShape({
           <mesh position={[0, 0.21, 0]}>
             <cylinderGeometry args={[0.3, 0.3, 0.2, 6]} />
             <meshStandardMaterial
-              color="#111a28"
+              color="#1e242e"
               emissive={accent}
-              emissiveIntensity={0.65}
-              metalness={0.55}
-              roughness={0.18}
+              emissiveIntensity={0.28}
+              metalness={0.46}
+              roughness={0.3}
             />
           </mesh>
         </group>
@@ -230,11 +230,11 @@ function ResourceShape({
           </RoundedBox>
           <RoundedBox args={[1.16, 0.11, 0.9]} radius={0.04} smoothness={4} position={[0, 0.52, 0]}>
             <meshStandardMaterial
-              color="#121b2b"
+              color="#1f2530"
               emissive={accent}
-              emissiveIntensity={0.55}
-              metalness={0.55}
-              roughness={0.2}
+              emissiveIntensity={0.24}
+              metalness={0.46}
+              roughness={0.32}
             />
           </RoundedBox>
         </group>
@@ -248,20 +248,20 @@ function ResourceShape({
           </RoundedBox>
           <RoundedBox args={[1.12, 0.07, 1.0]} radius={0.02} smoothness={2} position={[0, 0.14, 0]}>
             <meshStandardMaterial
-              color="#141e2e"
+              color="#222834"
               emissive={accent}
-              emissiveIntensity={0.5}
-              metalness={0.55}
-              roughness={0.2}
+              emissiveIntensity={0.22}
+              metalness={0.46}
+              roughness={0.32}
             />
           </RoundedBox>
           <RoundedBox args={[1.12, 0.06, 1.0]} radius={0.02} smoothness={2} position={[0, -0.12, 0]}>
             <meshStandardMaterial
-              color="#141e2e"
+              color="#222834"
               emissive={accent}
-              emissiveIntensity={0.3}
-              metalness={0.55}
-              roughness={0.22}
+              emissiveIntensity={0.14}
+              metalness={0.46}
+              roughness={0.34}
             />
           </RoundedBox>
         </group>
@@ -274,13 +274,13 @@ function ResourceShape({
             <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
           <RoundedBox args={[0.24, 0.42, 0.34]} radius={0.04} smoothness={3} position={[-0.36, -0.02, 0]}>
-            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.35} metalness={0.5} roughness={0.25} />
+            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.16} metalness={0.44} roughness={0.36} />
           </RoundedBox>
           <RoundedBox args={[0.24, 0.66, 0.34]} radius={0.04} smoothness={3} position={[0, 0.1, 0]}>
-            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.58} metalness={0.5} roughness={0.22} />
+            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.24} metalness={0.44} roughness={0.34} />
           </RoundedBox>
           <RoundedBox args={[0.24, 0.9, 0.34]} radius={0.04} smoothness={3} position={[0.36, 0.22, 0]}>
-            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.8} metalness={0.5} roughness={0.2} />
+            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.32} metalness={0.44} roughness={0.32} />
           </RoundedBox>
         </group>
       )
@@ -297,16 +297,16 @@ function ResourceShape({
               position={[0, y, 0]}
             >
               <meshStandardMaterial
-                color="#172030"
+                color="#232934"
                 emissive={idx === 2 ? accent : '#000000'}
-                emissiveIntensity={idx === 2 ? 0.38 : 0}
-                metalness={0.6}
-                roughness={0.28}
+                emissiveIntensity={idx === 2 ? 0.2 : 0}
+                metalness={0.45}
+                roughness={0.38}
               />
             </RoundedBox>
           ))}
           <RoundedBox args={[0.88, 0.04, 0.08]} radius={0.015} smoothness={2} position={[0, 0.37, 0.34]}>
-            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.85} />
+            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.36} />
           </RoundedBox>
         </group>
       )
@@ -322,22 +322,22 @@ function ResourceShape({
             position={[0, 0.02, 0]}
           >
             <meshPhysicalMaterial
-              color={isTerminating ? '#2c151c' : '#1b2638'}
+              color={isTerminating ? '#332026' : '#2b3342'}
               metalness={0.12}
-              roughness={0.18}
-              clearcoat={0.65}
-              clearcoatRoughness={0.15}
+              roughness={0.22}
+              clearcoat={0.55}
+              clearcoatRoughness={0.2}
               transparent
-              opacity={isTerminating ? 0.28 : 0.44}
+              opacity={isTerminating ? 0.26 : 0.38}
             />
           </RoundedBox>
           <RoundedBox args={[0.36, 0.36, 0.36]} radius={0.07} smoothness={3} position={[0, 0.02, 0]}>
             <meshStandardMaterial
               color={accent}
               emissive={accent}
-              emissiveIntensity={isTerminating ? 0.32 : 0.95}
-              roughness={0.18}
-              metalness={0.2}
+              emissiveIntensity={isTerminating ? 0.18 : 0.34}
+              roughness={0.26}
+              metalness={0.25}
             />
           </RoundedBox>
         </group>
@@ -353,11 +353,13 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
   const accent = HEALTH_COLOR[node.health]
   const isTerminating = node.health === 'terminating'
   const isSyncing = node.health === 'syncing'
+  const ringActive = selected || hovered || node.health !== 'synced'
+  const ringColor = ringActive ? accent : '#3a4252'
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
     const targetY = node.position[1] + (selected ? 0.24 : hovered ? 0.11 : 0)
-    const bob = isSyncing ? Math.sin(state.clock.elapsedTime * 3.0) * 0.055 : 0
+    const bob = isSyncing ? Math.sin(state.clock.elapsedTime * 3.0) * 0.05 : 0
     groupRef.current.position.y = THREE.MathUtils.lerp(
       groupRef.current.position.y,
       targetY + bob,
@@ -366,12 +368,14 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
     if (ringRef.current) {
       const mat = ringRef.current.material as THREE.MeshStandardMaterial
       mat.emissiveIntensity = isSyncing
-        ? 0.55 + Math.sin(state.clock.elapsedTime * 4.2) * 0.32
+        ? 0.28 + Math.sin(state.clock.elapsedTime * 4.0) * 0.14
         : selected
-          ? 0.95
+          ? 0.42
           : hovered
-            ? 0.65
-            : 0.38
+            ? 0.3
+            : node.health !== 'synced'
+              ? 0.24
+              : 0.06
     }
   })
 
@@ -396,12 +400,12 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
       <mesh ref={ringRef} position={[0, -0.44, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.72, selected ? 0.86 : 0.8, 40]} />
         <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.4}
+          color={ringColor}
+          emissive={ringColor}
+          emissiveIntensity={0.12}
           side={THREE.DoubleSide}
           transparent
-          opacity={isTerminating ? 0.42 : 0.88}
+          opacity={isTerminating ? 0.42 : ringActive ? 0.85 : 0.52}
         />
       </mesh>
 
@@ -440,7 +444,7 @@ function LabelProjector({
 
       const yLift = node.id === selectedNodeId ? 0.24 : 0
       const labelOffset =
-        node.kind === 'deployment' ? 1.18 : node.kind === 'replicaset' ? 0.84 : 1.02
+        node.kind === 'deployment' ? 1.24 : node.kind === 'replicaset' ? 0.88 : 1.08
       worldVec.set(node.position[0], node.position[1] + yLift + labelOffset, node.position[2])
       projectedVec.copy(worldVec).project(camera)
 
@@ -453,7 +457,7 @@ function LabelProjector({
       const px = (projectedVec.x * 0.5 + 0.5) * size.width
       const py = (-projectedVec.y * 0.5 + 0.5) * size.height
       const dist = camera.position.distanceTo(worldVec)
-      const scale = THREE.MathUtils.clamp(18.0 / Math.max(dist, 1), 0.68, 0.9)
+      const scale = THREE.MathUtils.clamp(21.5 / Math.max(dist, 1), 0.88, 1.04)
 
       btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
       btn.style.opacity = '1'
@@ -557,14 +561,14 @@ function EdgeConnection({
       />
       {edge.active && (
         <mesh ref={pulseA}>
-          <sphereGeometry args={[isFocused ? 0.085 : 0.068, 12, 12]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.55} />
+          <sphereGeometry args={[isFocused ? 0.08 : 0.062, 12, 12]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.55} />
         </mesh>
       )}
       {showDualPulses && (
         <mesh ref={pulseB}>
-          <sphereGeometry args={[isFocused ? 0.075 : 0.058, 12, 12]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.25} />
+          <sphereGeometry args={[isFocused ? 0.07 : 0.052, 12, 12]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.45} />
         </mesh>
       )}
     </group>
@@ -591,7 +595,7 @@ function ZoneFloorCaption({
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.font = '600 24px ui-monospace, SFMono-Regular, Menlo, monospace'
       ctx.fillStyle = color
-      ctx.globalAlpha = 0.65
+      ctx.globalAlpha = 0.74
       ctx.textBaseline = 'middle'
       ctx.fillText(text, 8, canvas.height / 2)
     }
@@ -692,7 +696,7 @@ function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
   const zones: DynamicZonePlate[] = []
 
   if (gitopsNodes.length > 0) {
-    zones.push(measureBox('gitops', 'GITOPS CONTROL PLANE', '#49b3f2', gitopsNodes))
+    zones.push(measureBox('gitops', 'GITOPS CONTROL PLANE', '#7ca4cc', gitopsNodes))
   }
 
   if (networkNodes.length > 0) {
@@ -704,7 +708,7 @@ function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
         : hasIng
           ? 'INGRESS EDGE'
           : 'SERVICE ROUTING'
-    zones.push(measureBox('network', netLabel, '#2ec28b', networkNodes))
+    zones.push(measureBox('network', netLabel, '#6ca88e', networkNodes))
   }
 
   if (workloadNodes.length > 0) {
@@ -721,11 +725,11 @@ function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
     else if (!hasDeploy && !hasCfg && !hasHpa && hasPod) workLabel = 'STANDALONE PODS'
     else if (hasCfg) workLabel = 'WORKLOADS & CONFIG'
 
-    zones.push(measureBox('workloads', workLabel, '#c5a880', workloadNodes))
+    zones.push(measureBox('workloads', workLabel, '#b3a188', workloadNodes))
   }
 
   if (previewNodes.length > 0) {
-    zones.push(measureBox('preview', 'PREVIEW NAMESPACE', '#e8a838', previewNodes))
+    zones.push(measureBox('preview', 'PREVIEW NAMESPACE', '#c89f5d', previewNodes))
   }
 
   return zones
@@ -781,7 +785,7 @@ function ZonePlateItem({ zone }: { zone: DynamicZonePlate }) {
         scale={[zone.width, zone.depth, 1]}
       >
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color={zone.color} transparent opacity={0.035} />
+        <meshBasicMaterial color={zone.color} transparent opacity={0.025} />
       </mesh>
       <group ref={borderRef} scale={[zone.width, 1, zone.depth]}>
         <Line
@@ -789,7 +793,7 @@ function ZonePlateItem({ zone }: { zone: DynamicZonePlate }) {
           color={zone.color}
           lineWidth={1}
           transparent
-          opacity={0.3}
+          opacity={0.24}
         />
       </group>
       <group
@@ -856,34 +860,34 @@ function StudioLighting() {
       <Environment resolution={256} frames={1}>
         <Lightformer
           form="rect"
-          intensity={1.9}
-          color="#e2edf8"
+          intensity={1.7}
+          color="#edf1f7"
           scale={[18, 12, 1]}
           position={[0, 12, 0]}
           rotation={[Math.PI / 2, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.35}
-          color="#7cc4f5"
+          intensity={1.05}
+          color="#9db3cc"
           scale={[10, 6, 1]}
           position={[-14, 5, -6]}
           rotation={[0, Math.PI / 2.2, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={0.9}
-          color="#ecd8bf"
+          intensity={0.85}
+          color="#dfd3c2"
           scale={[10, 6, 1]}
           position={[14, 4, 6]}
           rotation={[0, -Math.PI / 2.2, 0]}
         />
       </Environment>
 
-      <ambientLight intensity={0.38} />
-      <hemisphereLight args={['#b8d4f0', BG_VOID, 0.55]} />
-      <directionalLight position={[10, 16, 10]} intensity={1.15} color="#f8fafc" />
-      <directionalLight position={[-12, 8, -10]} intensity={0.55} color="#49b3f2" />
+      <ambientLight intensity={0.44} />
+      <hemisphereLight args={['#b8c5d6', BG_VOID, 0.55]} />
+      <directionalLight position={[10, 16, 10]} intensity={1.1} color="#f5f7fa" />
+      <directionalLight position={[-12, 8, -10]} intensity={0.42} color="#8ba6c4" />
     </>
   )
 }
@@ -991,10 +995,10 @@ export function ClusterScene({
           args={[64, 64]}
           cellSize={1}
           cellThickness={0.45}
-          cellColor="#17202d"
+          cellColor="#1d2129"
           sectionSize={4}
           sectionThickness={0.95}
-          sectionColor="#243144"
+          sectionColor="#2b313d"
           fadeDistance={44}
           fadeStrength={1.6}
         />
@@ -1063,6 +1067,7 @@ export function ClusterScene({
                   else labelRefs.current.delete(node.id)
                 }}
                 type="button"
+                title={node.name}
                 onClick={() => onSelectNode(node.id)}
                 style={{
                   position: 'absolute',
@@ -1070,28 +1075,29 @@ export function ClusterScene({
                   top: 0,
                   opacity: 0,
                   transformOrigin: 'center center',
-                  borderColor: selected ? accent : 'rgba(98, 114, 138, 0.42)',
                   boxShadow: selected
-                    ? `0 0 18px ${accent}40`
-                    : '0 4px 16px rgba(4, 8, 14, 0.55)',
+                    ? '0 6px 18px rgba(0, 0, 0, 0.55)'
+                    : '0 4px 12px rgba(0, 0, 0, 0.45)',
                 }}
-                className={`flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
-                  selected ? 'bg-[#121a26]/95' : 'bg-[#0b1018]/88 hover:bg-[#121a26]/95'
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
+                  selected
+                    ? 'border-[#7ca4cc]/80 bg-[#1f2530]/98'
+                    : 'border-white/[0.15] bg-[#151820]/94 hover:border-white/[0.28] hover:bg-[#1a1e28]/96'
                 }`}
               >
                 <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: accent, boxShadow: `0 0 6px ${accent}` }}
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: accent }}
                 />
-                <span className="font-mono-tech text-[9px] font-semibold tracking-wider text-[oklch(0.62_0.015_245)]">
+                <span className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[#8f99aa]">
                   {KIND_LABEL[node.kind]}
                 </span>
-                <span className="max-w-[128px] truncate text-[10.5px] font-medium text-[oklch(0.93_0.008_245)]">
+                <span className="max-w-[122px] truncate text-[12px] font-semibold text-[#eef1f6]">
                   {node.name}
                 </span>
                 {badgeText && (
                   <span
-                    className="font-mono-tech rounded bg-[oklch(0.22_0.016_248)] px-1 py-0.2 text-[9px] font-medium"
+                    className="font-mono-tech rounded bg-white/[0.07] px-1.5 py-0.5 text-[10.5px] font-medium"
                     style={{ color: accent }}
                   >
                     {badgeText}
