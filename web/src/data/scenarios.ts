@@ -53,18 +53,11 @@ const makeIngressYaml = (
   namespace = 'demo-prod',
   host = 'prod.localhost',
   serviceName = 'demo-web-svc',
-  canaryWeight?: number,
 ) => `apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: ${name}
-  namespace: ${namespace}${
-  canaryWeight !== undefined
-    ? `
-  annotations:
-    traefik.ingress.kubernetes.io/service.weights: "${100 - canaryWeight}% / ${canaryWeight}%"`
-    : ''
-}
+  namespace: ${namespace}
 spec:
   rules:
     - host: ${host}
@@ -77,6 +70,29 @@ spec:
                 name: ${serviceName}
                 port:
                   number: 80`
+
+const makeCanaryRouteYaml = (weight: number) => `apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-web-canary
+  namespace: demo-prod
+spec:
+  parentRefs:
+    - name: demo-gateway
+  hostnames:
+    - prod.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: demo-web-stable
+          port: 80
+          weight: ${100 - weight}
+        - name: demo-web-canary
+          port: 80
+          weight: ${weight}`
 
 const makeServiceYaml = (
   name = 'demo-web-svc',
@@ -565,7 +581,7 @@ export const SCENARIOS: Scenario[] = [
         title: 'Pod 1개 강제 삭제 (장애 발생 및 트래픽 우회)',
         command: 'kubectl delete pod demo-web-7f9c8b4d-m4p1z -n demo-prod',
         description:
-          'm4p1z Pod가 Terminating 상태가 되자 Service는 즉시 해당 Pod로의 트래픽 전달을 끊고, 살아있는 ax92k Pod로만 라우팅해 무중단을 유지합니다.',
+          'm4p1z Pod가 Terminating 상태가 되자 EndpointSlice의 해당 엔드포인트가 종료 중으로 표시됩니다. 일반적으로 새 요청은 남은 Ready Pod로 가며, 기존 연결이 어떻게 종료되는지는 데이터 플레인과 앱에 따라 달라집니다.',
         gitOpsStatus: 'Degraded',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -904,7 +920,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'rolling-update-rollback',
-    title: '4. 무중단 롤링 업데이트 & 자동 롤백',
+    title: '4. 롤링 업데이트 & Git 롤백',
     subtitle: 'maxSurge=1 롤아웃 중 불량 이미지 Readiness 실패 시 무중단 방어 및 Git 롤백',
     badge: 'Rolling',
     category: 'Release',
@@ -1225,7 +1241,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'canary-release',
     title: '5. Canary 점진 배포 (90/10 → 100%)',
-    subtitle: 'Stable과 Canary 트랙을 병행 운영하며 트래픽 비중을 단계적으로 승격하는 과정',
+    subtitle: 'HTTPRoute의 첫 규칙으로 Stable·Canary의 가중치 분할을 재생합니다. 실제 배포에는 Gateway API와 demo-gateway 구성이 필요합니다.',
     badge: 'Canary',
     category: 'Release',
     difficulty: 'Advanced',
@@ -1244,14 +1260,15 @@ export const SCENARIOS: Scenario[] = [
           }),
           {
             id: 'ing-web',
-            name: 'demo-web-ingress',
+            name: 'demo-web-canary',
             kind: 'ingress',
+            apiKind: 'HTTPRoute',
             namespace: 'demo-prod',
             position: [-4.8, 0.7, 1.8],
             health: 'syncing',
             metrics: '100% → 90/10',
             summary: '가중치 기반 트래픽 분할(90% Stable / 10% Canary)을 준비 중입니다.',
-            yaml: makeIngressYaml('demo-web-ingress', 'demo-prod', 'prod.localhost', 'demo-web-stable', 10),
+            yaml: makeCanaryRouteYaml(10),
           },
           {
             id: 'svc-stable',
@@ -1310,20 +1327,21 @@ export const SCENARIOS: Scenario[] = [
         title: '90% Stable / 10% Canary 실트래픽 카나리 검증',
         command: 'for i in {1..20}; do curl -s http://prod.localhost | grep version; done',
         description:
-          '별도의 Canary Deployment와 Service가 생성되어 실제 사용자 요청 중 10%만 v2.0.0-rc1으로 라우팅됩니다. 에러율과 응답 지연을 관찰합니다.',
+          '별도의 Canary Deployment와 Service가 생성되어 요청의 약 10%가 v2.0.0-rc1으로 라우팅됩니다. 에러율과 응답 지연을 관찰합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced', { gitTag: 'v2.0.0-rc1' }),
           {
             id: 'ing-web',
-            name: 'demo-web-ingress',
+            name: 'demo-web-canary',
             kind: 'ingress',
+            apiKind: 'HTTPRoute',
             namespace: 'demo-prod',
             position: [-4.8, 0.7, 1.8],
             health: 'synced',
             metrics: '90% / 10%',
             summary: '가중치 규칙에 따라 90%는 Stable로, 10%는 Canary로 분배합니다.',
-            yaml: makeIngressYaml('demo-web-ingress', 'demo-prod', 'prod.localhost', 'demo-web-stable', 10),
+            yaml: makeCanaryRouteYaml(10),
           },
           {
             id: 'svc-stable',
@@ -1430,14 +1448,15 @@ export const SCENARIOS: Scenario[] = [
           ...baseControlNodes('synced', 'syncing', { gitTag: 'v2.0.0-rc1' }),
           {
             id: 'ing-web',
-            name: 'demo-web-ingress',
+            name: 'demo-web-canary',
             kind: 'ingress',
+            apiKind: 'HTTPRoute',
             namespace: 'demo-prod',
             position: [-4.8, 0.7, 1.8],
             health: 'syncing',
             metrics: '50% / 50%',
-            summary: 'Ingress 가중치가 50% / 50%로 승격되었습니다.',
-            yaml: makeIngressYaml('demo-web-ingress', 'demo-prod', 'prod.localhost', 'demo-web-stable', 50),
+            summary: 'HTTPRoute 가중치가 50% / 50%로 승격되었습니다.',
+            yaml: makeCanaryRouteYaml(50),
           },
           {
             id: 'svc-stable',
@@ -1529,7 +1548,7 @@ export const SCENARIOS: Scenario[] = [
           { id: 'e-rsc-c2', from: 'rs-canary', to: 'pod-c2', kind: 'owns', active: true },
         ],
         eventLog: [
-          '16:31:05 argocd-controller: Updated ingress weight 50/50 and canary replicas=2',
+          '16:31:05 argocd-controller: Updated HTTPRoute weights 50/50 and canary replicas=2',
           '16:31:08 metrics: canary 50% traffic healthy (0% 5xx, P99=19ms)',
         ],
       },
@@ -1560,7 +1579,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'hpa-autoscale',
     title: '6. HPA 트래픽 급증 오토스케일링',
-    subtitle: 'CPU 임계치(60%) 초과 시 HPA가 Pod를 2→4개로 확장 후 안정화 축소하는 루프',
+    subtitle: '평균 CPU 목표 60%를 기준으로 확장과 안정화 축소를 시뮬레이션합니다. 실제 HPA는 메트릭 API가 필요합니다.',
     badge: 'HPA Scale',
     category: 'Scaling',
     difficulty: 'Intermediate',
@@ -1570,7 +1589,7 @@ export const SCENARIOS: Scenario[] = [
         title: '평시 트래픽 (CPU 24%, Min 2 Replicas 유지)',
         command: 'kubectl get hpa demo-web-hpa -n demo-prod',
         description:
-          'HPA가 메트릭 서버에서 Pod CPU 사용률(24%)을 수집합니다. 목표 임계치(60%)보다 여유 있으므로 최소 레플리카 2개를 유지합니다.',
+          'Metrics Server가 제공하는 Pod CPU 사용률(24%)을 HPA가 읽습니다. 목표 임계치(60%)보다 여유 있으므로 최소 레플리카 2개를 유지합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -1600,10 +1619,10 @@ export const SCENARIOS: Scenario[] = [
       },
       {
         id: 'hpa-2',
-        title: '부하 급증 감지 (CPU 86% → 4개로 Scale-Out 트리거)',
+        title: '부하 급증 감지 (CPU 96% → 4개로 Scale-Out 트리거)',
         command: 'hey -z 30s -c 80 http://prod.localhost/',
         description:
-          '동시 요청이 급증하며 Pod CPU가 86%로 치솟았습니다. HPA 공식(ceil[2 * 86 / 60] = 3~4)에 따라 Deployment 스케일아웃을 지시합니다.',
+          '동시 요청이 급증하며 Pod CPU가 96%로 치솟았습니다. HPA 공식(ceil(2 × 96 / 60) = 4)에 따라 Deployment 스케일아웃을 지시합니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -1615,9 +1634,9 @@ export const SCENARIOS: Scenario[] = [
             position: POS.hpa,
             health: 'out-of-sync',
             replicas: '2 -> 4',
-            metrics: 'CPU 86% / 60%',
-            summary: 'CPU 86% 초과를 감지하고 목표 레플리카를 4로 상향 계산했습니다.',
-            yaml: makeHpaYaml(86, 2, 4),
+            metrics: 'CPU 96% / 60%',
+            summary: 'CPU 96% 초과를 감지하고 목표 레플리카를 4로 상향 계산했습니다.',
+            yaml: makeHpaYaml(96, 2, 4),
           },
           {
             id: 'ing-web',
@@ -1681,7 +1700,7 @@ export const SCENARIOS: Scenario[] = [
           { id: 'e-rs-pod4', from: 'rs-web', to: 'pod-4', kind: 'owns', active: true },
         ],
         eventLog: [
-          '16:40:25 metrics-server: demo-web avg CPU jumped to 86% (target 60%)',
+          '16:40:25 metrics-server: demo-web avg CPU jumped to 96% (target 60%)',
           '16:40:26 hpa-controller: New size: 4; reason: cpu resource utilization above target',
           '16:40:27 deployment/demo-web: Scaled up replica set demo-web-7f9c8b4d to 4',
         ],
@@ -1765,7 +1784,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'kustomize-preview',
     title: '7. Kustomize 멀티 환경 (Prod · Preview)',
-    subtitle: 'lab/gitops/overlays 구조를 그대로 따라 PR마다 Preview 환경을 격리 생성·정리',
+    subtitle: 'Kustomize로 환경을 분리하고, 별도 ApplicationSet을 둔 PR 자동화 예시를 재생합니다.',
     badge: 'Overlays',
     category: 'Overlay',
     difficulty: 'Intermediate',
@@ -1847,7 +1866,7 @@ export const SCENARIOS: Scenario[] = [
         title: 'PR 오픈 → overlays/preview 네임스페이스 병렬 배포',
         command: 'kubectl apply -k lab/gitops/overlays/preview && curl -s http://preview.localhost',
         description:
-          '동일한 base/를 공유하지만 overlays/preview 패치(replicas=1, preview.localhost)로 demo-preview 네임스페이스가 Prod와 완전히 격리되어 뜹니다.',
+          '같은 base를 사용하면서 Preview 호스트와 네임스페이스를 따로 설정합니다. 네임스페이스 분리만으로 Pod 간 네트워크 접근을 제한하지는 않습니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced', {
@@ -1975,7 +1994,7 @@ export const SCENARIOS: Scenario[] = [
         title: 'PR 머지 & Preview 환경 자동 Prune 정리',
         command: 'argocd app delete demo-preview --cascade',
         description:
-          'PR이 머지되자 ApplicationSet/Argo CD가 임시 demo-preview 네임스페이스를 자동 회수(Terminating → 삭제)하고 Prod만 깔끔히 남깁니다.',
+          'Pull Request 생성기가 닫힌 PR의 Application을 정리합니다. 관리 리소스의 연쇄 삭제는 finalizer와 보존 정책에 따릅니다. 이 예시는 별도로 관리하는 Preview Namespace도 함께 삭제하도록 구성한 경우입니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing'),
@@ -2072,7 +2091,7 @@ export const SCENARIOS: Scenario[] = [
         title: '잘못된 설정(UPSTREAM_PORT="invalid") 커밋 & 동기화',
         command: 'kubectl apply -f configmap-bad.yaml && kubectl rollout restart deploy/demo-web -n demo-prod',
         description:
-          'Git에 잘못된 포트 문자열("invalid")이 포함된 ConfigMap이 커밋되어 Argo CD가 demo-web-config를 갱신하고 롤아웃이 시작됩니다.',
+          'Git에서 ConfigMap을 갱신하고 Pod 템플릿도 변경해 롤아웃을 시작합니다. envFrom으로 주입된 환경 변수는 새 컨테이너가 시작할 때 읽힙니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing'),
@@ -2246,7 +2265,7 @@ export const SCENARIOS: Scenario[] = [
         title: 'Git 핫픽스 커밋(UPSTREAM_PORT="8080") & ConfigMap 재동기화',
         command: 'git commit -am "fix(config): restore UPSTREAM_PORT=8080" && git push',
         description:
-          '포트 값을 8080으로 바로잡은 커밋이 푸시되자 Argo CD가 ConfigMap을 교정하고 새 정상 Pod를 기동합니다.',
+          'Git에서 포트 값을 8080으로 바로잡고 Pod 템플릿을 다시 갱신합니다. 새 컨테이너는 수정된 환경 변수를 읽습니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing'),

@@ -46,31 +46,31 @@ const HEALTH_STYLE: Record<ResourceHealth, { label: string; dot: string; cls: st
   synced: {
     label: 'Synced · Healthy',
     dot: '#6ca88e',
-    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
+    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[var(--ink-green-soft)]',
   },
   syncing: {
     label: 'Syncing',
     dot: '#7ca4cc',
-    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
+    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[var(--ink-blue-soft)]',
   },
   'out-of-sync': {
     label: 'OutOfSync (Drift)',
     dot: '#c89f5d',
-    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
+    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[var(--ink-amber-soft)]',
   },
   degraded: {
     label: 'Degraded',
     dot: '#c97074',
-    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[#dfa5a8]',
+    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[var(--ink-red-soft)]',
   },
   terminating: {
     label: 'Terminating',
     dot: '#a66d74',
-    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[#c89ca1]',
+    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[var(--ink-rose)]',
   },
 }
 
-export function SimulationView() {
+export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
   const { layers, cameraPreset, cameraNonce, leftOpen, rightOpen, setLeftOpen, setRightOpen } =
     useClusterStore()
 
@@ -218,6 +218,7 @@ export function SimulationView() {
       {/* 3D Topology Canvas */}
       <div className={canvasViewportClass} data-tour="sim-canvas">
         <ClusterScene
+          lightTheme={lightTheme}
           nodes={reconciled.nodes}
           edges={reconciled.edges}
           selectedNodeId={selectedNode?.id ?? null}
@@ -241,7 +242,7 @@ export function SimulationView() {
                 type="button"
                 data-tour="empty-import-basic"
                 onClick={() => importTemplateIntoCurrent('basic-web')}
-                className="mt-3.5 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-xs font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
+                className="mt-3.5 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-xs font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
               >
                 기본 웹앱 불러오기
               </button>
@@ -251,8 +252,8 @@ export function SimulationView() {
 
         {/* Active Wiring Mode Banner */}
         {wiringFromManifestId && (
-          <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[#181e28]/95 px-3.5 py-2 text-[12.5px] text-[#dce7f2] backdrop-blur-md shadow-xl">
-            <Link2 className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
+          <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[var(--bg-label-active)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-blue-strong)] backdrop-blur-md shadow-xl">
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-blue)]" />
             <span>
               <strong>{wiringSourceParsed}</strong> → 연결할 대상 리소스를 3D 또는 좌측 목록에서 클릭하세요
             </span>
@@ -273,7 +274,7 @@ export function SimulationView() {
             <button
               type="button"
               onClick={clearWireNotice}
-              className="shrink-0 text-[var(--ink-muted)] hover:text-white cursor-pointer"
+              className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -423,8 +424,8 @@ export function SimulationView() {
                       title="다른 리소스와 연결"
                       className={`rounded p-1 transition cursor-pointer ${
                         isWiringSource
-                          ? 'bg-[#7ca4cc]/20 text-[#b8cfe6]'
-                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[#b8cfe6]'
+                          ? 'bg-[#7ca4cc]/20 text-[var(--ink-blue-soft)]'
+                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-blue-soft)]'
                       }`}
                     >
                       <Link2 className="h-3.5 w-3.5" />
@@ -436,7 +437,7 @@ export function SimulationView() {
                         removeManifest(m.id)
                       }}
                       title="리소스 삭제"
-                      className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#c97074]/15 hover:text-[#dfa5a8] cursor-pointer"
+                      className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#c97074]/15 hover:text-[var(--ink-red-soft)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -450,8 +451,8 @@ export function SimulationView() {
         {/* Live Diagnostics Footer */}
         <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2.5">
           {reconciled.diagnostics.length === 0 ? (
-            <div className="flex items-center gap-1.5 text-xs text-[#a8d0be]">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6ca88e]" />
+            <div className="flex items-center gap-1.5 text-xs text-[var(--ink-green-soft)]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-green)]" />
               <span>모든 리소스 연결 및 YAML 상태 정상</span>
             </div>
           ) : (
@@ -461,7 +462,7 @@ export function SimulationView() {
                   key={d.id}
                   type="button"
                   onClick={() => d.nodeId && selectNode(d.nodeId)}
-                  className="flex w-full items-start gap-1.5 text-left text-xs leading-relaxed text-[#dfc292] hover:underline cursor-pointer"
+                  className="flex w-full items-start gap-1.5 text-left text-xs leading-relaxed text-[var(--ink-amber-soft)] hover:underline cursor-pointer"
                 >
                   <AlertTriangle
                     className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -487,7 +488,7 @@ export function SimulationView() {
             <button
               type="button"
               onClick={runCurlCheck}
-              className="flex h-8 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
               <span>트래픽 전송 (curl)</span>
@@ -498,7 +499,7 @@ export function SimulationView() {
               onClick={toggleLoadSpike}
               className={`flex h-8 items-center gap-1.5 rounded border px-3 text-xs font-medium transition cursor-pointer ${
                 runtime.loadLevel === 'spike'
-                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[#dfc292]'
+                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[var(--ink-amber-soft)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
               title={
@@ -516,7 +517,7 @@ export function SimulationView() {
               onClick={saveGitBaseline}
               className="flex h-8 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
-              <GitBranch className="h-3.5 w-3.5 text-[#7ca4cc]" />
+              <GitBranch className="h-3.5 w-3.5 text-[var(--ink-blue)]" />
               <span>Git 기준 저장</span>
             </button>
 
@@ -525,7 +526,7 @@ export function SimulationView() {
               onClick={runArgoSelfHeal}
               className={`flex h-8 items-center gap-1.5 rounded border px-3 text-xs font-medium transition cursor-pointer ${
                 reconciled.gitOpsStatus === 'OutOfSync'
-                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[#dfc292] hover:bg-[#c89f5d]/22'
+                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[var(--ink-amber-soft)] hover:bg-[#c89f5d]/22'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -542,8 +543,8 @@ export function SimulationView() {
             >
               {bundleCopied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
-                  <span className="text-[#a8d0be]">복사됨</span>
+                  <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
+                  <span className="text-[var(--ink-green-soft)]">복사됨</span>
                 </>
               ) : (
                 <>
@@ -571,8 +572,8 @@ export function SimulationView() {
                 <span
                   className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                     lastCurl.ok
-                      ? 'bg-[#6ca88e]/16 text-[#a8d0be]'
-                      : 'bg-[#c97074]/16 text-[#dfa5a8]'
+                      ? 'bg-[#6ca88e]/16 text-[var(--ink-green-soft)]'
+                      : 'bg-[#c97074]/16 text-[var(--ink-red-soft)]'
                   }`}
                 >
                   HTTP {lastCurl.statusCode}
@@ -615,7 +616,7 @@ export function SimulationView() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                    <span>{selectedNode.kind}</span>
+                    <span>{selectedNode.apiKind ?? selectedNode.kind}</span>
                     <span>·</span>
                     <span className="truncate text-[var(--ink-secondary)]">
                       {selectedNode.namespace}
@@ -662,8 +663,8 @@ export function SimulationView() {
                       }
                       className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                         wiringFromManifestId === activeManifest.id
-                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/18 text-[#d4e3f2]'
-                          : 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6] hover:bg-[#7ca4cc]/20'
+                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/18 text-[var(--ink-blue-strong)]'
+                          : 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[var(--ink-blue-soft)] hover:bg-[#7ca4cc]/20'
                       }`}
                     >
                       <Link2 className="h-3.5 w-3.5" />
@@ -677,7 +678,7 @@ export function SimulationView() {
                     <button
                       type="button"
                       onClick={() => removeManifest(activeManifest.id)}
-                      className="flex items-center gap-1 rounded border border-[#c97074]/35 bg-[#c97074]/10 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/20 cursor-pointer"
+                      className="flex items-center gap-1 rounded border border-[#c97074]/35 bg-[#c97074]/10 px-2.5 py-1 text-xs font-medium text-[var(--ink-red-soft)] transition hover:bg-[#c97074]/20 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>삭제</span>
@@ -694,7 +695,7 @@ export function SimulationView() {
                         Boolean(reconciled.podToDeploymentManifestId[selectedNode.id]),
                       )
                     }
-                    className="flex items-center gap-1 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/22 cursor-pointer"
+                    className="flex items-center gap-1 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-red-soft)] transition hover:bg-[#c97074]/22 cursor-pointer"
                   >
                     <ZapOff className="h-3.5 w-3.5" />
                     <span>Pod 장애 주입</span>
@@ -705,7 +706,7 @@ export function SimulationView() {
                   <button
                     type="button"
                     onClick={() => selectNode(`m-${owningDeployManifestId}`)}
-                    className="flex items-center gap-1 rounded border border-[#b3a188]/40 bg-[#b3a188]/12 px-2.5 py-1 text-xs font-medium text-[#d3c6b3] transition hover:bg-[#b3a188]/22 cursor-pointer"
+                    className="flex items-center gap-1 rounded border border-[#b3a188]/40 bg-[#b3a188]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-sand-soft)] transition hover:bg-[#b3a188]/22 cursor-pointer"
                   >
                     <span>상위 Deployment 편집</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -748,7 +749,7 @@ export function SimulationView() {
         <div className="shrink-0">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
             <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              <Radio className="h-3.5 w-3.5 text-[#6ca88e]" />
+              <Radio className="h-3.5 w-3.5 text-[var(--ink-green)]" />
               <span>Reconciler Events</span>
             </div>
             <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">

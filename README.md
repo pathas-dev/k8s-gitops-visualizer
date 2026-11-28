@@ -14,7 +14,7 @@
 
 ---
 
-## 최신 기술 스택 (2026년 11월 기준)
+## 기술 스택 (2026년 11월 기준)
 
 ### Web 3D 시각화 (`web/`)
 - **React** `19.3.1` + **TypeScript** `7.0.2` + **Vite** `8.4.0`
@@ -23,9 +23,9 @@
 - **Zustand** `5.1.0` + **Lucide React** `1.82.0`
 
 ### 로컬 K8s · GitOps 실습 (`lab/`)
-- **Kubernetes** `v1.37` 라인 (k3s 기반 `k3d v5.9.0`)
-- **Argo CD** `v3.6.x` / **Kustomize** `v5.8.1` (kubectl 내장)
-- **Helm** `v4.3.x` / **K9s** `v0.51.0`
+- 웹 가이드는 **Kubernetes 1.37**, **Argo CD 3.6**, **OpenGitOps 1.0** 공식 문서를 기준으로 설명합니다.
+- 로컬 실습의 Kubernetes 버전은 k3d에 포함된 기본 k3s 이미지로 결정됩니다. 예를 들어 `k3d v5.9.0`의 기본 이미지는 `v1.35.5-k3s1`이며, 실행 중인 버전은 `kubectl version`으로 확인합니다.
+- Argo CD는 공식 `stable` 설치 매니페스트를 사용하고 Kustomize는 `kubectl` 내장 버전을 사용합니다.
 
 ---
 

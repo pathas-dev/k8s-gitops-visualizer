@@ -254,13 +254,13 @@ export function ManifestArchitectureMap({
           height="108"
           rx="10"
           fill="rgba(124, 164, 204, 0.03)"
-          stroke="rgba(255, 255, 255, 0.1)"
+          stroke="var(--border-hairline)"
           strokeWidth="1"
         />
         <text
           x="28"
           y="32"
-          fill="#95a0b2"
+          fill="var(--ink-muted)"
           fontSize="11"
           fontFamily="var(--font-mono)"
           fontWeight="600"
@@ -283,7 +283,7 @@ export function ManifestArchitectureMap({
         <text
           x="28"
           y="206"
-          fill="#89b8a3"
+          fill="var(--ink-green-soft)"
           fontSize="11"
           fontFamily="var(--font-mono)"
           fontWeight="600"
@@ -307,7 +307,7 @@ export function ManifestArchitectureMap({
           x="1152"
           y="206"
           textAnchor="end"
-          fill="#bfb09a"
+          fill="var(--ink-sand-soft)"
           fontSize="11"
           fontFamily="var(--font-mono)"
           fontWeight="600"
@@ -323,7 +323,7 @@ export function ManifestArchitectureMap({
           width="88"
           height="34"
           rx="17"
-          fill="#14171e"
+          fill="var(--bg-label)"
           stroke="rgba(108, 168, 142, 0.38)"
           strokeWidth="1"
         />
@@ -331,7 +331,7 @@ export function ManifestArchitectureMap({
           x="70"
           y="252"
           textAnchor="middle"
-          fill="#adb5c2"
+          fill="var(--ink-secondary)"
           fontSize="11.5"
           fontFamily="var(--font-mono)"
           fontWeight="500"
@@ -363,18 +363,18 @@ export function ManifestArchitectureMap({
                       width="308"
                       height="18"
                       rx="4"
-                      fill="#111317"
+                      fill="var(--bg-void)"
                     />
                   )}
                   <text
                     x={edge.labelX}
                     y={edge.labelY}
                     textAnchor="middle"
-                    fill={isTouching ? edge.color : '#adb5c2'}
+                    fill={isTouching ? `color-mix(in oklch, ${edge.color} var(--ink-mix), var(--ink-primary))` : 'var(--ink-secondary)'}
                     fontSize={edge.largeLabel ? '11.5' : '11'}
                     fontFamily="var(--font-mono)"
                     fontWeight={isTouching ? '600' : '500'}
-                    stroke="#111317"
+                    stroke="var(--bg-void)"
                     strokeWidth="5"
                     strokeLinejoin="round"
                     style={{ paintOrder: 'stroke' }}
@@ -411,8 +411,8 @@ export function ManifestArchitectureMap({
                 width={node.w}
                 height={node.h}
                 rx="8"
-                fill={selected ? '#1f2530' : '#14171e'}
-                stroke={selected ? node.accent : 'rgba(255, 255, 255, 0.13)'}
+                fill={selected ? 'var(--bg-label-active)' : 'var(--bg-label)'}
+                stroke={selected ? node.accent : 'var(--border-hairline)'}
                 strokeWidth={selected ? 1.6 : 1}
               />
               {/* Left color indicator bar */}
@@ -438,7 +438,7 @@ export function ManifestArchitectureMap({
               <text
                 x={node.x + 13}
                 y={node.y + 37}
-                fill="#f0f2f6"
+                fill="var(--ink-primary)"
                 fontSize="14"
                 fontFamily="var(--font-display)"
                 fontWeight="600"
@@ -448,7 +448,7 @@ export function ManifestArchitectureMap({
               <text
                 x={node.x + 13}
                 y={node.y + 52}
-                fill="#9ea8b8"
+                fill="var(--ink-secondary)"
                 fontSize="11.5"
                 fontFamily="var(--font-sans)"
               >

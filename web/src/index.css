@@ -16,6 +16,28 @@
   --ink-primary: oklch(0.945 0.005 255);
   --ink-secondary: oklch(0.765 0.010 255);
   --ink-muted: oklch(0.63 0.010 255);
+  --ink-line: oklch(0.63 0.010 255);
+  --ink-blue: #7ca4cc;
+  --ink-blue-soft: #b8cfe6;
+  --ink-blue-strong: #d4e3f2;
+  --ink-green: #6ca88e;
+  --ink-green-soft: #a8d0be;
+  --ink-sand: #b3a188;
+  --ink-sand-soft: #d3c6b3;
+  --ink-amber: #c89f5d;
+  --ink-amber-soft: #dfc292;
+  --ink-red: #c97074;
+  --ink-red-soft: #dfa5a8;
+  --ink-rose: #c89ca1;
+  --bg-selection: oklch(0.94 0.008 255 / 0.10);
+  --bg-error: #1e1518;
+  --bg-label: #151820;
+  --bg-label-active: #1f2530;
+  --label-shadow: 0 4px 12px #0007;
+  --ink-mix: 65%;
+  --yaml-key: oklch(0.78 0.068 238);
+  --yaml-string: oklch(0.80 0.065 158);
+  --yaml-number: oklch(0.82 0.082 78);
 
   /* Semantic health & topology tokens (low-chroma matte studio pigments) */
   --accent-signal: oklch(0.71 0.068 242);
@@ -36,6 +58,48 @@
 
   /* Motion */
   --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-void: #e9eef4;
+  --bg-rail: #f7f9fcec;
+  --bg-elevated: #e3eaf2;
+  --bg-elevated-hover: #d9e4ef;
+  --bg-well: #edf2f7;
+  --border-hairline: #c6d1de;
+  --border-strong: #879ab1;
+  --ink-primary: #172638;
+  --ink-secondary: #394d64;
+  --ink-muted: #4c6179;
+  --ink-line: #536982;
+  --ink-blue: #265887;
+  --ink-blue-soft: #234d75;
+  --ink-blue-strong: #163e66;
+  --ink-green: #255f4e;
+  --ink-green-soft: #1d5945;
+  --ink-sand: #675039;
+  --ink-sand-soft: #584530;
+  --ink-amber: #745118;
+  --ink-amber-soft: #654509;
+  --ink-red: #923b44;
+  --ink-red-soft: #822f38;
+  --ink-rose: #834251;
+  --bg-selection: #253c5920;
+  --bg-error: #f8e8ea;
+  --bg-label: #f5f8fc;
+  --bg-label-active: #dce8f5;
+  --label-shadow: 0 4px 12px #1c36532c;
+  --ink-mix: 37%;
+  --accent-signal: #366b9e;
+  --yaml-key: #235988;
+  --yaml-string: #245b49;
+  --yaml-number: #78501b;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--accent-signal) 28%, transparent);
+  color: var(--ink-primary);
 }
 
 @layer base {
@@ -109,24 +173,24 @@
 
 /* YAML syntax highlighting tokens */
 .yaml-comment {
-  color: oklch(0.58 0.008 250);
+  color: var(--ink-muted);
   font-style: italic;
 }
 
 .yaml-key {
-  color: oklch(0.78 0.068 238);
+  color: var(--yaml-key);
 }
 
 .yaml-string {
-  color: oklch(0.80 0.065 158);
+  color: var(--yaml-string);
 }
 
 .yaml-number {
-  color: oklch(0.82 0.082 78);
+  color: var(--yaml-number);
 }
 
 .yaml-punct {
-  color: oklch(0.64 0.008 250);
+  color: var(--ink-muted);
 }
 
 @keyframes tour-pulse {
@@ -154,4 +218,20 @@
       0 0 0 2px rgba(154, 184, 216, 0.28),
       0 0 10px rgba(124, 164, 204, 0.16);
   }
+}
+
+.yaml-key-help {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklch, var(--yaml-key) 55%, transparent);
+}
+
+button.yaml-key-help {
+  cursor: help;
+  text-align: inherit;
+}
+
+button.yaml-key-help:hover,
+button.yaml-key-help:focus-visible {
+  color: var(--ink-primary);
 }

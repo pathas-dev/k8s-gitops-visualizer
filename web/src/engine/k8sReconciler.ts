@@ -75,7 +75,7 @@ export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
   {
     id: 'canary-dual',
     label: 'Canary 2-트랙',
-    description: 'Stable(v1.4.2) + Canary(v2.0.0-rc1) 동시 라우팅',
+    description: '/는 Stable, /canary는 Canary로 연결',
   },
 ]
 
@@ -110,6 +110,7 @@ export type ParsedManifestResult =
 function mapRawKind(rawKind: string): SimResourceKind | null {
   switch (rawKind.trim()) {
     case 'Ingress':
+    case 'HTTPRoute':
       return 'ingress'
     case 'Service':
       return 'service'
@@ -552,8 +553,6 @@ kind: Ingress
 metadata:
   name: demo-web-ingress
   namespace: demo-prod
-  annotations:
-    traefik.ingress.kubernetes.io/service.weights: "90% / 10%"
 spec:
   ingressClassName: traefik
   rules:
@@ -1247,21 +1246,41 @@ export function reconcileCluster(
     }
   })
 
-  // 6. Ingress -> resolves backend.service.name
+  // 6. Ingress and HTTPRoute reference Service backends
   const ingCount = entriesByKind.ingress.length
   entriesByKind.ingress.forEach((entry, idx) => {
     const spec = asRecord(entry.parsed.doc.spec)
     const rules = Array.isArray(spec.rules) ? spec.rules : []
-    const hostList: string[] = []
-    const backendTargets: Array<{ name: string; port?: number }> = []
+    const isHttpRoute = entry.parsed.rawKind === 'HTTPRoute'
+    const hostList: string[] = isHttpRoute && Array.isArray(spec.hostnames)
+      ? spec.hostnames.filter((host): host is string => typeof host === 'string')
+      : []
+    const backendTargets: Array<{ name: string; port?: number; weight?: number }> = []
 
-    for (const r of rules) {
+    // shortcut: the HTTPRoute canary demo sends GET / through a single rule. Add a request matcher before simulating multiple rules.
+    for (const r of isHttpRoute ? rules.slice(0, 1) : rules) {
       const ruleObj = asRecord(r)
+      if (isHttpRoute) {
+        for (const ref of Array.isArray(ruleObj.backendRefs) ? ruleObj.backendRefs : []) {
+          const backend = asRecord(ref)
+          if (typeof backend.name !== 'string' || !backend.name.trim()) continue
+          if ((backend.kind && backend.kind !== 'Service') || backend.group ||
+              (backend.namespace && backend.namespace !== entry.parsed.namespace)) continue
+          const weight = typeof backend.weight === 'number' && Number.isInteger(backend.weight) && backend.weight >= 0
+            ? backend.weight
+            : 1
+          backendTargets.push({
+            name: backend.name,
+            port: typeof backend.port === 'number' ? backend.port : undefined,
+            weight,
+          })
+        }
+        continue
+      }
+
       if (typeof ruleObj.host === 'string') hostList.push(ruleObj.host)
-      const paths = Array.isArray(asRecord(ruleObj.http).paths)
-        ? (asRecord(ruleObj.http).paths as unknown[])
-        : []
-      for (const p of paths) {
+      const paths = asRecord(ruleObj.http).paths
+      for (const p of Array.isArray(paths) ? paths : []) {
         const svc = asRecord(asRecord(asRecord(p).backend).service)
         if (typeof svc.name === 'string' && svc.name.trim()) {
           const portNum = asRecord(svc.port).number
@@ -1276,17 +1295,18 @@ export function reconcileCluster(
     let resolvedCount = 0
     const missingServices: string[] = []
 
-    for (const target of backendTargets) {
+    for (const [backendIndex, target] of backendTargets.entries()) {
       const svcMatch = serviceMapByKey.get(`${entry.parsed.namespace}/${target.name}`)
       if (svcMatch) {
         resolvedCount += 1
         edges.push({
-          id: `e-ing-svc-${entry.nodeId}-${svcMatch.entry.nodeId}-${target.name}`,
+          id: `e-ing-svc-${entry.nodeId}-${svcMatch.entry.nodeId}-${backendIndex}`,
           from: entry.nodeId,
           to: svcMatch.entry.nodeId,
           kind: 'traffic',
-          active: svcMatch.readyTargets.length > 0,
-          label: target.port ? `HTTP :${target.port}` : 'HTTP',
+          active: svcMatch.readyTargets.length > 0 && target.weight !== 0,
+          label: target.weight !== undefined ? `Weight ${target.weight}` : target.port ? `HTTP :${target.port}` : 'HTTP',
+          weight: target.weight,
         })
       } else {
         missingServices.push(target.name)
@@ -1300,8 +1320,8 @@ export function reconcileCluster(
         nodeId: entry.nodeId,
         message:
           missingServices.length > 0
-            ? `Ingress ${entry.parsed.name}: 대상 Service "${missingServices.join(', ')}"을(를) 찾을 수 없습니다.`
-            : `Ingress ${entry.parsed.name}: backend.service 규칙이 비어 있습니다.`,
+            ? `${entry.parsed.rawKind} ${entry.parsed.name}: 대상 Service "${missingServices.join(', ')}"을(를) 찾을 수 없습니다.`
+            : `${entry.parsed.rawKind} ${entry.parsed.name}: 연결할 Service 백엔드가 없습니다.`,
       })
     }
 
@@ -1319,6 +1339,7 @@ export function reconcileCluster(
       id: entry.nodeId,
       name: entry.parsed.name,
       kind: 'ingress',
+      apiKind: entry.parsed.rawKind,
       namespace: entry.parsed.namespace,
       position: [xPos, 0.7, zPos],
       health,
@@ -1484,6 +1505,26 @@ export function wireResourcesInYaml(
     const ingManifest = manifestOf(ing)
     const doc = structuredClone(ing.doc)
     const spec = asRecord(doc.spec)
+    const svcPorts = asRecord(svc.doc.spec).ports
+    const svcPort = Array.isArray(svcPorts) && typeof asRecord(svcPorts[0]).port === 'number'
+      ? Number(asRecord(svcPorts[0]).port)
+      : 80
+
+    if (ing.rawKind === 'HTTPRoute') {
+      const rules = Array.isArray(spec.rules) && spec.rules.length > 0 ? spec.rules : [{}]
+      const firstRule = asRecord(rules[0])
+      const refs = Array.isArray(firstRule.backendRefs) ? firstRule.backendRefs : []
+      firstRule.backendRefs = [{ name: svc.name, port: svcPort }, ...refs.slice(1)]
+      spec.rules = [firstRule, ...rules.slice(1)]
+      doc.spec = spec
+      return {
+        ok: true,
+        updatedManifestId: ingManifest.id,
+        updatedYaml: yaml.dump(doc, { lineWidth: -1, noRefs: true }),
+        summary: `HTTPRoute ${ing.name}의 첫 백엔드를 "${svc.name}:${svcPort}"로 연결했습니다.`,
+      }
+    }
+
     const rules = Array.isArray(spec.rules) && spec.rules.length > 0 ? spec.rules : [{ host: 'prod.localhost', http: { paths: [] } }]
     const firstRule = asRecord(rules[0])
     const httpObj = asRecord(firstRule.http)
@@ -1491,11 +1532,6 @@ export function wireResourcesInYaml(
       ? httpObj.paths
       : [{ path: '/', pathType: 'Prefix', backend: {} }]
     const firstPath = asRecord(paths[0])
-
-    const svcPorts = Array.isArray(asRecord(svc.doc.spec).ports)
-      ? (asRecord(svc.doc.spec).ports as unknown[])
-      : []
-    const svcPort = typeof asRecord(svcPorts[0]).port === 'number' ? Number(asRecord(svcPorts[0]).port) : 80
 
     firstPath.backend = {
       service: {
@@ -1638,9 +1674,15 @@ export function simulateCurlRequest(
 
   if (ingNode) {
     const host = ingNode.metrics || 'prod.localhost'
-    const outSvcEdge = reconciled.edges.find(
-      (e) => e.kind === 'traffic' && e.from === ingNode.id,
-    )
+    const backends = reconciled.edges.filter((e) => e.kind === 'traffic' && e.from === ingNode.id)
+    let outSvcEdge: ClusterEdge | undefined = backends[0]
+    if (ingNode.apiKind === 'HTTPRoute') {
+      let pick = Math.random() * backends.reduce((total, edge) => total + (edge.weight ?? 1), 0)
+      outSvcEdge = backends.find((edge) => {
+        pick -= edge.weight ?? 1
+        return pick < 0
+      })
+    }
     if (!outSvcEdge) {
       return {
         ok: false,
@@ -1648,7 +1690,7 @@ export function simulateCurlRequest(
         host,
         path: '/',
         hops: [host, ingNode.name, 'No Backend Service'],
-        detail: `503 Service Unavailable — Ingress ${ingNode.name}가 유효한 Service를 찾지 못했습니다.`,
+        detail: `503 Service Unavailable — ${ingNode.apiKind ?? 'Ingress'} ${ingNode.name}에서 요청을 전달할 Service를 찾지 못했습니다.`,
         timestamp: ts,
       }
     }

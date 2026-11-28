@@ -125,7 +125,7 @@ export function ControlPanel() {
                 onClick={() => setCategoryFilter(cat.value)}
                 className={`shrink-0 rounded px-1.5 py-1 text-[11px] font-medium transition cursor-pointer ${
                   active
-                    ? 'border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 text-[#b8cfe6]'
+                    ? 'border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 text-[var(--ink-blue-soft)]'
                     : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-secondary)]'
                 }`}
               >
@@ -164,7 +164,7 @@ export function ControlPanel() {
                   >
                     {scenario.title}
                   </span>
-                  <span className="font-mono-tech shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10.5px] text-[#7ca4cc]">
+                  <span className="font-mono-tech shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10.5px] text-[var(--ink-blue)]">
                     {scenario.badge}
                   </span>
                 </div>
@@ -210,14 +210,14 @@ export function ControlPanel() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="font-mono-tech shrink-0 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-2 py-0.5 text-[11px] font-semibold text-[#b8cfe6]">
+            <span className="font-mono-tech shrink-0 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-blue-soft)]">
               STEP {String(stepIndex + 1).padStart(2, '0')}/{String(activeScenario.steps.length).padStart(2, '0')}
             </span>
             <h2 className="font-display truncate text-xs font-semibold text-[var(--ink-primary)] sm:text-sm">
               {currentStep.title}
             </h2>
             {sandboxOverride && (
-              <span className="font-mono-tech shrink-0 rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-2 py-0.5 text-[11px] text-[#dfc292]">
+              <span className="font-mono-tech shrink-0 rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-2 py-0.5 text-[11px] text-[var(--ink-amber-soft)]">
                 {sandboxOverride.note}
               </span>
             )}
@@ -230,7 +230,7 @@ export function ControlPanel() {
                 importScenarioManifests(effectiveNodes, activeScenario.title)
                 setActiveView('simulation')
               }}
-              className="flex h-8 items-center gap-1.5 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-2.5 text-xs font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/20 cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-2.5 text-xs font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/20 cursor-pointer"
               title="이 시나리오 구성을 시뮬레이션 페이지로 복제해 자유롭게 수정합니다"
             >
               <Sliders className="h-3.5 w-3.5" />
@@ -272,7 +272,7 @@ export function ControlPanel() {
             <button
               type="button"
               onClick={togglePlaying}
-              className="flex h-8 items-center gap-1.5 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 px-3 text-xs font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/24 cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 px-3 text-xs font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/24 cursor-pointer"
               title="자동 재생/일시정지 (Space)"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -297,7 +297,7 @@ export function ControlPanel() {
 
         {currentStep.command && (
           <div className="well-surface mt-2.5 flex items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2">
-            <div className="font-mono-tech flex min-w-0 items-center gap-2 text-xs text-[#a8d0be]">
+            <div className="font-mono-tech flex min-w-0 items-center gap-2 text-xs text-[var(--ink-green-soft)]">
               <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
               <code className="overflow-x-auto whitespace-nowrap">{currentStep.command}</code>
             </div>
@@ -309,8 +309,8 @@ export function ControlPanel() {
             >
               {cmdCopied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
-                  <span className="text-[#a8d0be]">복사됨</span>
+                  <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
+                  <span className="text-[var(--ink-green-soft)]">복사됨</span>
                 </>
               ) : (
                 <>

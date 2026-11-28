@@ -357,8 +357,8 @@ export function SimulationTour() {
         style={{ left: cardLeft, top: cardTop }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#b8cfe6]">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
+          <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-blue-soft)]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--ink-blue)]" />
             <span>
               {TOUR_BADGE[activeTour]} · {currentNum} / {steps.length}
             </span>
@@ -382,7 +382,7 @@ export function SimulationTour() {
         </p>
 
         {step.hint && (
-          <div className="mt-2.5 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-2.5 py-1.5 text-xs font-medium text-[#d4e3f2]">
+          <div className="mt-2.5 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--ink-blue-strong)]">
             {step.hint}
           </div>
         )}
@@ -424,7 +424,7 @@ export function SimulationTour() {
             <button
               type="button"
               onClick={() => nextTourStep(steps.length)}
-              className="flex items-center gap-0.5 rounded border border-[#7ca4cc]/50 bg-[#7ca4cc]/18 px-3 py-1 text-xs font-medium text-[#d4e3f2] transition hover:bg-[#7ca4cc]/28 cursor-pointer"
+              className="flex items-center gap-0.5 rounded border border-[#7ca4cc]/50 bg-[#7ca4cc]/18 px-3 py-1 text-xs font-medium text-[var(--ink-blue-strong)] transition hover:bg-[#7ca4cc]/28 cursor-pointer"
             >
               <span>{isLast ? '완료' : '다음'}</span>
               {!isLast && <ChevronRight className="h-3.5 w-3.5" />}

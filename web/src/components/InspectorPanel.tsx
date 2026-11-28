@@ -17,23 +17,23 @@ import { YamlCode } from './YamlCode'
 const HEALTH_STYLE: Record<ResourceHealth, { label: string; cls: string }> = {
   synced: {
     label: 'Synced · Healthy',
-    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
+    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[var(--ink-green-soft)]',
   },
   syncing: {
     label: 'Syncing',
-    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
+    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[var(--ink-blue-soft)]',
   },
   'out-of-sync': {
     label: 'OutOfSync (Drift)',
-    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
+    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[var(--ink-amber-soft)]',
   },
   degraded: {
     label: 'Degraded',
-    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[#dfa5a8]',
+    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[var(--ink-red-soft)]',
   },
   terminating: {
     label: 'Terminating',
-    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[#c89ca1]',
+    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[var(--ink-rose)]',
   },
 }
 
@@ -44,12 +44,12 @@ function renderEventLine(line: string) {
   }
   const [, ts, source, rest] = match
   const sourceColor = source.includes('argocd')
-    ? 'text-[#7ca4cc]'
+    ? 'text-[var(--ink-blue)]'
     : source.includes('kubelet') || source.includes('endpoints')
-      ? 'text-[#6ca88e]'
+      ? 'text-[var(--ink-green)]'
       : source.includes('hpa') || source.includes('metrics')
-        ? 'text-[#c89f5d]'
-        : 'text-[#b3a188]'
+        ? 'text-[var(--ink-amber)]'
+        : 'text-[var(--ink-sand)]'
 
   return (
     <>
@@ -119,7 +119,7 @@ export function InspectorPanel() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                    <span>{selectedNode.kind}</span>
+                    <span>{selectedNode.apiKind ?? selectedNode.kind}</span>
                     <span>·</span>
                     <span className="truncate text-[var(--ink-secondary)]">
                       {selectedNode.namespace}
@@ -155,17 +155,17 @@ export function InspectorPanel() {
               {(selectedNode.replicas || selectedNode.imageTag || selectedNode.metrics) && (
                 <div className="font-mono-tech mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
                   {selectedNode.replicas && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#b8cfe6]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[var(--ink-blue-soft)]">
                       Replicas: {selectedNode.replicas}
                     </span>
                   )}
                   {selectedNode.imageTag && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#d3c6b3]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[var(--ink-sand-soft)]">
                       Tag: {selectedNode.imageTag}
                     </span>
                   )}
                   {selectedNode.metrics && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#a8d0be]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[var(--ink-green-soft)]">
                       {selectedNode.metrics}
                     </span>
                   )}
@@ -181,7 +181,7 @@ export function InspectorPanel() {
                     Interactive Sandbox
                   </span>
                   {sandboxOverride && (
-                    <span className="font-mono-tech text-[11px] text-[#dfc292]">
+                    <span className="font-mono-tech text-[11px] text-[var(--ink-amber-soft)]">
                       Modified
                     </span>
                   )}
@@ -191,7 +191,7 @@ export function InspectorPanel() {
                     <button
                       type="button"
                       onClick={() => injectPodKill(selectedNode.id)}
-                      className="flex items-center gap-1.5 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/22 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-red-soft)] transition hover:bg-[#c97074]/22 cursor-pointer"
                     >
                       <ZapOff className="h-3.5 w-3.5" />
                       <span>Pod 장애 주입</span>
@@ -202,7 +202,7 @@ export function InspectorPanel() {
                     <button
                       type="button"
                       onClick={() => injectScaleDrift(selectedNode.id)}
-                      className="flex items-center gap-1.5 rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-2.5 py-1 text-xs font-medium text-[#dfc292] transition hover:bg-[#c89f5d]/22 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-amber-soft)] transition hover:bg-[#c89f5d]/22 cursor-pointer"
                     >
                       <PlusCircle className="h-3.5 w-3.5" />
                       <span>Scale +1 Drift</span>
@@ -214,7 +214,7 @@ export function InspectorPanel() {
                       <button
                         type="button"
                         onClick={triggerSelfHeal}
-                        className="flex items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-2.5 py-1 text-xs font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
+                        className="flex items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>Argo CD Self-Heal</span>
@@ -237,7 +237,7 @@ export function InspectorPanel() {
             <div className="flex min-h-0 flex-1 flex-col border-b border-[var(--border-hairline)]">
               <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)]">
-                  <FileCode2 className="h-3.5 w-3.5 text-[#7ca4cc]" />
+                  <FileCode2 className="h-3.5 w-3.5 text-[var(--ink-blue)]" />
                   <span>Manifest YAML</span>
                 </span>
                 <button
@@ -247,8 +247,8 @@ export function InspectorPanel() {
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
-                      <span className="text-[#a8d0be]">복사됨</span>
+                      <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
+                      <span className="text-[var(--ink-green-soft)]">복사됨</span>
                     </>
                   ) : (
                     <>
@@ -273,7 +273,7 @@ export function InspectorPanel() {
         <div className="shrink-0">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
             <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              <Radio className="h-3.5 w-3.5 text-[#6ca88e]" />
+              <Radio className="h-3.5 w-3.5 text-[var(--ink-green)]" />
               <span>Cluster Events</span>
             </div>
             <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">

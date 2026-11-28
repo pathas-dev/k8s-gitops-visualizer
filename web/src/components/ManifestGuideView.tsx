@@ -19,16 +19,18 @@ import { useClusterStore } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceKind } from '../types/topology'
 import { ManifestArchitectureMap } from './ManifestArchitectureMap'
+import { NetworkFlowGuide } from './NetworkFlowGuide'
 import { highlightYamlLine } from './YamlCode'
+import { useYamlTooltip } from './YamlTooltip'
 
 const CATEGORY_STYLE: Record<FieldCategory, string> = {
-  식별: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
-  '연결 고리': 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
-  '배포 전략': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[#d3c6b3]',
-  안정성: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
-  스케일링: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
-  '설정 주입': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[#d3c6b3]',
-  'GitOps 정책': 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
+  식별: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[var(--ink-blue-soft)]',
+  '연결 고리': 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[var(--ink-green-soft)]',
+  '배포 전략': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[var(--ink-sand-soft)]',
+  안정성: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[var(--ink-green-soft)]',
+  스케일링: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[var(--ink-amber-soft)]',
+  '설정 주입': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[var(--ink-sand-soft)]',
+  'GitOps 정책': 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[var(--ink-blue-soft)]',
 }
 
 export function ManifestGuideView() {
@@ -52,6 +54,7 @@ export function ManifestGuideView() {
     item.annotations.find((a) => a.id === selectedAnnId) ?? item.annotations[0]
 
   const yamlLines = item.yaml.split('\n')
+  const help = useYamlTooltip(item.yaml)
 
   const handleSelectResource = (id: ResourceKind) => {
     setGuideResourceId(id)
@@ -73,8 +76,15 @@ export function ManifestGuideView() {
               Kubernetes 리소스 전체 그림 &amp; 설정 파일(YAML) 해부
             </h2>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
-              아래 아키텍처 맵에서 리소스를 클릭하면, 왜 존재하고 어떤 설정 항목들이 서로 연결되는지 바로 해부해 줍니다.
+              리소스를 선택해 연결 관계를 확인하고, YAML 키에 마우스를 올려 현재 값이 어떤 동작을 만드는지 살펴보세요.
             </p>
+            <button type="button" onClick={() => {
+              const flow = document.getElementById('network-flow')
+              flow?.focus({ preventScroll: true })
+              flow?.scrollIntoView({ block: 'start' })
+            }} className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-green-soft)] underline underline-offset-4">
+              Kubernetes 네트워크 흐름 보기
+            </button>
             <div className="font-mono-tech mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ink-secondary)]">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#6ca88e]" />
@@ -141,7 +151,7 @@ export function ManifestGuideView() {
                   />
                   <code
                     className="font-mono-tech text-xs font-semibold"
-                    style={{ color: sec.accent }}
+                    style={{ color: `color-mix(in oklch, ${sec.accent} var(--ink-mix), var(--ink-primary))` }}
                   >
                     {sec.key}
                   </code>
@@ -167,7 +177,7 @@ export function ManifestGuideView() {
                 <span
                   className="font-mono-tech rounded border px-2 py-0.5 text-[11px] font-semibold"
                   style={{
-                    color: item.accent,
+                    color: `color-mix(in oklch, ${item.accent} var(--ink-mix), var(--ink-primary))`,
                     borderColor: `${item.accent}45`,
                     backgroundColor: `${item.accent}14`,
                   }}
@@ -195,7 +205,7 @@ export function ManifestGuideView() {
             <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <div className="mb-3 flex items-center justify-between">
                 <span className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  <Layers className="h-3.5 w-3.5 text-[#7ca4cc]" />
+                  <Layers className="h-3.5 w-3.5 text-[var(--ink-blue)]" />
                   계층 감싸기 구조 (클릭 시 우측 YAML 연동)
                 </span>
               </div>
@@ -245,7 +255,7 @@ export function ManifestGuideView() {
             {/* Field-to-Resource Wiring Chips */}
             <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <div className="font-mono-tech mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                <GitMerge className="h-3.5 w-3.5 text-[#6ca88e]" />
+                <GitMerge className="h-3.5 w-3.5 text-[var(--ink-green)]" />
                 다른 리소스와의 핵심 연결 고리
               </div>
               <div className="space-y-2">
@@ -257,7 +267,7 @@ export function ManifestGuideView() {
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <code
                         className="font-mono-tech font-medium"
-                        style={{ color: wire.accent }}
+                        style={{ color: `color-mix(in oklch, ${wire.accent} var(--ink-mix), var(--ink-primary))` }}
                       >
                         {wire.fromField}
                       </code>
@@ -277,7 +287,7 @@ export function ManifestGuideView() {
             {/* Design Rationale (Why it exists / Without it / Key takeaway) */}
             <div className="divide-y divide-[var(--border-hairline)] text-[13px]">
               <div className="px-5 py-3.5">
-                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#6ca88e]">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-green)]">
                   왜 이 리소스가 따로 존재할까?
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[var(--ink-secondary)]">
@@ -285,7 +295,7 @@ export function ManifestGuideView() {
                 </p>
               </div>
               <div className="px-5 py-3.5">
-                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#c89f5d]">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-amber)]">
                   만약 이게 없다면?
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[var(--ink-secondary)]">
@@ -293,7 +303,7 @@ export function ManifestGuideView() {
                 </p>
               </div>
               <div className="px-5 py-3.5">
-                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#7ca4cc]">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-blue)]">
                   실무 설계 핵심 포인트
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[var(--ink-primary)]">
@@ -304,21 +314,23 @@ export function ManifestGuideView() {
 
             {/* CTA to Live Simulation & Guided Scenario */}
             <div className="mt-auto flex flex-col gap-2.5 border-t border-[var(--border-hairline)] p-4 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => {
-                  addRawManifest(item.yaml, item.kind)
-                  setActiveView('simulation')
-                }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3.5 py-2 text-[12.5px] font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span>시뮬레이션에 추가</span>
-              </button>
+              {item.id !== 'replicaset' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addRawManifest(item.yaml, item.kind)
+                    setActiveView('simulation')
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3.5 py-2 text-[12.5px] font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span>시뮬레이션에 추가</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => openScenarioInTopology(item.relatedScenarioId)}
-                className="flex flex-1 items-center justify-between gap-2 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-[12.5px] font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
+                className="flex flex-1 items-center justify-between gap-2 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-[12.5px] font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
               >
                 <span className="flex items-center gap-1.5 truncate">
                   <Box className="h-4 w-4 shrink-0" />
@@ -335,7 +347,7 @@ export function ManifestGuideView() {
             <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileCode2 className="h-4 w-4 text-[#7ca4cc]" />
+                  <FileCode2 className="h-4 w-4 text-[var(--ink-blue)]" />
                   <span className="font-display text-[15px] font-semibold text-[var(--ink-primary)]">
                     설정 파일(YAML) 라인별 해부
                   </span>
@@ -350,8 +362,8 @@ export function ManifestGuideView() {
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
-                      <span className="text-[#a8d0be]">복사됨</span>
+                      <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
+                      <span className="text-[var(--ink-green-soft)]">복사됨</span>
                     </>
                   ) : (
                     <>
@@ -372,7 +384,7 @@ export function ManifestGuideView() {
                       onClick={() => setSelectedAnnId(ann.id)}
                       className={`font-mono-tech rounded border px-2.5 py-1 text-[11.5px] transition cursor-pointer ${
                         active
-                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/14 text-[#b8cfe6]'
+                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/14 text-[var(--ink-blue-soft)]'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
@@ -414,23 +426,25 @@ export function ManifestGuideView() {
                     )}
                     <span
                       className={`mr-4 w-7 shrink-0 select-none text-right text-xs ${
-                        isHighlighted ? 'text-[#7ca4cc]' : 'text-[oklch(0.50_0.008_255)]'
+                        isHighlighted ? 'text-[var(--ink-blue)]' : 'text-[var(--ink-line)]'
                       }`}
                     >
                       {lineNum}
                     </span>
-                    <span className="whitespace-pre">{highlightYamlLine(line)}</span>
+                    <span className="whitespace-pre">{highlightYamlLine(line, help.fields[index], help)}</span>
                   </div>
                 )
               })}
             </div>
+
+            {help.tooltip}
 
             {/* Synchronized Field Anatomy Panel */}
             {activeAnn && (
               <div className="space-y-3.5 px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="font-mono-tech rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-0.5 text-[13px] font-semibold text-[#b8cfe6]">
+                    <code className="font-mono-tech rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--ink-blue-soft)]">
                       {activeAnn.fieldPath}
                     </code>
                     <span
@@ -459,7 +473,7 @@ export function ManifestGuideView() {
                     </p>
                   </div>
                   <div className="well-surface rounded-md border border-[var(--border-hairline)] p-3.5">
-                    <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#6ca88e]">
+                    <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-green)]">
                       왜 이렇게 구성하나요?
                     </div>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
@@ -469,7 +483,7 @@ export function ManifestGuideView() {
                 </div>
 
                 {activeAnn.pitfall && (
-                  <div className="flex items-start gap-2 rounded-md border border-[#c89f5d]/35 bg-[#c89f5d]/8 px-3.5 py-2.5 text-[13px] text-[#dfc292]">
+                  <div className="flex items-start gap-2 rounded-md border border-[#c89f5d]/35 bg-[#c89f5d]/8 px-3.5 py-2.5 text-[13px] text-[var(--ink-amber-soft)]">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div className="leading-relaxed">
                       <span className="font-semibold">실무 주의점: </span>
@@ -480,6 +494,22 @@ export function ManifestGuideView() {
               </div>
             )}
           </div>
+        </section>
+
+        <div id="network-flow" tabIndex={-1} className="scroll-mt-5"><NetworkFlowGuide /></div>
+
+        <section aria-labelledby="guide-sources" className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-5 py-4 sm:px-6">
+          <h2 id="guide-sources" className="font-display text-base font-semibold">공식 문서</h2>
+          <p className="mt-1 max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+            Kubernetes 1.37 · Argo CD 3.6 · OpenGitOps 1.0 기준으로 확인했습니다. 그림과 시나리오의 앱 이미지, 요청 수치 및 이벤트는 동작을 설명하는 예시입니다.
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-blue)] underline underline-offset-4">
+            <li><a href="https://kubernetes.io/docs/">Kubernetes 문서</a></li>
+            <li><a href="https://kubernetes.io/docs/concepts/services-networking/ingress/">Ingress와 Gateway API</a></li>
+            <li><a href="https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/">EndpointSlice</a></li>
+            <li><a href="https://argo-cd.readthedocs.io/en/release-3.6/user-guide/auto_sync/">Argo CD 자동 동기화</a></li>
+            <li><a href="https://opengitops.dev/#principles">OpenGitOps 원칙</a></li>
+          </ul>
         </section>
 
         {/* Section 3: 8 Core Resources Summary Matrix */}
@@ -528,7 +558,7 @@ export function ManifestGuideView() {
                       <td className="px-5 py-3 text-[var(--ink-secondary)]">
                         {entry.koreanTitle}
                       </td>
-                      <td className="font-mono-tech px-5 py-3 text-xs text-[#7ca4cc]">
+                      <td className="font-mono-tech px-5 py-3 text-xs text-[var(--ink-blue)]">
                         {entry.wiring[0]?.fromField ?? '-'}
                       </td>
                       <td className="px-5 py-3 text-right">
@@ -538,7 +568,7 @@ export function ManifestGuideView() {
                             e.stopPropagation()
                             openScenarioInTopology(entry.relatedScenarioId)
                           }}
-                          className="font-mono-tech inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] transition hover:border-[#7ca4cc]/50 hover:text-[#b8cfe6] cursor-pointer"
+                          className="font-mono-tech inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] transition hover:border-[#7ca4cc]/50 hover:text-[var(--ink-blue-soft)] cursor-pointer"
                         >
                           <span>실습</span>
                           <ArrowRight className="h-3.5 w-3.5" />

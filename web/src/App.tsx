@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ClusterScene } from './components/ClusterScene'
 import { ControlPanel } from './components/ControlPanel'
 import { InspectorPanel } from './components/InspectorPanel'
@@ -15,6 +15,18 @@ function parseHashToView(hash: string): AppView {
 }
 
 export function App() {
+  const [lightTheme, setLightTheme] = useState(document.documentElement.dataset.theme === 'light')
+  const toggleTheme = () => {
+    const theme = lightTheme ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+    setLightTheme(theme === 'light')
+    try {
+      localStorage.setItem('k8s-visualizer-theme', theme)
+    } catch {
+      // Theme switching still works when storage is unavailable.
+    }
+  }
+
   const {
     activeView,
     scenarios,
@@ -81,7 +93,8 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.closest('button, a, select, [role=button]'))
       ) {
         return
       }
@@ -129,14 +142,15 @@ export function App() {
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
-      <TopCommandBar />
+      <TopCommandBar lightTheme={lightTheme} onToggleTheme={toggleTheme} />
 
-      {activeView === 'simulation' && <SimulationView />}
+      {activeView === 'simulation' && <SimulationView lightTheme={lightTheme} />}
 
       {activeView === 'scenarios' && (
         <>
           <div className={canvasViewportClass}>
             <ClusterScene
+              lightTheme={lightTheme}
               nodes={effectiveNodes}
               edges={effectiveEdges}
               selectedNodeId={selectedNodeId}

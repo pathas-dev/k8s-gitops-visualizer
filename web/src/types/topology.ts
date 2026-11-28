@@ -28,6 +28,7 @@ export interface ClusterNode {
   id: string
   name: string
   kind: ResourceKind
+  apiKind?: string
   namespace: string
   position: [number, number, number]
   health: ResourceHealth
@@ -45,6 +46,7 @@ export interface ClusterEdge {
   kind: 'gitops' | 'traffic' | 'owns'
   active?: boolean
   label?: string
+  weight?: number
 }
 
 export interface ScenarioStep {

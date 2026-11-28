@@ -27,7 +27,7 @@ fi
 
 echo "[STEP 2] Argo CD 네임스페이스 및 최신 안정 매니페스트 설치..."
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 
 echo "[STEP 3] Argo CD 핵심 컴포넌트 준비 대기..."
 kubectl rollout status deployment/argocd-server -n argocd --timeout=180s

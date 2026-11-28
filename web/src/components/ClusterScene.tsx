@@ -21,8 +21,6 @@ import * as THREE from 'three'
 import type { CameraPreset, SceneLayers } from '../store/useClusterStore'
 import type { ClusterEdge, ClusterNode, ResourceHealth, ResourceKind } from '../types/topology'
 
-const BG_VOID = '#111317'
-
 const HEALTH_COLOR: Record<ResourceHealth, string> = {
   synced: '#6ca88e',
   syncing: '#7ca4cc',
@@ -885,7 +883,7 @@ function StudioLighting() {
       </Environment>
 
       <ambientLight intensity={0.44} />
-      <hemisphereLight args={['#b8c5d6', BG_VOID, 0.55]} />
+      <hemisphereLight args={['#b8c5d6', '#111317', 0.55]} />
       <directionalLight position={[10, 16, 10]} intensity={1.1} color="#f5f7fa" />
       <directionalLight position={[-12, 8, -10]} intensity={0.42} color="#8ba6c4" />
     </>
@@ -947,6 +945,7 @@ function CameraRig({
 }
 
 interface ClusterSceneProps {
+  lightTheme: boolean
   nodes: ClusterNode[]
   edges: ClusterEdge[]
   selectedNodeId: string | null
@@ -957,6 +956,7 @@ interface ClusterSceneProps {
 }
 
 export function ClusterScene({
+  lightTheme,
   nodes,
   edges,
   selectedNodeId,
@@ -965,6 +965,7 @@ export function ClusterScene({
   cameraNonce = 0,
   onSelectNode,
 }: ClusterSceneProps) {
+  const background = lightTheme ? '#e9eef4' : '#111317'
   const labelRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
 
   const nodeMap = useMemo(() => {
@@ -985,8 +986,8 @@ export function ClusterScene({
         dpr={[1, 2]}
         onPointerMissed={() => onSelectNode(null)}
       >
-        <color attach="background" args={[BG_VOID]} />
-        <fog attach="fog" args={[BG_VOID, 28, 62]} />
+        <color attach="background" args={[background]} />
+        <fog attach="fog" args={[background, 28, 62]} />
 
         <StudioLighting />
 
@@ -995,17 +996,17 @@ export function ClusterScene({
           args={[64, 64]}
           cellSize={1}
           cellThickness={0.45}
-          cellColor="#1d2129"
+          cellColor={lightTheme ? '#c5d1df' : '#1d2129'}
           sectionSize={4}
           sectionThickness={0.95}
-          sectionColor="#2b313d"
+          sectionColor={lightTheme ? '#a7b8cb' : '#2b313d'}
           fadeDistance={44}
           fadeStrength={1.6}
         />
 
         <ContactShadows
           position={[0, -0.46, 0]}
-          opacity={0.5}
+          opacity={lightTheme ? 0.24 : 0.5}
           scale={42}
           blur={2.4}
           far={5}
@@ -1075,30 +1076,28 @@ export function ClusterScene({
                   top: 0,
                   opacity: 0,
                   transformOrigin: 'center center',
-                  boxShadow: selected
-                    ? '0 6px 18px rgba(0, 0, 0, 0.55)'
-                    : '0 4px 12px rgba(0, 0, 0, 0.45)',
+                  boxShadow: 'var(--label-shadow)',
                 }}
                 className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
                   selected
-                    ? 'border-[#7ca4cc]/80 bg-[#1f2530]/98'
-                    : 'border-white/[0.15] bg-[#151820]/94 hover:border-white/[0.28] hover:bg-[#1a1e28]/96'
+                    ? 'border-[#7ca4cc]/80 bg-[var(--bg-label-active)]/98'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-label)]/94 hover:border-[var(--border-strong)] hover:bg-[var(--bg-label-active)]/96'
                 }`}
               >
                 <span
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: accent }}
                 />
-                <span className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[#8f99aa]">
-                  {KIND_LABEL[node.kind]}
+                <span className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-muted)]">
+                  {node.apiKind === 'HTTPRoute' ? 'HTTPRoute' : KIND_LABEL[node.kind]}
                 </span>
-                <span className="max-w-[122px] truncate text-[12px] font-semibold text-[#eef1f6]">
+                <span className="max-w-[122px] truncate text-[12px] font-semibold text-[var(--ink-primary)]">
                   {node.name}
                 </span>
                 {badgeText && (
                   <span
-                    className="font-mono-tech rounded bg-white/[0.07] px-1.5 py-0.5 text-[10.5px] font-medium"
-                    style={{ color: accent }}
+                    className="font-mono-tech rounded bg-[var(--bg-selection)] px-1.5 py-0.5 text-[10.5px] font-medium"
+                    style={{ color: `color-mix(in oklch, ${accent} var(--ink-mix), var(--ink-primary))` }}
                   >
                     {badgeText}
                   </span>

@@ -1,0 +1,99 @@
+import { useId, useState } from 'react'
+import { ArrowDown, ArrowRight, Network } from 'lucide-react'
+
+const FLOWS = [
+  {
+    id: 'external',
+    title: '외부 → Pod',
+    detail: 'Traefik이 Host와 경로를 보고 Service를 선택합니다. 이 실습의 Traefik은 기본적으로 Service의 백엔드 Pod로 직접 연결할 수 있습니다. 아래 화살표는 규칙이 참조하는 순서입니다.',
+    hops: [
+      { label: '호스트', value: 'prod.localhost:80' },
+      { label: 'k3d 로드밸런서', value: '호스트 80 → 노드 80' },
+      { label: 'Traefik', value: 'Host + Prefix /' },
+      { label: 'Service', value: 'demo-web-svc:80' },
+      { label: 'Ready Pod', value: 'targetPort: http → 80' },
+    ],
+    command: 'curl --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/',
+  },
+  {
+    id: 'internal',
+    title: 'Pod → 내부 Service',
+    detail: '같은 네임스페이스에서는 짧은 Service 이름을 사용할 수 있습니다. DNS가 ClusterIP를 돌려주면, Service 데이터 플레인이 EndpointSlice에서 백엔드를 골라 연결합니다.',
+    hops: [
+      { label: '클라이언트 Pod', value: 'demo-prod' },
+      { label: '클러스터 DNS', value: 'demo-web-svc' },
+      { label: 'Service', value: 'ClusterIP:80' },
+      { label: 'Ready Pod', value: 'targetPort: http → 80' },
+    ],
+    command: 'kubectl run netcheck -n demo-prod --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- http://demo-web-svc',
+  },
+  {
+    id: 'egress',
+    title: 'Pod → 외부',
+    detail: 'DNS가 외부 도메인을 해석하면 Pod의 연결은 CNI와 노드 네트워크를 통해 나갑니다. 실제 출발지 IP는 CNI, 노드 NAT, 클라우드 네트워크 설정에 따라 달라집니다. Egress NetworkPolicy로 제한하려면 해당 정책을 지원하는 네트워크 플러그인이 필요합니다.',
+    hops: [
+      { label: '클라이언트 Pod', value: 'demo-prod' },
+      { label: 'DNS 조회', value: 'example.com' },
+      { label: '노드 네트워크', value: 'CNI / 라우팅 / NAT' },
+      { label: '외부 서버', value: 'example.com:443' },
+    ],
+    command: 'kubectl run netcheck -n demo-prod --rm -i --restart=Never --image=curlimages/curl:8.17.0 -- curl -fsS --max-time 15 https://example.com/',
+  },
+]
+
+export function NetworkFlowGuide() {
+  const [activeId, setActiveId] = useState(FLOWS[0].id)
+  const id = useId()
+  const flow = FLOWS.find((item) => item.id === activeId) ?? FLOWS[0]
+
+  return (
+    <section aria-labelledby={id} className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+        <h2 id={id} className="font-display flex items-center gap-2 text-base font-semibold">
+          <Network aria-hidden="true" className="h-4 w-4 text-[var(--ink-green)]" />
+          Kubernetes 네트워크 흐름
+        </h2>
+        <div role="group" aria-label="트래픽 방향" className="flex flex-wrap gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1">
+          {FLOWS.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              aria-pressed={activeId === item.id}
+              onClick={() => setActiveId(item.id)}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                activeId === item.id
+                  ? 'bg-[#6ca88e]/18 text-[var(--ink-green-soft)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {item.title}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="border-t border-[var(--border-hairline)] px-5 py-4 sm:px-6" aria-live="polite">
+        <ol className="mb-4 flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
+          {flow.hops.map((hop, index) => (
+            <li key={hop.label} className="flex min-w-0 flex-1 flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
+              {index > 0 && (
+                <>
+                  <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-[var(--ink-green)] sm:block" />
+                  <ArrowDown aria-hidden="true" className="ml-3 h-4 w-4 shrink-0 text-[var(--ink-green)] sm:hidden" />
+                </>
+              )}
+              <div className="min-w-0 flex-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-2">
+                <div className="text-xs font-semibold">{hop.label}</div>
+                <code className="font-mono-tech block wrap-anywhere text-[11px] text-[var(--ink-green-soft)]">{hop.value}</code>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">{flow.detail}</p>
+        <details className="mt-3 text-xs text-[var(--ink-secondary)]">
+          <summary className="w-fit cursor-pointer rounded text-[var(--ink-green-soft)]">demo-prod 실습 명령</summary>
+          <pre className="hud-scroll font-mono-tech mt-2 overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-[11.5px]">{flow.command}</pre>
+        </details>
+      </div>
+    </section>
+  )
+}

@@ -94,7 +94,7 @@ export const UNIVERSAL_SECTIONS: UniversalSection[] = [
   {
     key: 'status (자동)',
     role: '현재 실제 상태 (Read-Only)',
-    description: 'YAML에 직접 쓰지 않으며 컨트롤러가 실시간으로 기록합니다. spec과 status의 차이가 곧 복구 대상입니다.',
+    description: '보통 매니페스트에 작성하지 않습니다. Kubernetes 구성 요소가 관찰한 상태와 조건을 기록합니다. ConfigMap처럼 spec 없이 data로 선언하는 리소스도 있습니다.',
     accent: '#adb5c2',
   },
 ]
@@ -109,13 +109,13 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
     accent: '#6ca88e',
     tagline: '컨테이너 1개 이상을 감싸 같은 네트워크 IP와 볼륨을 공유하게 만드는 최소 스케줄링 단위',
     whyItExists:
-      '컨테이너를 직접 띄우지 않고 Pod로 감싸야 Kubernetes 스케줄러가 노드 배치, 헬스 프로브, 네트워크 IP 할당을 일관되게 제어할 수 있습니다.',
+      '스케줄러가 Pod를 노드에 배치합니다. 해당 노드에서 kubelet이 컨테이너와 프로브를 관리하고, 네트워크 플러그인이 Pod 네트워크를 구성합니다.',
     withoutIt:
       '노드 장애가 나거나 IP가 바뀔 때 컨테이너 간 사이드카 공유나 헬스체크 기반 트래픽 격리를 표준화할 수 없습니다.',
     keyTakeaway:
       'Pod는 소모품(Ephemeral)입니다. 직접 배포하지 않고 상위 Deployment/ReplicaSet의 spec.template 안에서 설계도 형태로 작성합니다.',
     controls: ['Container Runtime (web:8080)'],
-    controlledBy: ['ReplicaSet', 'Service (라벨 선택)'],
+    controlledBy: ['ReplicaSet (관리되는 Pod의 경우)'],
     relatedScenarioId: 'pod-self-heal',
     relatedScenarioLabel: '2. Pod 장애 주입 & 자가치유',
     nestingLayers: [
@@ -147,8 +147,8 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
       },
       {
         fromField: 'readinessProbe (/healthz:8080)',
-        toTarget: 'Service Endpoints',
-        mechanism: '성공 시에만 트래픽 수신',
+        toTarget: 'Service EndpointSlice',
+        mechanism: 'Pod 준비 상태가 트래픽 대상에 반영됨',
         accent: '#7ca4cc',
       },
     ],
@@ -209,8 +209,8 @@ spec:
         category: '식별',
         required: true,
         what: '실제 실행할 컨테이너 이미지, 버전 태그, 컨테이너 내부 리슨 포트를 정의합니다.',
-        why: 'containerPort는 문서화 겸 Service targetPort 매핑 기준이 됩니다.',
-        pitfall: 'latest 태그 대신 v1.4.2처럼 불변 태그를 써야 롤백과 GitOps 추적이 가능합니다.',
+        why: 'containerPort를 선언해도 앱이 그 포트를 열지는 않습니다. 포트에 이름을 붙이면 Service의 targetPort나 HTTP 프로브의 port에서 그 이름을 참조할 수 있습니다.',
+        pitfall: '버전 태그도 레지스트리 설정에 따라 바뀔 수 있습니다. 같은 이미지를 다시 배포하려면 sha256 다이제스트로 고정하세요.',
       },
       {
         id: 'pod-resources',
@@ -220,7 +220,7 @@ spec:
         label: 'CPU/메모리 할당량',
         category: '안정성',
         required: false,
-        what: 'requests(최소 보장량)와 limits(최대 상한선)를 지정합니다.',
+        what: 'requests는 스케줄링에 필요한 자원량입니다. CPU limit은 사용량을 제한하고, 메모리 limit을 넘으면 컨테이너가 OOM 종료될 수 있습니다.',
         why: '스케줄러가 어느 워커 노드에 배치할지 계산하고, HPA가 CPU %를 계산할 때 분모 기준이 됩니다.',
         pitfall: 'requests.cpu가 비어 있으면 HPA(CPU % 기준)가 동작하지 않습니다.',
       },
@@ -232,8 +232,8 @@ spec:
         label: '준비 상태 프로브',
         category: '안정성',
         required: false,
-        what: '3초마다 /healthz에 HTTP GET 요청을 보내 200 OK가 오는지 검사합니다.',
-        why: '부팅 중이거나 장애가 난 Pod를 Service Endpoint에서 즉시 제외해 무중단 배포를 보장합니다.',
+        what: 'kubelet이 /healthz의 HTTP 응답을 확인합니다. periodSeconds는 검사 간격의 기준이며, HTTP 200~399는 성공입니다.',
+        why: '프로브가 연속 실패 기준에 도달하면 Pod가 NotReady가 되고 보통 Service 트래픽 대상에서 빠집니다. readiness 실패 자체는 컨테이너를 재시작하지 않습니다.',
       },
     ],
   },
@@ -246,9 +246,9 @@ spec:
     accent: '#b3a188',
     tagline: '지정한 Pod 복제본 수(replicas)가 항상 살아 있도록 감시하고 부족하면 재생성하는 컨트롤러',
     whyItExists:
-      '단독 Pod가 죽으면 그대로 사라지지만, ReplicaSet은 현재 Pod 수를 계속 세어 목표 개수(replicas)와 다르면 즉시 새로 띄워 자가치유합니다.',
+      'ReplicaSet은 관리 중인 활성 Pod 수가 replicas보다 적으면 새 Pod를 만듭니다. 컨테이너 재시작은 kubelet과 Pod의 restartPolicy가 담당합니다.',
     withoutIt:
-      '노드 재부팅이나 OOMKill로 Pod가 종료될 때마다 사람이 수동으로 kubectl run을 다시 쳐야 합니다.',
+      '단독 Pod를 삭제하거나 노드를 잃으면 해당 Pod를 새로 만들어 줄 워크로드 컨트롤러가 없습니다.',
     keyTakeaway:
       '보통은 Deployment가 버전을 바꿀 때마다 ReplicaSet을 자동 생성·관리하므로, 개발자가 ReplicaSet YAML을 직접 배포할 일은 거의 없습니다.',
     controls: ['Pod (복제본 생성/삭제)'],
@@ -295,8 +295,11 @@ metadata:
   name: demo-web-7f9c8b4d
   namespace: demo-prod
   ownerReferences:
-    - kind: Deployment
+    - apiVersion: apps/v1
+      kind: Deployment
       name: demo-web
+      uid: 01234567-89ab-cdef-0123-456789abcdef
+      controller: true
 spec:
   replicas: 2
   selector:
@@ -325,41 +328,41 @@ spec:
       {
         id: 'rs-owner',
         startLine: 3,
-        endLine: 8,
+        endLine: 11,
         fieldPath: 'metadata.ownerReferences',
         label: '소유자 참조 (OwnerRef)',
         category: '연결 고리',
         required: false,
-        what: '이 ReplicaSet을 누가 생성하고 소유하는지(Deployment demo-web) 기록합니다.',
+        what: 'Deployment가 생성한 ReplicaSet의 관찰 예시입니다. 실제 소유자를 참조할 때는 그 객체의 UID가 필요합니다.',
         why: 'Deployment를 삭제하면 K8s 가비지 컬렉터가 하위 ReplicaSet과 Pod까지 연쇄 정리할 수 있게 합니다.',
       },
       {
         id: 'rs-replicas',
-        startLine: 9,
-        endLine: 10,
+        startLine: 12,
+        endLine: 13,
         fieldPath: 'spec.replicas',
         label: '목표 복제본 수',
         category: '스케일링',
         required: true,
         what: '동시에 실행 상태로 유지해야 하는 Pod 개수를 지정합니다.',
-        why: '컨트롤러 루프가 Ready Pod 수를 비교해 부족하면 생성, 초과하면 종료합니다.',
+        why: '컨트롤러는 활성 Pod 수를 맞춥니다. 아직 Ready가 아닌 Pod도 활성 복제본에 포함됩니다.',
       },
       {
         id: 'rs-selector',
-        startLine: 11,
-        endLine: 13,
+        startLine: 14,
+        endLine: 16,
         fieldPath: 'spec.selector.matchLabels',
         label: '관리 대상 셀렉터',
         category: '연결 고리',
         required: true,
         what: 'ReplicaSet이 자신의 소속으로 집계할 Pod 라벨 필터입니다.',
         why: '템플릿과 독립적으로 클러스터 내 해당 라벨의 Pod 수를 세어 과부족을 판단합니다.',
-        pitfall: '같은 네임스페이스에서 다른 워크로드와 matchLabels가 겹치면 남의 Pod를 대신 삭제할 수 있습니다.',
+        pitfall: '같은 네임스페이스에서 선택자를 겹치지 않게 설계하세요. ReplicaSet은 라벨이 일치하고 다른 컨트롤러가 소유하지 않은 Pod를 인수할 수 있습니다.',
       },
       {
         id: 'rs-template',
-        startLine: 14,
-        endLine: 21,
+        startLine: 17,
+        endLine: 24,
         fieldPath: 'spec.template',
         label: '내장 Pod 설계도',
         category: '설정 주입',
@@ -376,17 +379,17 @@ spec:
     apiVersion: 'apps/v1',
     layer: 'workload',
     accent: '#b3a188',
-    tagline: '버전별 ReplicaSet 여러 개를 교체·조율해 무중단 배포(RollingUpdate)와 롤백을 책임지는 실무 표준 워크로드',
+    tagline: 'Pod 템플릿 버전별 ReplicaSet을 관리하고, 롤링 업데이트와 이전 리비전 복원을 지원하는 워크로드',
     whyItExists:
-      'ReplicaSet은 "개수"만 맞출 뿐 이미지 버전을 점진적으로 바꾸는 기능은 없습니다. Deployment가 구버전 ReplicaSet과 신버전 ReplicaSet 사이를 교차 스케일링해 무중단 업데이트를 수행합니다.',
+      'ReplicaSet은 "개수"만 맞출 뿐 이미지 버전을 점진적으로 바꾸는 기능은 없습니다. Deployment가 구버전 ReplicaSet과 신버전 ReplicaSet 사이를 교차 스케일링해 가용성 조건에 따라 순차 업데이트합니다.',
     withoutIt:
       'v1.4.2에서 v1.5.0으로 올릴 때 기존 Pod를 한꺼번에 끄거나 수동으로 새 ReplicaSet을 만들어 트래픽을 옮겨야 합니다.',
     keyTakeaway:
-      '실무에서 무상태(Stateless) 웹 서비스는 거의 항상 Deployment로 작성합니다. maxUnavailable: 0 + readinessProbe 조합이 무중단의 핵심입니다.',
+      '실무에서 무상태(Stateless) 웹 서비스는 거의 항상 Deployment로 작성합니다. maxUnavailable: 0과 정확한 readinessProbe는 가용성 유지에 도움이 됩니다. 실제 연결 종료 동작과 남은 용량도 검증해야 합니다.',
     controls: ['ReplicaSet (구버전/신버전 조율)', 'Pod Template'],
     controlledBy: ['Argo CD Application', 'HPA (scaleTargetRef)'],
     relatedScenarioId: 'rolling-update-rollback',
-    relatedScenarioLabel: '4. 무중단 롤링 업데이트 & 롤백',
+    relatedScenarioLabel: '4. 롤링 업데이트 & Git 롤백',
     nestingLayers: [
       {
         label: 'Deployment (demo-web)',
@@ -453,7 +456,11 @@ spec:
           image: ghcr.io/demo/web-echo:v1.4.2
           envFrom:
             - configMapRef:
-                name: demo-web-config`,
+                name: demo-web-config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080`,
     annotations: [
       {
         id: 'dep-meta',
@@ -464,7 +471,7 @@ spec:
         category: '식별',
         required: true,
         what: 'demo-prod 네임스페이스 안에 demo-web이라는 이름의 Deployment를 선언합니다.',
-        why: 'HPA의 scaleTargetRef와 Argo CD 리소스 추적이 이 name을 기준으로 매칭됩니다.',
+        why: 'HPA의 scaleTargetRef는 같은 네임스페이스의 API 버전·종류·이름으로 대상을 찾습니다.',
       },
       {
         id: 'dep-replicas',
@@ -473,9 +480,9 @@ spec:
         fieldPath: 'spec.replicas / revisionHistoryLimit',
         label: '레플리카 & 롤백 이력',
         category: '스케일링',
-        required: true,
+        required: false,
         what: '원하는 Pod 개수(2)와 롤백용으로 보관할 이전 ReplicaSet 이력 수(5)를 지정합니다.',
-        why: 'HPA를 같이 쓸 때는 GitOps에서 spec.replicas 충돌을 피하기 위해 Argo CD ignoreDifferences나 replicas 생략 패턴을 쓰기도 합니다.',
+        why: 'HPA가 replicas를 관리한다면 Git에서 replicas 선언을 생략하는 패턴을 사용합니다. Argo CD에서 이 필드를 비교와 동기화 양쪽에서 무시하려면 ignoreDifferences와 RespectIgnoreDifferences=true를 함께 설정합니다.',
       },
       {
         id: 'dep-strategy',
@@ -486,7 +493,7 @@ spec:
         category: '배포 전략',
         required: false,
         what: '새 버전을 최대 1개 먼저 띄우고(maxSurge: 1), 기존 정상 Pod는 단 1개도 먼저 끄지 않습니다(maxUnavailable: 0).',
-        why: '새 Pod가 readinessProbe를 통과하기 전에는 구버전이 100% 유지되므로 불량 이미지가 올라와도 서비스가 죽지 않습니다.',
+        why: '새 Pod가 가용해질 때까지 롤링 전략은 목표 가용 복제본 수를 유지합니다. 진행 기한을 넘기면 Deployment가 실패 조건을 기록하며, 롤백은 별도로 수행합니다.',
       },
       {
         id: 'dep-selector',
@@ -503,13 +510,13 @@ spec:
       {
         id: 'dep-template',
         startLine: 17,
-        endLine: 27,
+        endLine: 31,
         fieldPath: 'spec.template',
         label: 'Pod 템플릿 & 설정 주입',
         category: '설정 주입',
         required: true,
-        what: 'Pod 라벨, 컨테이너 이미지 태그, 그리고 demo-web-config ConfigMap 마운트 구성을 담습니다.',
-        why: '이 template 내부가 1글자라도 바뀌면 Deployment가 해시값을 새로 계산해 신버전 ReplicaSet으로 롤링 업데이트를 시작합니다.',
+        what: 'Pod 라벨, 컨테이너 이미지 태그, 그리고 demo-web-config ConfigMap의 envFrom 참조를 담습니다.',
+        why: 'Pod 템플릿의 실제 값이 바뀌면 새 리비전으로 롤아웃합니다. 공백이나 주석만 바꾸거나 replicas만 조정하는 경우에는 새 리비전을 만들지 않습니다.',
         pitfall: 'ConfigMap의 내용만 바뀌고 Deployment template이 그대로면 기존 Pod는 자동 재시작되지 않습니다.',
       },
     ],
@@ -525,11 +532,11 @@ spec:
     whyItExists:
       'Pod는 자가치유나 오토스케일될 때마다 IP가 바뀝니다. Service는 변하지 않는 단일 엔드포인트(demo-web-svc)와 라벨 기반 자동 로드밸런싱을 제공합니다.',
     withoutIt:
-      'Ingress나 다른 마이크로서비스가 개별 Pod IP 목록을 매초 추적해서 직접 호출해야 하므로 통신이 불가능해집니다.',
+      '호출하는 쪽에서 바뀌는 Pod 주소를 직접 찾고 관리해야 합니다.',
     keyTakeaway:
-      'Service는 Pod를 직접 가리키지 않고 spec.selector로 라벨이 맞고 Ready 상태인 Pod들의 Endpoints 목록만 실시간으로 유지합니다.',
-    controls: ['Endpoints 자동 갱신', 'Ready Pod 트래픽 분산'],
-    controlledBy: ['Ingress (backend.service)'],
+      'selector가 있는 Service에 대해 컨트롤 플레인이 일치하는 Pod와 준비 상태를 EndpointSlice에 기록합니다. 일반적으로 Ready 엔드포인트가 트래픽을 받습니다.',
+    controls: ['EndpointSlice로 백엔드 발견', 'Ready Pod 트래픽 분산'],
+    controlledBy: [],
     relatedScenarioId: 'canary-release',
     relatedScenarioLabel: '5. Canary 점진 배포 (90/10)',
     nestingLayers: [
@@ -541,13 +548,13 @@ spec:
       },
       {
         label: 'spec.selector (app: demo-web)',
-        sublabel: 'Ready Pod만 골라내는 동적 필터',
+        sublabel: '같은 네임스페이스의 Pod 라벨을 선택',
         accent: '#7ca4cc',
         annotationId: 'svc-selector',
       },
       {
         label: 'spec.ports (80 -> 8080)',
-        sublabel: '외부 노출 포트와 컨테이너 포트 변환',
+        sublabel: 'Service 포트와 앱 리슨 포트 연결',
         accent: '#b3a188',
         annotationId: 'svc-ports',
       },
@@ -556,7 +563,7 @@ spec:
       {
         fromField: 'spec.selector (app: demo-web)',
         toTarget: 'Pod metadata.labels',
-        mechanism: 'Ready=True Pod만 Endpoints에 등록',
+        mechanism: '라벨이 일치하면 EndpointSlice에 주소와 준비 상태 기록',
         accent: '#6ca88e',
       },
       {
@@ -588,7 +595,7 @@ spec:
         label: '고정 DNS 주소 등록',
         category: '식별',
         required: true,
-        what: '클러스터 내부에서 demo-web-svc.demo-prod.svc.cluster.local 도메인으로 접근할 수 있는 Service 이름을 정합니다.',
+        what: '클러스터 내부 DNS의 Service 이름을 정합니다. 기본 클러스터 도메인에서는 demo-web-svc.demo-prod.svc.cluster.local입니다.',
         why: 'Ingress나 내부 앱은 Pod IP가 아니라 이 고정 Service 이름만 바라보면 됩니다.',
       },
       {
@@ -600,7 +607,7 @@ spec:
         category: '연결 고리',
         required: false,
         what: '클러스터 내부 전용 가상 IP(ClusterIP)로 생성합니다 (생략 시 기본값도 ClusterIP).',
-        why: '외부 HTTP 노출은 Ingress에 맡기고 Service는 내부 백엔드 그룹 역할만 맡기는 것이 표준 아키텍처입니다.',
+        why: '이 예제에서는 외부 HTTP 진입을 Ingress 컨트롤러가 담당합니다. Service는 NodePort, LoadBalancer 등 다른 노출 방식도 지원합니다.',
       },
       {
         id: 'svc-selector',
@@ -611,8 +618,8 @@ spec:
         category: '연결 고리',
         required: true,
         what: 'labels에 app: demo-web가 포함된 모든 Pod를 찾아 트래픽 대상으로 묶습니다.',
-        why: '새 Pod가 뜨거나 기존 Pod가 Terminating 되면 kube-proxy/Endpoints가 1초 내에 트래픽 목록을 갱신합니다.',
-        pitfall: 'selector 오타 1글자만 나도 Service는 에러 없이 생성되지만 Endpoints가 비어 503 오류가 발생합니다.',
+        why: 'EndpointSlice 컨트롤러가 Pod 변경을 반영하고, kube-proxy 또는 해당 데이터 플레인이 이를 사용해 라우팅을 갱신합니다. 반영 시간은 환경에 따라 다릅니다.',
+        pitfall: '라벨이 맞지 않아도 Service는 생성됩니다. 연결할 백엔드가 없을 때 HTTP 상태 코드나 연결 오류는 호출 경로와 컨트롤러에 따라 달라집니다.',
       },
       {
         id: 'svc-ports',
@@ -636,13 +643,13 @@ spec:
     accent: '#6ca88e',
     tagline: '클러스터 밖에서 들어오는 HTTP(S) 요청을 도메인(host)과 경로(path)별로 알맞은 내부 Service로 안내하는 L7 관문',
     whyItExists:
-      '서비스마다 클라우드 LoadBalancer를 붙이면 비용과 공인 IP가 폭증합니다. Ingress는 단 하나의 진입점(Traefik/NGINX) 뒤에서 여러 도메인과 경로를 라우팅합니다.',
+      '서비스마다 클라우드 LoadBalancer를 붙이면 비용과 공인 IP가 폭증합니다. Ingress는 공통 진입점(이 실습에서는 Traefik) 뒤에서 여러 도메인과 경로를 라우팅합니다.',
     withoutIt:
       '각 Service마다 NodePort나 별도 로드밸런서를 열어야 하고, TLS 인증서 종료나 도메인 기반 분기가 분산됩니다.',
     keyTakeaway:
-      'Ingress YAML은 "규칙(Rule)"일 뿐이며, 실제 트래픽을 전달하려면 클러스터 안에 k3d 기본 Traefik 같은 Ingress Controller가 떠 있어야 합니다.',
+      'Ingress 규칙을 적용하려면 컨트롤러가 필요합니다. k3d 실습에서는 K3s에 포함된 Traefik이 처리합니다. Ingress API는 안정 상태로 유지되며, 신규 설계에는 Gateway API가 권장됩니다.',
     controls: ['HTTP L7 라우팅 → Service'],
-    controlledBy: ['Ingress Controller (Traefik / NGINX)'],
+    controlledBy: ['Ingress Controller (이 실습에서는 Traefik)'],
     relatedScenarioId: 'kustomize-preview',
     relatedScenarioLabel: '7. Kustomize 멀티 환경 (Prod · Preview)',
     nestingLayers: [
@@ -675,7 +682,7 @@ spec:
       {
         fromField: 'backend.service (demo-web-svc:80)',
         toTarget: 'Service (demo-web-svc)',
-        mechanism: '내부 ClusterIP 포워딩',
+        mechanism: 'Service의 포트를 참조하며 실제 전달 방식은 컨트롤러에 따름',
         accent: '#7ca4cc',
       },
     ],
@@ -708,8 +715,8 @@ spec:
         label: '인그레스 컨트롤러 어노테이션',
         category: '연결 고리',
         required: false,
-        what: 'Ingress 리소스를 식별하고 Traefik/NGINX 전용 세부 옵션(entrypoints, 트래픽 가중치 등)을 전달합니다.',
-        why: '표준 Ingress 스펙에 없는 카나리 비율, 리다이렉트, TLS 세부 옵션을 annotations로 확장합니다.',
+        what: '이 예제는 Traefik의 web 엔트리포인트를 선택합니다. 동작하는 어노테이션은 컨트롤러별로 다릅니다.',
+        why: '표준 Ingress에는 가중치 분할 필드가 없습니다. 가중치 라우팅은 Gateway API의 HTTPRoute 또는 컨트롤러가 제공하는 별도 기능을 사용합니다.',
       },
       {
         id: 'ing-class',
@@ -719,7 +726,7 @@ spec:
         label: '컨트롤러 클래스 지정',
         category: '식별',
         required: false,
-        what: '이 규칙을 처리할 Ingress Controller 종류(k3d 기본 내장 traefik 등)를 선택합니다.',
+        what: '이 규칙이 참조하는 IngressClass 이름을 지정합니다. traefik 클래스는 Traefik 컨트롤러가 처리합니다.',
         why: '클러스터에 여러 인그레스 컨트롤러가 공존할 때 어떤 컨트롤러가 규칙을 읽을지 명확히 구분합니다.',
       },
       {
@@ -730,8 +737,8 @@ spec:
         label: '호스트 & URL 경로 매칭',
         category: '연결 고리',
         required: true,
-        what: 'Host 헤더가 prod.localhost이고 경로가 / 로 시작(Prefix)하는 요청을 매칭합니다.',
-        why: 'Kustomize 오버레이로 host만 preview.localhost로 패치하면 동일 앱으로 격리된 Preview 도메인을 만들 수 있습니다.',
+        what: 'Host 헤더가 prod.localhost이고 경로가 /에 매칭되는 HTTP 요청을 선택합니다. Prefix는 경로 세그먼트 단위로 비교하며 /는 모든 경로에 매칭됩니다.',
+        why: 'Kustomize 오버레이로 host만 preview.localhost로 패치하면 Preview용 호스트를 만들 수 있습니다. 네트워크 접근 격리는 NetworkPolicy 등으로 별도 설정합니다.',
       },
       {
         id: 'ing-backend',
@@ -827,7 +834,7 @@ data:
         required: true,
         what: '문자열 형태의 키-값 쌍을 저장하며, envFrom으로 컨테이너 환경변수에 한 번에 주입할 수 있습니다.',
         why: '모든 값은 문자열이어야 합니다(숫자 8080도 따옴표로 감싸 문자열로 표기).',
-        pitfall: '숫자를 따옴표 없이 쓰거나 잘못된 포트를 넣으면 컨테이너 시작 시 파싱 오류로 CrashLoopBackOff가 납니다.',
+        pitfall: '따옴표 없는 숫자는 문자열이 아니므로 API에서 거부됩니다. 문자열이지만 앱에서 사용할 수 없는 값이면 앱 동작에 따라 종료하거나 오류를 낼 수 있습니다.',
       },
       {
         id: 'cfg-multiline',
@@ -838,7 +845,7 @@ data:
         category: '설정 주입',
         required: false,
         what: 'YAML 블록 문자열(|)을 이용해 nginx.conf나 properties 같은 전체 설정 파일도 넣을 수 있습니다.',
-        why: 'volumeMounts로 연결하면 컨테이너 내부 경로에 파일로 자동 생성됩니다.',
+        why: 'ConfigMap 볼륨으로 연결하면 키가 파일이 됩니다. 일반 볼륨은 변경이 지연 반영되며 subPath 마운트와 envFrom 환경 변수는 자동 갱신되지 않습니다.',
       },
     ],
   },
@@ -851,13 +858,13 @@ data:
     accent: '#c89f5d',
     tagline: 'CPU·메모리·커스텀 메트릭을 주기적으로 측정해 목표 임계치에 맞게 Deployment 레플리카 수를 자동 증감시키는 컨트롤러',
     whyItExists:
-      '새벽에는 최소 파드만 띄워 비용을 아끼고, 트래픽 스파이크가 올 때는 사람 개입 없이 수십 초 내에 파드를 늘려 장애를 막습니다.',
+      '새벽에는 최소 파드만 띄워 비용을 아끼고, 트래픽 스파이크가 올 때는 목표 메트릭을 기준으로 복제본을 조정합니다. 측정, 스케줄링, 앱 시작에 걸리는 시간은 환경에 따라 달라집니다.',
     withoutIt:
       '평상시에도 최대 피크 기준으로 파드를 과다 띄워두거나, 갑작스런 부하 때 수동으로 scale 해야 합니다.',
     keyTakeaway:
       'HPA는 Pod를 직접 만들지 않고 scaleTargetRef로 지정한 Deployment의 spec.replicas 숫자만 조절합니다.',
     controls: ['Deployment.spec.replicas 조절'],
-    controlledBy: ['Metrics Server (15초 주기 메트릭 수집)'],
+    controlledBy: ['HPA 컨트롤러 (리소스 메트릭은 보통 Metrics Server)'],
     relatedScenarioId: 'hpa-autoscale',
     relatedScenarioLabel: '6. HPA 트래픽 급증 오토스케일링',
     nestingLayers: [
@@ -947,8 +954,8 @@ spec:
         label: '확장 기준 메트릭 (CPU 60%)',
         category: '스케일링',
         required: true,
-        what: 'Pod들의 평균 CPU 사용률이 requests 대비 60%를 넘으면 비례해 Pod를 추가합니다.',
-        why: '예: requests 100m 기준 실제 사용량이 86m(86%)이면 2 * (86/60) ≈ 3~4개로 자동 확장합니다.',
+        what: 'CPU requests 대비 평균 사용률 60%가 목표입니다. HPA는 허용 오차, 누락된 지표, 확장 정책을 고려해 복제본 수를 조정합니다.',
+        why: '예: requests 100m 기준 실제 사용량이 86m(86%)이면 기본 계산은 ceil(2 × 86/60) = 3개입니다.',
         pitfall: 'Pod 스펙에 resources.requests.cpu가 없으면 Utilization 백분율을 계산할 수 없어 동작하지 않습니다.',
       },
       {
@@ -959,7 +966,7 @@ spec:
         label: '축소 안정화 윈도우',
         category: '안정성',
         required: false,
-        what: '트래픽이 줄어든 뒤에도 300초(5분) 동안은 성급히 Pod를 줄이지 않고 추이를 지켜봅니다.',
+        what: '최근 300초 동안의 권장 복제본 수 중 높은 값을 사용해 급격한 축소를 완화합니다.',
         why: '부하가 들쑥날쑥할 때 Pod를 켰다 껐다 반복하는 플래핑(Thrashing)을 막아줍니다.',
       },
     ],
@@ -973,11 +980,11 @@ spec:
     accent: '#7ca4cc',
     tagline: 'Git 저장소의 특정 경로(Kustomize/Helm)를 클러스터의 특정 네임스페이스와 지속적으로 일치시키는 GitOps 제어 루프',
     whyItExists:
-      '사람이 로컬에서 kubectl apply를 치는 방식은 감사 이력이 남지 않고 환경마다 드리프트가 생깁니다. Argo CD는 Git을 유일한 진실 원천(Single Source of Truth)으로 삼아 자동 동기화·자동 원복합니다.',
+      'GitOps는 목표 상태를 선언하고 불변 이력을 남기며, 에이전트가 선언을 자동으로 가져와 실제 상태와 계속 조정합니다. Argo CD는 Git에서 렌더링한 상태를 클러스터와 비교하고 동기화 정책에 따라 반영합니다.',
     withoutIt:
-      '누군가 터미널에서 수동으로 kubectl scale을 쳐도 아무도 모른 채 프로덕션과 Git 설정이 영구적으로 어긋납니다.',
+      '누군가 터미널에서 수동으로 kubectl scale을 쳐도 Git과 실제 상태의 차이를 감지하고 복구하는 절차를 별도로 운영해야 합니다.',
     keyTakeaway:
-      'automated.prune(삭제된 파일 정리)과 automated.selfHeal(수동 변경 자동 원복)이 실무 GitOps 자동화의 양대 축입니다.',
+      'automated.prune(Git에서 제거한 관리 리소스 정리)과 automated.selfHeal(수동 변경 자동 원복)이 실무 GitOps 자동화의 양대 축입니다.',
     controls: ['Ingress', 'Service', 'Deployment', 'ConfigMap 전체 동기화'],
     controlledBy: ['Git Repository (HEAD / Branch)'],
     relatedScenarioId: 'drift-recovery',
@@ -1045,7 +1052,7 @@ spec:
         label: 'Argo CD 컨트롤 플레인 소속',
         category: '식별',
         required: true,
-        what: 'Application CRD 객체는 대상 앱 네임스페이스가 아니라 Argo CD가 설치된 argocd 네임스페이스에 생성합니다.',
+        what: '기본 설정에서는 Application을 Argo CD 설치 네임스페이스에 만듭니다. 별도 네임스페이스에서 관리하려면 Argo CD와 AppProject에 허용 목록을 설정합니다.',
         why: 'Argo CD 컨트롤러가 argocd 네임스페이스 내 Application 목록을 감시하기 때문입니다.',
       },
       {
@@ -1056,7 +1063,7 @@ spec:
         label: 'Git 원천 경로 (Kustomize)',
         category: '연결 고리',
         required: true,
-        what: '어떤 Git 저장소의 브랜치(targetRevision)와 폴더(path)를 읽어 YAML을 생성할지 지정합니다.',
+        what: 'Git 저장소의 브랜치·태그·커밋(또는 HEAD)과 렌더링할 경로를 지정합니다.',
         why: '폴더 안에 kustomization.yaml이 있으면 Argo CD가 자동으로 kustomize build를 실행해 최종 YAML을 뽑아냅니다.',
       },
       {
@@ -1078,9 +1085,9 @@ spec:
         label: '자동 동기화 · Prune · Self-Heal',
         category: 'GitOps 정책',
         required: false,
-        what: 'Git 변경 시 자동 반영하고(automated), Git에서 지운 리소스는 삭제하며(prune), 수동 kubectl 조작은 되돌립니다(selfHeal).',
+        what: 'automated가 있고 enabled가 false가 아니면 자동 동기화합니다. prune은 Git에서 사라진 관리 리소스를 삭제하며 selfHeal은 Live 변경을 되돌립니다.',
         why: 'selfHeal: true 덕분에 누군가 수동으로 replicas를 바꿔도 Git 선언 상태로 자동 복구됩니다.',
-        pitfall: 'HPA와 함께 쓸 때는 HPA가 바꾼 replicas를 selfHeal이 되돌리지 않도록 ignoreDifferences를 설정하거나 Git에서 replicas를 뺍니다.',
+        pitfall: 'HPA와 함께 쓰면 Git에서 replicas를 생략하거나 ignoreDifferences와 RespectIgnoreDifferences=true를 함께 사용합니다. prune으로 앱을 비우려면 allowEmpty도 켜야 합니다.',
       },
     ],
   },
