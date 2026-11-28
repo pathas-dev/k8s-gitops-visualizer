@@ -17,23 +17,23 @@ import { YamlCode } from './YamlCode'
 const HEALTH_STYLE: Record<ResourceHealth, { label: string; cls: string }> = {
   synced: {
     label: 'Synced · Healthy',
-    cls: 'border-[#2ec28b]/40 bg-[#2ec28b]/12 text-[#2ec28b]',
+    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
   },
   syncing: {
     label: 'Syncing',
-    cls: 'border-[#49b3f2]/40 bg-[#49b3f2]/12 text-[#49b3f2]',
+    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
   },
   'out-of-sync': {
     label: 'OutOfSync (Drift)',
-    cls: 'border-[#e8a838]/40 bg-[#e8a838]/12 text-[#e8a838]',
+    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
   },
   degraded: {
     label: 'Degraded',
-    cls: 'border-[#ea5b65]/40 bg-[#ea5b65]/12 text-[#ea5b65]',
+    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[#dfa5a8]',
   },
   terminating: {
     label: 'Terminating',
-    cls: 'border-[#c46872]/40 bg-[#c46872]/12 text-[#d98790]',
+    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[#c89ca1]',
   },
 }
 
@@ -44,12 +44,12 @@ function renderEventLine(line: string) {
   }
   const [, ts, source, rest] = match
   const sourceColor = source.includes('argocd')
-    ? 'text-[#49b3f2]'
+    ? 'text-[#7ca4cc]'
     : source.includes('kubelet') || source.includes('endpoints')
-      ? 'text-[#2ec28b]'
+      ? 'text-[#6ca88e]'
       : source.includes('hpa') || source.includes('metrics')
-        ? 'text-[#e8a838]'
-        : 'text-[#c5a880]'
+        ? 'text-[#c89f5d]'
+        : 'text-[#b3a188]'
 
   return (
     <>
@@ -115,23 +115,23 @@ export function InspectorPanel() {
         {selectedNode ? (
           <>
             {/* Resource Header */}
-            <div className="border-b border-[var(--border-hairline)] px-4 py-3">
+            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                  <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                     <span>{selectedNode.kind}</span>
                     <span>·</span>
                     <span className="truncate text-[var(--ink-secondary)]">
                       {selectedNode.namespace}
                     </span>
                   </div>
-                  <h3 className="font-display mt-0.5 truncate text-sm font-semibold text-[var(--ink-primary)]">
+                  <h3 className="font-display mt-0.5 truncate text-[15px] font-semibold text-[var(--ink-primary)]">
                     {selectedNode.name}
                   </h3>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span
-                    className={`font-mono-tech rounded border px-2 py-0.5 text-[10px] font-medium ${
+                    className={`font-mono-tech rounded border px-2 py-0.5 text-[11px] font-medium ${
                       HEALTH_STYLE[selectedNode.health].cls
                     }`}
                   >
@@ -148,24 +148,24 @@ export function InspectorPanel() {
                 </div>
               </div>
 
-              <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
                 {selectedNode.summary}
               </p>
 
               {(selectedNode.replicas || selectedNode.imageTag || selectedNode.metrics) && (
-                <div className="font-mono-tech mt-2.5 flex flex-wrap gap-1.5 text-[10.5px]">
+                <div className="font-mono-tech mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
                   {selectedNode.replicas && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#49b3f2]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#b8cfe6]">
                       Replicas: {selectedNode.replicas}
                     </span>
                   )}
                   {selectedNode.imageTag && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#c5a880]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#d3c6b3]">
                       Tag: {selectedNode.imageTag}
                     </span>
                   )}
                   {selectedNode.metrics && (
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#2ec28b]">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[#a8d0be]">
                       {selectedNode.metrics}
                     </span>
                   )}
@@ -175,13 +175,13 @@ export function InspectorPanel() {
 
             {/* Interactive Sandbox Controls */}
             {showSandboxBar && (
-              <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 px-4 py-2.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+              <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 px-4 py-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                     Interactive Sandbox
                   </span>
                   {sandboxOverride && (
-                    <span className="font-mono-tech text-[10px] text-[#e8a838]">
+                    <span className="font-mono-tech text-[11px] text-[#dfc292]">
                       Modified
                     </span>
                   )}
@@ -191,9 +191,9 @@ export function InspectorPanel() {
                     <button
                       type="button"
                       onClick={() => injectPodKill(selectedNode.id)}
-                      className="flex items-center gap-1.5 rounded border border-[#ea5b65]/40 bg-[#ea5b65]/12 px-2.5 py-1 text-[11px] font-medium text-[#f28b92] transition hover:bg-[#ea5b65]/22 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/22 cursor-pointer"
                     >
-                      <ZapOff className="h-3 w-3" />
+                      <ZapOff className="h-3.5 w-3.5" />
                       <span>Pod 장애 주입</span>
                     </button>
                   )}
@@ -202,9 +202,9 @@ export function InspectorPanel() {
                     <button
                       type="button"
                       onClick={() => injectScaleDrift(selectedNode.id)}
-                      className="flex items-center gap-1.5 rounded border border-[#e8a838]/40 bg-[#e8a838]/12 px-2.5 py-1 text-[11px] font-medium text-[#f2c46d] transition hover:bg-[#e8a838]/22 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-2.5 py-1 text-xs font-medium text-[#dfc292] transition hover:bg-[#c89f5d]/22 cursor-pointer"
                     >
-                      <PlusCircle className="h-3 w-3" />
+                      <PlusCircle className="h-3.5 w-3.5" />
                       <span>Scale +1 Drift</span>
                     </button>
                   )}
@@ -214,17 +214,17 @@ export function InspectorPanel() {
                       <button
                         type="button"
                         onClick={triggerSelfHeal}
-                        className="flex items-center gap-1.5 rounded border border-[#2ec28b]/40 bg-[#2ec28b]/12 px-2.5 py-1 text-[11px] font-medium text-[#2ec28b] transition hover:bg-[#2ec28b]/22 cursor-pointer"
+                        className="flex items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-2.5 py-1 text-xs font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
                       >
-                        <RefreshCw className="h-3 w-3" />
+                        <RefreshCw className="h-3.5 w-3.5" />
                         <span>Argo CD Self-Heal</span>
                       </button>
                       <button
                         type="button"
                         onClick={resetSandbox}
-                        className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-1 text-[11px] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
                       >
-                        <RotateCcw className="h-3 w-3" />
+                        <RotateCcw className="h-3.5 w-3.5" />
                         <span>초기화</span>
                       </button>
                     </>
@@ -236,23 +236,23 @@ export function InspectorPanel() {
             {/* Manifest YAML Well */}
             <div className="flex min-h-0 flex-1 flex-col border-b border-[var(--border-hairline)]">
               <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                  <FileCode2 className="h-3.5 w-3.5 text-[#49b3f2]" />
+                <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)]">
+                  <FileCode2 className="h-3.5 w-3.5 text-[#7ca4cc]" />
                   <span>Manifest YAML</span>
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyYaml}
-                  className="flex items-center gap-1 rounded px-2 py-0.5 text-[10.5px] text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  className="flex items-center gap-1 rounded px-2 py-0.5 text-xs text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3 w-3 text-[#2ec28b]" />
-                      <span className="text-[#2ec28b]">복사됨</span>
+                      <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
+                      <span className="text-[#a8d0be]">복사됨</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3 w-3" />
+                      <Copy className="h-3.5 w-3.5" />
                       <span>복사</span>
                     </>
                   )}
@@ -264,7 +264,7 @@ export function InspectorPanel() {
             </div>
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-[var(--ink-muted)]">
+          <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] leading-relaxed text-[var(--ink-muted)]">
             3D 토폴로지 캔버스에서 리소스를 클릭하면 상세 YAML과 샌드박스 조작 도구가 표시됩니다.
           </div>
         )}
@@ -272,15 +272,15 @@ export function InspectorPanel() {
         {/* Cluster Events Stream Well */}
         <div className="shrink-0">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
-            <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              <Radio className="h-3 w-3 text-[#2ec28b]" />
+            <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              <Radio className="h-3.5 w-3.5 text-[#6ca88e]" />
               <span>Cluster Events</span>
             </div>
-            <span className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
+            <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
               {activeEvents.length}
             </span>
           </div>
-          <ul className="hud-scroll well-surface font-mono-tech h-32 space-y-1.5 overflow-y-auto px-4 py-2.5 text-[10.5px] leading-snug">
+          <ul className="hud-scroll well-surface font-mono-tech h-32 space-y-1.5 overflow-y-auto px-4 py-2.5 text-[11.5px] leading-relaxed">
             {activeEvents.map((line, i) => (
               <li key={`${currentStep.id}-ev-${i}`}>{renderEventLine(line)}</li>
             ))}

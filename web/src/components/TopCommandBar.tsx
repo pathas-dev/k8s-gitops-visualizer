@@ -25,35 +25,35 @@ const GITOPS_STATUS_STYLE: Record<
   { dot: string; text: string; border: string; bg: string }
 > = {
   Synced: {
-    dot: 'bg-[#2ec28b]',
-    text: 'text-[#2ec28b]',
-    border: 'border-[#2ec28b]/35',
-    bg: 'bg-[#2ec28b]/10',
+    dot: 'bg-[#6ca88e]',
+    text: 'text-[#a8d0be]',
+    border: 'border-[#6ca88e]/35',
+    bg: 'bg-[#6ca88e]/10',
   },
   Progressing: {
-    dot: 'bg-[#49b3f2]',
-    text: 'text-[#49b3f2]',
-    border: 'border-[#49b3f2]/35',
-    bg: 'bg-[#49b3f2]/10',
+    dot: 'bg-[#7ca4cc]',
+    text: 'text-[#b8cfe6]',
+    border: 'border-[#7ca4cc]/35',
+    bg: 'bg-[#7ca4cc]/10',
   },
   OutOfSync: {
-    dot: 'bg-[#e8a838]',
-    text: 'text-[#e8a838]',
-    border: 'border-[#e8a838]/35',
-    bg: 'bg-[#e8a838]/10',
+    dot: 'bg-[#c89f5d]',
+    text: 'text-[#dfc292]',
+    border: 'border-[#c89f5d]/35',
+    bg: 'bg-[#c89f5d]/10',
   },
   Degraded: {
-    dot: 'bg-[#ea5b65]',
-    text: 'text-[#ea5b65]',
-    border: 'border-[#ea5b65]/35',
-    bg: 'bg-[#ea5b65]/10',
+    dot: 'bg-[#c97074]',
+    text: 'text-[#dfa5a8]',
+    border: 'border-[#c97074]/35',
+    bg: 'bg-[#c97074]/10',
   },
 }
 
 const LAYER_OPTIONS: Array<{ key: keyof SceneLayers; label: string; swatch?: string }> = [
-  { key: 'gitops', label: 'GitOps', swatch: '#49b3f2' },
-  { key: 'traffic', label: 'Traffic', swatch: '#2ec28b' },
-  { key: 'owns', label: 'Owns', swatch: '#c5a880' },
+  { key: 'gitops', label: 'GitOps', swatch: '#7ca4cc' },
+  { key: 'traffic', label: 'Traffic', swatch: '#6ca88e' },
+  { key: 'owns', label: 'Owns', swatch: '#b3a188' },
   { key: 'labels', label: 'Labels' },
 ]
 
@@ -150,7 +150,7 @@ export function TopCommandBar() {
           <div className="flex items-center gap-2">
             <svg
               viewBox="0 0 24 24"
-              className="h-5 w-5 shrink-0 text-[#49b3f2]"
+              className="h-5 w-5 shrink-0 text-[#7ca4cc]"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.75"
@@ -175,43 +175,43 @@ export function TopCommandBar() {
             <button
               type="button"
               onClick={() => setActiveView('simulation')}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-[11px] font-medium transition cursor-pointer sm:px-2.5 sm:text-[11.5px] ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition cursor-pointer sm:text-[13px] ${
                 activeView === 'simulation'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  ? 'bg-white/[0.10] text-[#f0f2f6]'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
               }`}
             >
-              <Sliders className="h-3.5 w-3.5 shrink-0 text-[#49b3f2]" />
+              <Sliders className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
               <span>시뮬레이션</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveView('scenarios')}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-[11px] font-medium transition cursor-pointer sm:px-2.5 sm:text-[11.5px] ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition cursor-pointer sm:text-[13px] ${
                 activeView === 'scenarios'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  ? 'bg-white/[0.10] text-[#f0f2f6]'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
               }`}
             >
-              <PlayCircle className="h-3.5 w-3.5 shrink-0 text-[#c5a880]" />
+              <PlayCircle className="h-3.5 w-3.5 shrink-0 text-[#b3a188]" />
               <span>시나리오</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveView('guide')}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-[11px] font-medium transition cursor-pointer sm:px-2.5 sm:text-[11.5px] ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition cursor-pointer sm:text-[13px] ${
                 activeView === 'guide'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  ? 'bg-white/[0.10] text-[#f0f2f6]'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
               }`}
             >
-              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#2ec28b]" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#6ca88e]" />
               <span>리소스 가이드</span>
             </button>
           </nav>
 
           {activeView === 'scenarios' && (
-            <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)] md:inline-block">
+            <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)] md:inline-block">
               {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : '8 Scenarios'}
             </span>
           )}
@@ -220,7 +220,7 @@ export function TopCommandBar() {
         {/* Center Telemetry Strip */}
         {is3DView ? (
           <div className="hidden items-center gap-2.5 xl:flex">
-            <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]">
+            <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)]">
               <span>NODES {effectiveNodes.length}</span>
               <span className="text-[var(--ink-muted)]">/</span>
               <span>
@@ -229,20 +229,20 @@ export function TopCommandBar() {
             </div>
 
             <div
-              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-              <GitBranch className="h-3 w-3" />
+              <GitBranch className="h-3.5 w-3.5" />
               <span className="font-mono-tech">
                 {activeView === 'simulation' ? `Cluster: ${effectiveStatus}` : `Argo CD: ${effectiveStatus}`}
               </span>
             </div>
           </div>
         ) : (
-          <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)] lg:flex">
+          <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1 text-xs text-[var(--ink-secondary)] lg:flex">
             <span>8 CORE MANIFESTS</span>
             <span className="text-[var(--ink-muted)]">·</span>
-            <span>ARCHITECTURE & YAML ANATOMY</span>
+            <span>ARCHITECTURE &amp; YAML ANATOMY</span>
           </div>
         )}
 
@@ -257,7 +257,7 @@ export function TopCommandBar() {
                     key={item.key}
                     type="button"
                     onClick={() => toggleLayer(item.key)}
-                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                    className={`flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition cursor-pointer ${
                       active
                         ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
@@ -267,7 +267,7 @@ export function TopCommandBar() {
                       <span
                         className="h-1.5 w-1.5 rounded-full"
                         style={{
-                          backgroundColor: active ? item.swatch : 'oklch(0.42 0.015 245)',
+                          backgroundColor: active ? item.swatch : 'oklch(0.45 0.008 255)',
                         }}
                       />
                     )}
@@ -286,9 +286,9 @@ export function TopCommandBar() {
                     type="button"
                     onClick={() => setCameraPreset(cam.key)}
                     title={`카메라 ${cam.label} (단축키 ${cam.shortcut})`}
-                    className={`font-mono-tech rounded px-2 py-1 text-[10.5px] font-medium transition cursor-pointer ${
+                    className={`font-mono-tech rounded px-2 py-1 text-[11.5px] font-medium transition cursor-pointer ${
                       active
-                        ? 'bg-[var(--bg-elevated)] text-[#49b3f2]'
+                        ? 'bg-white/[0.10] text-[#f0f2f6]'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
                     }`}
                   >
@@ -313,7 +313,7 @@ export function TopCommandBar() {
                   className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
                   title="스냅샷 JSON 불러오기"
                 >
-                  <Upload className="h-3.5 w-3.5 shrink-0 text-[#49b3f2]" />
+                  <Upload className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
                   <span className="hidden sm:inline">스냅샷</span>
                 </button>
               </>
@@ -325,11 +325,11 @@ export function TopCommandBar() {
                 onClick={() =>
                   openTour(templateId === 'empty' && manifests.length === 0 ? 'empty' : 'main')
                 }
-                className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[#49b3f2]/50 hover:bg-[var(--bg-elevated)] hover:text-[#7cc4f5] cursor-pointer"
+                className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-white/[0.24] hover:bg-[var(--bg-elevated)] hover:text-[#eceff4] cursor-pointer"
                 title="시뮬레이션 사용 가이드 다시 보기"
                 aria-label="시뮬레이션 사용 가이드"
               >
-                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#49b3f2]" />
+                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
                 <span className="hidden 2xl:inline">가이드</span>
               </button>
             )}
@@ -353,9 +353,9 @@ export function TopCommandBar() {
             <button
               type="button"
               onClick={() => setActiveView('simulation')}
-              className="flex h-8 items-center gap-1.5 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-2.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/22 cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
             >
-              <Box className="h-3.5 w-3.5" />
+              <Box className="h-3.5 w-3.5 text-[#7ca4cc]" />
               <span>시뮬레이션으로</span>
             </button>
           </div>
@@ -363,7 +363,7 @@ export function TopCommandBar() {
       </header>
 
       {importError && (
-        <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#ea5b65]/45 bg-[#1b1116]/95 px-3.5 py-2 text-xs text-[#f6b8bd] backdrop-blur-md shadow-xl">
+        <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#c97074]/45 bg-[#1e1518]/95 px-3.5 py-2 text-xs text-[#dfa5a8] backdrop-blur-md shadow-xl">
           <span>{importError}</span>
           <button type="button" onClick={clearImportError} className="hover:text-white cursor-pointer">
             <X className="h-3.5 w-3.5" />

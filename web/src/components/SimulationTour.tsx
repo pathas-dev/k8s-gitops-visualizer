@@ -334,7 +334,7 @@ export function SimulationTour() {
           )}
 
           <div
-            className="tour-spotlight-ring pointer-events-none fixed z-[62] rounded-lg border-2 border-[#49b3f2]/85 transition-all duration-200"
+            className="tour-spotlight-ring pointer-events-none fixed z-[62] rounded-lg border border-[#7ca4cc]/80 transition-all duration-200"
             style={{
               left: spot.left,
               top: spot.top,
@@ -350,15 +350,15 @@ export function SimulationTour() {
         />
       )}
 
-      {/* Floating OKLCH Coachmark Card */}
+      {/* Floating Matte Coachmark Card */}
       <div
         ref={cardRef}
-        className="rail-surface pointer-events-auto fixed z-[65] w-[320px] max-w-[calc(100vw-24px)] rounded-xl border border-[#49b3f2]/45 p-3.5 shadow-2xl transition-[left,top] duration-200"
+        className="rail-surface pointer-events-auto fixed z-[65] w-[332px] max-w-[calc(100vw-24px)] rounded-xl border border-[#7ca4cc]/45 p-4 shadow-2xl transition-[left,top] duration-200"
         style={{ left: cardLeft, top: cardTop }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7cc4f5]">
-            <Sparkles className="h-3 w-3 shrink-0 text-[#49b3f2]" />
+          <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#b8cfe6]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
             <span>
               {TOUR_BADGE[activeTour]} · {currentNum} / {steps.length}
             </span>
@@ -370,33 +370,33 @@ export function SimulationTour() {
             title="가이드 닫기 (Esc)"
             aria-label="가이드 닫기"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <h3 className="font-display mt-2 text-[13.5px] font-semibold leading-snug text-[var(--ink-primary)]">
+        <h3 className="font-display mt-2.5 text-[15px] font-semibold leading-snug text-[var(--ink-primary)]">
           {step.title}
         </h3>
-        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
           {step.body}
         </p>
 
         {step.hint && (
-          <div className="mt-2 rounded border border-[#49b3f2]/30 bg-[#49b3f2]/10 px-2 py-1 text-[10.5px] font-medium text-[#8fd3ff]">
+          <div className="mt-2.5 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-2.5 py-1.5 text-xs font-medium text-[#d4e3f2]">
             {step.hint}
           </div>
         )}
 
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
           <div className="flex items-center gap-1">
             {steps.map((s, idx) => (
               <span
                 key={s.id}
                 className={`h-1.5 rounded-full transition-all ${
                   idx === tourStepIndex
-                    ? 'w-4 bg-[#49b3f2]'
+                    ? 'w-4 bg-[#7ca4cc]'
                     : idx < tourStepIndex
-                      ? 'w-1.5 bg-[#49b3f2]/45'
+                      ? 'w-1.5 bg-[#7ca4cc]/45'
                       : 'w-1.5 bg-[var(--border-strong)]'
                 }`}
               />
@@ -407,7 +407,7 @@ export function SimulationTour() {
             <button
               type="button"
               onClick={() => closeTour(true)}
-              className="rounded px-2 py-1 text-[11px] font-medium text-[var(--ink-muted)] transition hover:text-[var(--ink-primary)] cursor-pointer"
+              className="rounded px-2 py-1 text-xs font-medium text-[var(--ink-muted)] transition hover:text-[var(--ink-primary)] cursor-pointer"
             >
               건너뛰기
             </button>
@@ -415,19 +415,19 @@ export function SimulationTour() {
               <button
                 type="button"
                 onClick={prevTourStep}
-                className="flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-1 text-[11px] font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
-                <ChevronLeft className="h-3 w-3" />
+                <ChevronLeft className="h-3.5 w-3.5" />
                 <span>이전</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => nextTourStep(steps.length)}
-              className="flex items-center gap-0.5 rounded border border-[#49b3f2]/55 bg-[#49b3f2]/20 px-2.5 py-1 text-[11px] font-medium text-[#9bd4ff] transition hover:bg-[#49b3f2]/30 cursor-pointer"
+              className="flex items-center gap-0.5 rounded border border-[#7ca4cc]/50 bg-[#7ca4cc]/18 px-3 py-1 text-xs font-medium text-[#d4e3f2] transition hover:bg-[#7ca4cc]/28 cursor-pointer"
             >
               <span>{isLast ? '완료' : '다음'}</span>
-              {!isLast && <ChevronRight className="h-3 w-3" />}
+              {!isLast && <ChevronRight className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>

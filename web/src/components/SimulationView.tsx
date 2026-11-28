@@ -33,40 +33,40 @@ import { YamlCode } from './YamlCode'
 import { YamlEditor } from './YamlEditor'
 
 const PALETTE_ITEMS: Array<{ kind: SimResourceKind; label: string; accent: string }> = [
-  { kind: 'ingress', label: 'Ingress', accent: '#2ec28b' },
-  { kind: 'service', label: 'Service', accent: '#2ec28b' },
-  { kind: 'deployment', label: 'Deploy', accent: '#c5a880' },
-  { kind: 'configmap', label: 'ConfigMap', accent: '#c5a880' },
-  { kind: 'hpa', label: 'HPA', accent: '#e8a838' },
-  { kind: 'pod', label: 'Pod', accent: '#2ec28b' },
-  { kind: 'argocd', label: 'Argo CD', accent: '#49b3f2' },
+  { kind: 'ingress', label: 'Ingress', accent: '#6ca88e' },
+  { kind: 'service', label: 'Service', accent: '#6ca88e' },
+  { kind: 'deployment', label: 'Deploy', accent: '#b3a188' },
+  { kind: 'configmap', label: 'ConfigMap', accent: '#b3a188' },
+  { kind: 'hpa', label: 'HPA', accent: '#c89f5d' },
+  { kind: 'pod', label: 'Pod', accent: '#6ca88e' },
+  { kind: 'argocd', label: 'Argo CD', accent: '#7ca4cc' },
 ]
 
 const HEALTH_STYLE: Record<ResourceHealth, { label: string; dot: string; cls: string }> = {
   synced: {
     label: 'Synced · Healthy',
-    dot: '#2ec28b',
-    cls: 'border-[#2ec28b]/40 bg-[#2ec28b]/12 text-[#2ec28b]',
+    dot: '#6ca88e',
+    cls: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
   },
   syncing: {
     label: 'Syncing',
-    dot: '#49b3f2',
-    cls: 'border-[#49b3f2]/40 bg-[#49b3f2]/12 text-[#49b3f2]',
+    dot: '#7ca4cc',
+    cls: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
   },
   'out-of-sync': {
     label: 'OutOfSync (Drift)',
-    dot: '#e8a838',
-    cls: 'border-[#e8a838]/40 bg-[#e8a838]/12 text-[#e8a838]',
+    dot: '#c89f5d',
+    cls: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
   },
   degraded: {
     label: 'Degraded',
-    dot: '#ea5b65',
-    cls: 'border-[#ea5b65]/40 bg-[#ea5b65]/12 text-[#ea5b65]',
+    dot: '#c97074',
+    cls: 'border-[#c97074]/35 bg-[#c97074]/10 text-[#dfa5a8]',
   },
   terminating: {
     label: 'Terminating',
-    dot: '#c46872',
-    cls: 'border-[#c46872]/40 bg-[#c46872]/12 text-[#d98790]',
+    dot: '#a66d74',
+    cls: 'border-[#a66d74]/35 bg-[#a66d74]/10 text-[#c89ca1]',
   },
 }
 
@@ -230,18 +230,18 @@ export function SimulationView() {
         {/* Empty State Helper */}
         {manifests.length === 0 && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-            <div className="rail-surface pointer-events-auto max-w-sm rounded-lg border border-[var(--border-hairline)] p-4 text-center shadow-2xl">
-              <p className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+            <div className="rail-surface pointer-events-auto max-w-sm rounded-lg border border-[var(--border-hairline)] p-5 text-center shadow-2xl">
+              <p className="font-display text-[15px] font-semibold text-[var(--ink-primary)]">
                 빈 클러스터가 준비되었습니다
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
                 좌측 팔레트에서 Ingress, Service, Deployment 등을 추가해 직접 연결하거나 기본 웹앱 구성을 바로 불러와 수정할 수 있습니다.
               </p>
               <button
                 type="button"
                 data-tour="empty-import-basic"
                 onClick={() => importTemplateIntoCurrent('basic-web')}
-                className="mt-3 rounded border border-[#49b3f2]/45 bg-[#49b3f2]/15 px-3 py-1.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/25 cursor-pointer"
+                className="mt-3.5 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-xs font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
               >
                 기본 웹앱 불러오기
               </button>
@@ -251,15 +251,15 @@ export function SimulationView() {
 
         {/* Active Wiring Mode Banner */}
         {wiringFromManifestId && (
-          <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#49b3f2]/55 bg-[#101c2c]/95 px-3.5 py-2 text-xs text-[#9bd4ff] backdrop-blur-md shadow-xl">
-            <Link2 className="h-3.5 w-3.5 shrink-0 text-[#49b3f2]" />
+          <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[#181e28]/95 px-3.5 py-2 text-[12.5px] text-[#dce7f2] backdrop-blur-md shadow-xl">
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-[#7ca4cc]" />
             <span>
               <strong>{wiringSourceParsed}</strong> → 연결할 대상 리소스를 3D 또는 좌측 목록에서 클릭하세요
             </span>
             <button
               type="button"
               onClick={cancelWiring}
-              className="rounded border border-[#49b3f2]/35 px-2 py-0.5 text-[10.5px] hover:bg-[#49b3f2]/20 cursor-pointer"
+              className="rounded border border-[#7ca4cc]/35 px-2 py-0.5 text-xs hover:bg-[#7ca4cc]/20 cursor-pointer"
             >
               취소
             </button>
@@ -268,7 +268,7 @@ export function SimulationView() {
 
         {/* Wire / Action Notice Banner */}
         {!wiringFromManifestId && wireNotice && (
-          <div className="fixed left-1/2 top-16 z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-xs text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
+          <div className="fixed left-1/2 top-16 z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
             <span className="truncate">{wireNotice}</span>
             <button
               type="button"
@@ -296,9 +296,9 @@ export function SimulationView() {
         }`}
       >
         {/* Starter Templates */}
-        <div className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
+        <div className="border-b border-[var(--border-hairline)] px-3.5 py-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               Starter Templates
             </span>
             <button
@@ -320,13 +320,14 @@ export function SimulationView() {
                   data-tour={tpl.id === 'empty' ? 'tpl-empty' : undefined}
                   onClick={() => loadTemplate(tpl.id)}
                   title={tpl.description}
-                  className={`rounded border px-2 py-1.5 text-left text-[11px] font-medium transition cursor-pointer ${
+                  className={`flex items-center justify-between gap-1.5 rounded border px-2.5 py-1.5 text-left text-xs font-medium transition cursor-pointer ${
                     active
-                      ? 'border-[#49b3f2]/50 bg-[#49b3f2]/14 text-[#8fd3ff]'
+                      ? 'border-white/25 bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {tpl.label}
+                  <span className="truncate">{tpl.label}</span>
+                  {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#7ca4cc]" />}
                 </button>
               )
             })}
@@ -334,8 +335,8 @@ export function SimulationView() {
         </div>
 
         {/* Add Resource Palette */}
-        <div data-tour="sim-palette" className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
-          <div className="font-mono-tech mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+        <div data-tour="sim-palette" className="border-b border-[var(--border-hairline)] px-3.5 py-3">
+          <div className="font-mono-tech mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
             리소스 추가
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -344,9 +345,9 @@ export function SimulationView() {
                 key={item.kind}
                 type="button"
                 onClick={() => addResource(item.kind)}
-                className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
-                <Plus className="h-3 w-3" style={{ color: item.accent }} />
+                <Plus className="h-3.5 w-3.5" style={{ color: item.accent }} />
                 <span>{item.label}</span>
               </button>
             ))}
@@ -355,12 +356,12 @@ export function SimulationView() {
 
         {/* Active Manifests List */}
         <div data-tour="sim-manifest-list" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
-            <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2.5">
+            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
               Cluster Manifests ({manifests.length})
             </span>
-            <span className="font-mono-tech text-[9.5px] text-[var(--ink-muted)]">
-              클릭 선택 / 연결
+            <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+              선택 / 연결
             </span>
           </div>
 
@@ -385,28 +386,28 @@ export function SimulationView() {
                     selectNode(nodeId)
                     if (window.innerWidth < 1024) setLeftOpen(false)
                   }}
-                  className={`relative flex items-center justify-between gap-2 px-3.5 py-2 transition cursor-pointer ${
+                  className={`relative flex items-center justify-between gap-2 px-3.5 py-2.5 transition cursor-pointer ${
                     isWiringSource
-                      ? 'bg-[#49b3f2]/15'
+                      ? 'bg-[#7ca4cc]/12'
                       : isSelected
                         ? 'bg-[var(--bg-elevated)]/85'
                         : 'hover:bg-[var(--bg-elevated)]/45'
                   }`}
                 >
                   {isSelected && (
-                    <span className="absolute inset-y-0 left-0 w-0.5 bg-[#49b3f2]" />
+                    <span className="absolute inset-y-0 left-0 w-0.5 bg-[#7ca4cc]" />
                   )}
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: HEALTH_STYLE[health].dot }}
                       />
-                      <span className="font-mono-tech text-[9.5px] uppercase text-[var(--ink-muted)]">
+                      <span className="font-mono-tech text-[10.5px] uppercase text-[var(--ink-muted)]">
                         {parsed.ok ? parsed.rawKind : 'YAML Error'}
                       </span>
                     </div>
-                    <div className="truncate text-xs font-medium text-[var(--ink-primary)]">
+                    <div className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
                       {parsed.ok ? parsed.name : m.id}
                     </div>
                   </div>
@@ -422,8 +423,8 @@ export function SimulationView() {
                       title="다른 리소스와 연결"
                       className={`rounded p-1 transition cursor-pointer ${
                         isWiringSource
-                          ? 'bg-[#49b3f2]/25 text-[#7cc4f5]'
-                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[#49b3f2]'
+                          ? 'bg-[#7ca4cc]/20 text-[#b8cfe6]'
+                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[#b8cfe6]'
                       }`}
                     >
                       <Link2 className="h-3.5 w-3.5" />
@@ -435,7 +436,7 @@ export function SimulationView() {
                         removeManifest(m.id)
                       }}
                       title="리소스 삭제"
-                      className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#ea5b65]/15 hover:text-[#ea5b65] cursor-pointer"
+                      className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#c97074]/15 hover:text-[#dfa5a8] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -449,8 +450,8 @@ export function SimulationView() {
         {/* Live Diagnostics Footer */}
         <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2.5">
           {reconciled.diagnostics.length === 0 ? (
-            <div className="flex items-center gap-1.5 text-[11px] text-[#2ec28b]">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs text-[#a8d0be]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#6ca88e]" />
               <span>모든 리소스 연결 및 YAML 상태 정상</span>
             </div>
           ) : (
@@ -460,12 +461,12 @@ export function SimulationView() {
                   key={d.id}
                   type="button"
                   onClick={() => d.nodeId && selectNode(d.nodeId)}
-                  className="flex w-full items-start gap-1.5 text-left text-[10.5px] leading-snug text-[#f2be6b] hover:underline cursor-pointer"
+                  className="flex w-full items-start gap-1.5 text-left text-xs leading-relaxed text-[#dfc292] hover:underline cursor-pointer"
                 >
                   <AlertTriangle
-                    className="mt-0.5 h-3 w-3 shrink-0"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
                     style={{
-                      color: d.severity === 'error' ? '#ea5b65' : '#e8a838',
+                      color: d.severity === 'error' ? '#c97074' : '#c89f5d',
                     }}
                   />
                   <span>{d.message}</span>
@@ -486,18 +487,18 @@ export function SimulationView() {
             <button
               type="button"
               onClick={runCurlCheck}
-              className="flex h-7 items-center gap-1.5 rounded border border-[#2ec28b]/45 bg-[#2ec28b]/14 px-2.5 text-[11px] font-medium text-[#5be0af] transition hover:bg-[#2ec28b]/24 cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
             >
-              <Send className="h-3 w-3" />
+              <Send className="h-3.5 w-3.5" />
               <span>트래픽 전송 (curl)</span>
             </button>
 
             <button
               type="button"
               onClick={toggleLoadSpike}
-              className={`flex h-7 items-center gap-1.5 rounded border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+              className={`flex h-8 items-center gap-1.5 rounded border px-3 text-xs font-medium transition cursor-pointer ${
                 runtime.loadLevel === 'spike'
-                  ? 'border-[#e8a838]/55 bg-[#e8a838]/18 text-[#f5c76e]'
+                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[#dfc292]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
               title={
@@ -506,29 +507,29 @@ export function SimulationView() {
                   : 'HPA가 있으면 부하 급증 시 레플리카가 자동 확장됩니다'
               }
             >
-              <Activity className="h-3 w-3" />
+              <Activity className="h-3.5 w-3.5" />
               <span>{runtime.loadLevel === 'spike' ? '부하 급증 (CPU 86%)' : '부하 급증 주입'}</span>
             </button>
 
             <button
               type="button"
               onClick={saveGitBaseline}
-              className="flex h-7 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex h-8 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
-              <GitBranch className="h-3 w-3 text-[#49b3f2]" />
+              <GitBranch className="h-3.5 w-3.5 text-[#7ca4cc]" />
               <span>Git 기준 저장</span>
             </button>
 
             <button
               type="button"
               onClick={runArgoSelfHeal}
-              className={`flex h-7 items-center gap-1.5 rounded border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+              className={`flex h-8 items-center gap-1.5 rounded border px-3 text-xs font-medium transition cursor-pointer ${
                 reconciled.gitOpsStatus === 'OutOfSync'
-                  ? 'border-[#e8a838]/55 bg-[#e8a838]/16 text-[#f5c76e] hover:bg-[#e8a838]/25'
+                  ? 'border-[#c89f5d]/45 bg-[#c89f5d]/14 text-[#dfc292] hover:bg-[#c89f5d]/22'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              <RefreshCw className="h-3 w-3" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span>Argo CD Self-Heal</span>
             </button>
           </div>
@@ -537,16 +538,16 @@ export function SimulationView() {
             <button
               type="button"
               onClick={handleCopyAllYaml}
-              className="flex h-7 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-[11px] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex h-8 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               {bundleCopied ? (
                 <>
-                  <Check className="h-3 w-3 text-[#2ec28b]" />
-                  <span className="text-[#2ec28b]">복사됨</span>
+                  <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
+                  <span className="text-[#a8d0be]">복사됨</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-3 w-3" />
+                  <Copy className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">전체 YAML</span>
                 </>
               )}
@@ -554,24 +555,24 @@ export function SimulationView() {
             <button
               type="button"
               onClick={handleDownloadAllYaml}
-              className="flex h-7 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-[11px] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex h-8 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
               title="kubectl apply용 YAML 파일 다운로드"
             >
-              <Download className="h-3 w-3" />
+              <Download className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
         {/* Live HTTP Trace Result */}
-        <div className="well-surface mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2.5 py-1.5 font-mono-tech text-[11px]">
+        <div className="well-surface mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2 font-mono-tech text-xs">
           {lastCurl ? (
             <>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${
+                  className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                     lastCurl.ok
-                      ? 'bg-[#2ec28b]/18 text-[#2ec28b]'
-                      : 'bg-[#ea5b65]/18 text-[#ea5b65]'
+                      ? 'bg-[#6ca88e]/16 text-[#a8d0be]'
+                      : 'bg-[#c97074]/16 text-[#dfa5a8]'
                   }`}
                 >
                   HTTP {lastCurl.statusCode}
@@ -580,12 +581,12 @@ export function SimulationView() {
                   {lastCurl.hops.join(' → ')}
                 </span>
               </div>
-              <span className="text-[10.5px] text-[var(--ink-muted)]">
+              <span className="text-xs text-[var(--ink-muted)]">
                 {lastCurl.detail}
               </span>
             </>
           ) : (
-            <span className="text-[10.5px] text-[var(--ink-muted)]">
+            <span className="text-xs text-[var(--ink-muted)]">
               &gt;_ 상단 &quot;트래픽 전송 (curl)&quot;을 누르거나 우측 YAML 에디터에서 replicas · selector · image를 바꿔보세요.
             </span>
           )}
@@ -610,24 +611,24 @@ export function SimulationView() {
         {selectedNode ? (
           <>
             {/* Selected Resource Header */}
-            <div className="border-b border-[var(--border-hairline)] px-3.5 py-3">
+            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                  <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                     <span>{selectedNode.kind}</span>
                     <span>·</span>
                     <span className="truncate text-[var(--ink-secondary)]">
                       {selectedNode.namespace}
                     </span>
                   </div>
-                  <h3 className="font-display mt-0.5 truncate text-sm font-semibold text-[var(--ink-primary)]">
+                  <h3 className="font-display mt-0.5 truncate text-[15px] font-semibold text-[var(--ink-primary)]">
                     {selectedNode.name}
                   </h3>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span
-                    className={`font-mono-tech rounded border px-2 py-0.5 text-[10px] font-medium ${
+                    className={`font-mono-tech rounded border px-2 py-0.5 text-[11px] font-medium ${
                       HEALTH_STYLE[selectedNode.health].cls
                     }`}
                   >
@@ -644,12 +645,12 @@ export function SimulationView() {
                 </div>
               </div>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
                 {selectedNode.summary}
               </p>
 
               {/* Node Actions Bar */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 {activeManifest && !isGeneratedDerivedNode && (
                   <>
                     <button
@@ -659,13 +660,13 @@ export function SimulationView() {
                           ? cancelWiring()
                           : startWiring(activeManifest.id)
                       }
-                      className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                         wiringFromManifestId === activeManifest.id
-                          ? 'border-[#49b3f2]/55 bg-[#49b3f2]/20 text-[#8fd3ff]'
-                          : 'border-[#49b3f2]/35 bg-[#49b3f2]/10 text-[#7cc4f5] hover:bg-[#49b3f2]/20'
+                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/18 text-[#d4e3f2]'
+                          : 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6] hover:bg-[#7ca4cc]/20'
                       }`}
                     >
-                      <Link2 className="h-3 w-3" />
+                      <Link2 className="h-3.5 w-3.5" />
                       <span>
                         {wiringFromManifestId === activeManifest.id
                           ? '연결 취소'
@@ -676,9 +677,9 @@ export function SimulationView() {
                     <button
                       type="button"
                       onClick={() => removeManifest(activeManifest.id)}
-                      className="flex items-center gap-1 rounded border border-[#ea5b65]/35 bg-[#ea5b65]/10 px-2 py-1 text-[11px] font-medium text-[#f28b92] transition hover:bg-[#ea5b65]/20 cursor-pointer"
+                      className="flex items-center gap-1 rounded border border-[#c97074]/35 bg-[#c97074]/10 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/20 cursor-pointer"
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3.5 w-3.5" />
                       <span>삭제</span>
                     </button>
                   </>
@@ -693,9 +694,9 @@ export function SimulationView() {
                         Boolean(reconciled.podToDeploymentManifestId[selectedNode.id]),
                       )
                     }
-                    className="flex items-center gap-1 rounded border border-[#ea5b65]/40 bg-[#ea5b65]/12 px-2 py-1 text-[11px] font-medium text-[#f28b92] transition hover:bg-[#ea5b65]/22 cursor-pointer"
+                    className="flex items-center gap-1 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[#dfa5a8] transition hover:bg-[#c97074]/22 cursor-pointer"
                   >
-                    <ZapOff className="h-3 w-3" />
+                    <ZapOff className="h-3.5 w-3.5" />
                     <span>Pod 장애 주입</span>
                   </button>
                 )}
@@ -704,10 +705,10 @@ export function SimulationView() {
                   <button
                     type="button"
                     onClick={() => selectNode(`m-${owningDeployManifestId}`)}
-                    className="flex items-center gap-1 rounded border border-[#c5a880]/40 bg-[#c5a880]/12 px-2 py-1 text-[11px] font-medium text-[#e6d0b1] transition hover:bg-[#c5a880]/22 cursor-pointer"
+                    className="flex items-center gap-1 rounded border border-[#b3a188]/40 bg-[#b3a188]/12 px-2.5 py-1 text-xs font-medium text-[#d3c6b3] transition hover:bg-[#b3a188]/22 cursor-pointer"
                   >
                     <span>상위 Deployment 편집</span>
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
@@ -726,8 +727,8 @@ export function SimulationView() {
               />
             ) : (
               <div className="flex min-h-0 flex-1 flex-col border-b border-[var(--border-hairline)]">
-                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
-                  <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
+                  <span className="text-xs font-medium text-[var(--ink-secondary)]">
                     생성된 하위 리소스 YAML (읽기 전용)
                   </span>
                 </div>
@@ -738,23 +739,23 @@ export function SimulationView() {
             )}
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-[var(--ink-muted)]">
+          <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] leading-relaxed text-[var(--ink-muted)]">
             3D 캔버스나 좌측 목록에서 리소스를 선택하면 실시간 YAML 에디터가 열립니다.
           </div>
         )}
 
         {/* Reconciler Event Stream */}
         <div className="shrink-0">
-          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
-            <div className="font-mono-tech flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              <Radio className="h-3 w-3 text-[#2ec28b]" />
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-2">
+            <div className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              <Radio className="h-3.5 w-3.5 text-[#6ca88e]" />
               <span>Reconciler Events</span>
             </div>
-            <span className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
+            <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
               {events.length}
             </span>
           </div>
-          <ul className="hud-scroll well-surface font-mono-tech h-24 space-y-1 overflow-y-auto px-3.5 py-2 text-[10.5px] leading-snug text-[var(--ink-secondary)]">
+          <ul className="hud-scroll well-surface font-mono-tech h-28 space-y-1.5 overflow-y-auto px-4 py-2.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
             {events.map((line, i) => (
               <li key={i}>{line}</li>
             ))}

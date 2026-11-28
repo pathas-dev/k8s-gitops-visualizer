@@ -89,12 +89,12 @@ export function YamlCode({ code }: { code: string }) {
   const lines = code.split('\n')
 
   return (
-    <pre className="hud-scroll font-mono-tech min-h-0 flex-1 overflow-auto p-3 text-[11px] leading-[1.58] text-[var(--ink-primary)]">
+    <pre className="hud-scroll font-mono-tech min-h-0 flex-1 overflow-auto p-3 text-[12.5px] leading-[1.68] text-[var(--ink-primary)]">
       <code>
         {lines.map((line, index) => (
           <Fragment key={index}>
             <div className="flex min-w-max">
-              <span className="mr-3 w-6 shrink-0 select-none text-right text-[10px] text-[oklch(0.46_0.015_245)]">
+              <span className="mr-3.5 w-7 shrink-0 select-none text-right text-[11.5px] text-[oklch(0.50_0.008_255)]">
                 {index + 1}
               </span>
               <span className="whitespace-pre">{highlightYamlLine(line)}</span>

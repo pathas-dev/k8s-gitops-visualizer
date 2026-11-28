@@ -72,28 +72,28 @@ export function YamlEditor({
       {/* Editor Toolbar */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2">
         <div className="flex items-center gap-1.5">
-          <FileCode2 className="h-3.5 w-3.5 text-[#49b3f2]" />
-          <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+          <FileCode2 className="h-4 w-4 text-[#7ca4cc]" />
+          <span className="text-xs font-medium text-[var(--ink-secondary)]">
             YAML 에디터
           </span>
           {dirty && (
-            <span className="font-mono-tech rounded border border-[#e8a838]/40 bg-[#e8a838]/12 px-1.5 py-0.2 text-[9.5px] text-[#e8a838]">
+            <span className="font-mono-tech rounded border border-[#c89f5d]/40 bg-[#c89f5d]/12 px-1.5 py-0.5 text-[10.5px] text-[#dfc292]">
               수정됨
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopy}
-            className="flex h-6 items-center gap-1 rounded px-1.5 text-[10.5px] text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex h-7 items-center gap-1 rounded px-2 text-xs text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
             title="YAML 복사"
           >
             {copied ? (
-              <Check className="h-3 w-3 text-[#2ec28b]" />
+              <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
             ) : (
-              <Copy className="h-3 w-3" />
+              <Copy className="h-3.5 w-3.5" />
             )}
           </button>
 
@@ -101,10 +101,10 @@ export function YamlEditor({
             <button
               type="button"
               onClick={onRevert}
-              className="flex h-6 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-[10.5px] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex h-7 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
               title="편집 취소"
             >
-              <RotateCcw className="h-2.5 w-2.5" />
+              <RotateCcw className="h-3 w-3" />
               <span>되돌리기</span>
             </button>
           )}
@@ -113,15 +113,15 @@ export function YamlEditor({
             type="button"
             onClick={onApply}
             disabled={Boolean(errorMessage)}
-            className={`font-mono-tech flex h-6 items-center gap-1 rounded border px-2 text-[10.5px] font-medium transition cursor-pointer disabled:opacity-40 ${
+            className={`font-mono-tech flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-40 ${
               dirty
-                ? 'border-[#49b3f2]/55 bg-[#49b3f2]/20 text-[#8fd3ff] hover:bg-[#49b3f2]/30'
+                ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/18 text-[#d4e3f2] hover:bg-[#7ca4cc]/28'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
             title="YAML 변경사항 3D 클러스터에 적용 (⌘/Ctrl + Enter)"
           >
             <span>적용</span>
-            <span className="text-[9.5px] opacity-75">⌘↵</span>
+            <span className="text-[11px] opacity-75">⌘↵</span>
           </button>
         </div>
       </div>
@@ -131,7 +131,7 @@ export function YamlEditor({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="font-mono-tech w-9 shrink-0 overflow-hidden border-r border-[var(--border-hairline)] py-3 pr-2 text-right text-[10.5px] leading-[1.62] select-none"
+          className="font-mono-tech w-10 shrink-0 overflow-hidden border-r border-[var(--border-hairline)] py-3 pr-2.5 text-right text-[11.5px] leading-[1.68] select-none"
         >
           {lines.map((_, idx) => {
             const lineNum = idx + 1
@@ -141,8 +141,8 @@ export function YamlEditor({
                 key={lineNum}
                 className={
                   isErr
-                    ? 'font-semibold text-[#ea5b65]'
-                    : 'text-[oklch(0.46_0.015_245)]'
+                    ? 'font-semibold text-[#c97074]'
+                    : 'text-[oklch(0.50_0.008_255)]'
                 }
               >
                 {lineNum}
@@ -156,7 +156,7 @@ export function YamlEditor({
             ref={preRef}
             aria-hidden="true"
             style={{ tabSize: 2 }}
-            className="font-mono-tech pointer-events-none absolute inset-0 m-0 overflow-hidden px-3 py-3 text-[11.5px] leading-[1.62] whitespace-pre text-[var(--ink-primary)]"
+            className="font-mono-tech pointer-events-none absolute inset-0 m-0 overflow-hidden px-3 py-3 text-[12.5px] leading-[1.68] whitespace-pre text-[var(--ink-primary)]"
           >
             {lines.map((line, idx) => {
               const lineNum = idx + 1
@@ -164,7 +164,7 @@ export function YamlEditor({
               return (
                 <div
                   key={lineNum}
-                  className={isErr ? 'bg-[#ea5b65]/18' : undefined}
+                  className={isErr ? 'bg-[#c97074]/18' : undefined}
                 >
                   {line.length > 0 ? highlightYamlLine(line) : ' '}
                 </div>
@@ -184,15 +184,15 @@ export function YamlEditor({
             autoCorrect="off"
             aria-label="Kubernetes Manifest YAML 편집기"
             style={{ tabSize: 2 }}
-            className="hud-scroll font-mono-tech relative z-10 h-full w-full resize-none overflow-auto border-0 bg-transparent px-3 py-3 text-[11.5px] leading-[1.62] whitespace-pre text-transparent caret-[#49b3f2] outline-none selection:bg-[#49b3f2]/25"
+            className="hud-scroll font-mono-tech relative z-10 h-full w-full resize-none overflow-auto border-0 bg-transparent px-3 py-3 text-[12.5px] leading-[1.68] whitespace-pre text-transparent caret-[#9ab8d8] outline-none selection:bg-[#7ca4cc]/25"
           />
         </div>
       </div>
 
       {/* Inline YAML Error Strip */}
       {errorMessage && (
-        <div className="flex items-start gap-2 border-t border-[#ea5b65]/35 bg-[#ea5b65]/10 px-3.5 py-2 text-[11px] text-[#f29aa0]">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ea5b65]" />
+        <div className="flex items-start gap-2 border-t border-[#c97074]/35 bg-[#c97074]/10 px-3.5 py-2 text-xs text-[#dfa5a8]">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c97074]" />
           <span className="leading-snug">
             {errorLine ? `L${errorLine}: ` : ''}
             {errorMessage}
