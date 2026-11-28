@@ -112,7 +112,7 @@ export function TopCommandBar() {
       <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3">
         {/* Left: Rail Toggle + Brand + Segmented View Switcher */}
         <div className="flex min-w-0 items-center gap-2">
-          {activeView === 'topology' && (
+          {activeView === 'scenarios' && (
             <button
               type="button"
               onClick={() => setLeftOpen(!leftOpen)}
@@ -155,9 +155,9 @@ export function TopCommandBar() {
           >
             <button
               type="button"
-              onClick={() => setActiveView('topology')}
+              onClick={() => setActiveView('scenarios')}
               className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11.5px] font-medium transition cursor-pointer ${
-                activeView === 'topology'
+                activeView === 'scenarios'
                   ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
               }`}
@@ -179,7 +179,7 @@ export function TopCommandBar() {
             </button>
           </nav>
 
-          {activeView === 'topology' && (
+          {activeView === 'scenarios' && (
             <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)] md:inline-block">
               {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : 'Simulation'}
             </span>
@@ -187,7 +187,7 @@ export function TopCommandBar() {
         </div>
 
         {/* Center Telemetry Strip */}
-        {activeView === 'topology' ? (
+        {activeView === 'scenarios' ? (
           <div className="hidden items-center gap-2.5 xl:flex">
             <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]">
               <span>NODES {effectiveNodes.length}</span>
@@ -214,7 +214,7 @@ export function TopCommandBar() {
         )}
 
         {/* Right Controls */}
-        {activeView === 'topology' ? (
+        {activeView === 'scenarios' ? (
           <div className="flex items-center gap-1.5">
             <div className="hidden items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5 md:flex">
               {LAYER_OPTIONS.map((item) => {
@@ -302,7 +302,7 @@ export function TopCommandBar() {
             </span>
             <button
               type="button"
-              onClick={() => setActiveView('topology')}
+              onClick={() => setActiveView('scenarios')}
               className="flex h-8 items-center gap-1.5 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-2.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/22 cursor-pointer"
             >
               <Box className="h-3.5 w-3.5" />

@@ -39,7 +39,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = window.location.hash === '#guide' ? 'guide' : 'topology'
+      const next = window.location.hash === '#guide' ? 'guide' : 'scenarios'
       setActiveView(next)
     }
     window.addEventListener('hashchange', onHashChange)
@@ -60,7 +60,7 @@ export function App() {
   }, [setLeftOpen, setRightOpen])
 
   useEffect(() => {
-    if (!isPlaying || activeView !== 'topology') return
+    if (!isPlaying || activeView !== 'scenarios') return
     const intervalMs = Math.round(3200 / playbackSpeed)
     const timer = window.setInterval(() => {
       nextStep()
@@ -72,10 +72,10 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key === 'g' || e.key === 'G') {
-        setActiveView(activeView === 'topology' ? 'guide' : 'topology')
+        setActiveView(activeView === 'scenarios' ? 'guide' : 'scenarios')
         return
       }
-      if (activeView !== 'topology') return
+      if (activeView !== 'scenarios') return
       if (e.key === 'ArrowRight') nextStep()
       else if (e.key === 'ArrowLeft') prevStep()
       else if (e.key === ' ') {
@@ -99,7 +99,7 @@ export function App() {
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
       <TopCommandBar />
 
-      {activeView === 'topology' ? (
+      {activeView === 'scenarios' ? (
         <>
           <div className={canvasViewportClass}>
             <ClusterScene

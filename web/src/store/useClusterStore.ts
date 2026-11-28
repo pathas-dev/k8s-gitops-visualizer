@@ -9,7 +9,7 @@ import type {
   ScenarioStep,
 } from '../types/topology'
 
-export type AppView = 'topology' | 'guide'
+export type AppView = 'simulation' | 'scenarios' | 'guide'
 export type VisualizerMode = 'simulation' | 'live'
 export type CategoryFilter = 'All' | ScenarioCategory
 export type CameraPreset = 'iso' | 'top' | 'control' | 'workloads'
@@ -78,15 +78,18 @@ const SPEED_CYCLE: PlaybackSpeed[] = [1, 1.5, 2, 0.75]
 const initialScenario = SCENARIOS[0]
 
 function readInitialViewFromHash(): AppView {
-  if (typeof window !== 'undefined' && window.location.hash === '#guide') {
-    return 'guide'
+  if (typeof window === 'undefined') return 'simulation'
+  if (window.location.hash === '#guide') return 'guide'
+  if (window.location.hash === '#scenarios' || window.location.hash === '#topology') {
+    return 'scenarios'
   }
-  return 'topology'
+  return 'simulation'
 }
 
 function syncHashForView(view: AppView) {
   if (typeof window === 'undefined') return
-  const nextHash = view === 'guide' ? '#guide' : '#topology'
+  const nextHash =
+    view === 'guide' ? '#guide' : view === 'scenarios' ? '#scenarios' : '#sim'
   if (window.location.hash !== nextHash) {
     window.history.replaceState(null, '', nextHash)
   }
@@ -164,14 +167,14 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
 
   openScenarioInTopology: (scenarioId) => {
     const found = get().scenarios.find((s) => s.id === scenarioId)
-    syncHashForView('topology')
+    syncHashForView('scenarios')
     if (!found) {
-      set({ activeView: 'topology' })
+      set({ activeView: 'scenarios' })
       return
     }
     const firstStep = found.steps[0]
     set({
-      activeView: 'topology',
+      activeView: 'scenarios',
       categoryFilter: 'All',
       scenarioId: found.id,
       stepIndex: 0,
@@ -512,9 +515,9 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       difficulty: scenario.difficulty ?? 'Intermediate',
     }
     const existing = get().scenarios.filter((s) => s.id !== normalized.id)
-    syncHashForView('topology')
+    syncHashForView('scenarios')
     set({
-      activeView: 'topology',
+      activeView: 'scenarios',
       scenarios: [...existing, normalized],
       scenarioId: normalized.id,
       stepIndex: 0,
