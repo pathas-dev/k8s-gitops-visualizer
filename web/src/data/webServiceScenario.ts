@@ -2,7 +2,6 @@ import { reconcileCluster, type ManagedManifest } from '../engine/k8sReconciler.
 import type { ClusterNode, Scenario, ScenarioStep } from '../types/topology'
 
 export const WEB_SERVICE_SCENARIO_ID = 'web-service'
-export const WEB_SERVICE_SCENARIO_TITLE = '9. 웹 서비스 구축'
 
 const namespace = 'demo-prod'
 const origin = 'web.localhost'
@@ -255,7 +254,7 @@ function buildStep(
 
 export const WEB_SERVICE_SCENARIO: Scenario = {
   id: WEB_SERVICE_SCENARIO_ID,
-  title: WEB_SERVICE_SCENARIO_TITLE,
+  title: '웹 서비스 구축',
   subtitle: 'PostgreSQL · 백엔드 API · 프런트엔드 · Nginx를 배포하고 요청과 데이터가 이어지는 경로를 확인합니다.',
   badge: 'Web Stack',
   category: 'Release',

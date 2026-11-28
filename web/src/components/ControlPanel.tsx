@@ -110,14 +110,9 @@ export function ControlPanel() {
         }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-              Scenarios
-            </span>
-            <span className="font-mono-tech rounded bg-[var(--bg-well)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
-              {visibleScenarios.length}
-            </span>
-          </div>
+          <h2 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+            Scenarios
+          </h2>
           <button
             type="button"
             onClick={() => setLeftOpen(false)}

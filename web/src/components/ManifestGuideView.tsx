@@ -35,13 +35,14 @@ const CATEGORY_STYLE: Record<FieldCategory, string> = {
 }
 
 export function ManifestGuideView() {
-  const { guideResourceId, setGuideResourceId, openScenarioInTopology, setActiveView } =
+  const { guideResourceId, scenarios, setGuideResourceId, openScenarioInTopology, setActiveView } =
     useClusterStore()
   const addRawManifest = useSimulationStore((s) => s.addRawManifest)
   const [copied, setCopied] = useState(false)
 
   const item =
     MANIFEST_GUIDE_ITEMS.find((m) => m.id === guideResourceId) ?? MANIFEST_GUIDE_ITEMS[2]
+  const relatedScenario = scenarios.find((scenario) => scenario.id === item.relatedScenarioId)
 
   const [selectedAnnId, setSelectedAnnId] = useState<string>(
     () => item.annotations[0]?.id ?? '',
@@ -339,7 +340,7 @@ export function ManifestGuideView() {
               >
                 <span className="flex items-center gap-1.5 truncate">
                   <Box className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.relatedScenarioLabel}</span>
+                  <span className="truncate">{relatedScenario?.title ?? '관련 시나리오'}</span>
                 </span>
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </button>

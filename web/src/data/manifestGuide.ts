@@ -4,7 +4,6 @@ import {
   WEB_DB_SECRET,
   WEB_DB_STATEFULSET,
   WEB_SERVICE_SCENARIO_ID,
-  WEB_SERVICE_SCENARIO_TITLE,
 } from './webServiceScenario'
 
 export type ManifestLayer = 'workload' | 'network' | 'config' | 'gitops'
@@ -59,7 +58,6 @@ export interface ManifestGuideItem {
   controls: string[]
   controlledBy: string[]
   relatedScenarioId: string
-  relatedScenarioLabel: string
   nestingLayers: NestingRing[]
   wiring: WiringConnection[]
   yaml: string
@@ -157,7 +155,6 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
     controls: ['Container Runtime (web:8080)'],
     controlledBy: ['ReplicaSet (관리되는 Pod의 경우)'],
     relatedScenarioId: 'pod-self-heal',
-    relatedScenarioLabel: '2. Pod 장애 주입 & 자가치유',
     nestingLayers: [
       {
         label: 'Pod (v1)',
@@ -294,7 +291,6 @@ spec:
     controls: ['Pod (복제본 생성/삭제)'],
     controlledBy: ['Deployment (ownerReferences)'],
     relatedScenarioId: 'pod-self-heal',
-    relatedScenarioLabel: '2. Pod 장애 주입 & 자가치유',
     nestingLayers: [
       {
         label: 'ReplicaSet (apps/v1)',
@@ -429,7 +425,6 @@ spec:
     controls: ['ReplicaSet (구버전/신버전 조율)', 'Pod Template'],
     controlledBy: ['Argo CD Application', 'HPA (scaleTargetRef)'],
     relatedScenarioId: 'rolling-update-rollback',
-    relatedScenarioLabel: '4. 롤링 업데이트 & Git 롤백',
     nestingLayers: [
       {
         label: 'Deployment (demo-web)',
@@ -578,7 +573,6 @@ spec:
     controls: ['EndpointSlice로 백엔드 발견', 'Ready Pod 트래픽 분산'],
     controlledBy: [],
     relatedScenarioId: 'canary-release',
-    relatedScenarioLabel: '5. Canary 점진 배포 (90/10)',
     nestingLayers: [
       {
         label: 'Service VIP (ClusterIP)',
@@ -684,11 +678,10 @@ spec:
     tagline: 'Service에 연결된 백엔드의 주소, 포트, 준비 상태를 기록합니다.',
     whyItExists: '선택자와 일치하는 Pod가 바뀌면 EndpointSlice 컨트롤러가 주소 목록과 조건을 갱신합니다. Service 데이터 플레인과 Ingress 컨트롤러 등이 이를 보고 백엔드를 찾습니다.',
     withoutIt: 'Service가 관리할 백엔드 주소와 준비 상태를 보고할 공통 목록이 필요합니다. 주소 유형이나 포트 조합에 따라 하나의 Service에 여러 EndpointSlice가 생길 수 있습니다.',
-    keyTakeaway: 'Pod가 Running이어도 readiness가 실패하면 조건이 ready: false로 바뀝니다. 9번 시나리오에서 DB 교체 중 backend-slice를 열고 GET /api/items 결과와 연결해서 보세요.',
+    keyTakeaway: 'Pod가 Running이어도 readiness가 실패하면 조건이 ready: false로 바뀝니다. 웹 서비스 구축 시나리오에서 DB 교체 중 backend-slice를 열고 GET /api/items 결과와 연결해서 보세요.',
     controls: ['Service 소비자가 선택할 백엔드 주소와 상태'],
     controlledBy: ['EndpointSlice 컨트롤러'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
-    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
     nestingLayers: [
       { label: 'metadata.labels', sublabel: '소속 Service', accent: '#6ca88e', annotationId: 'slice-service' },
       { label: 'endpoints[].conditions', sublabel: 'Ready · Serving · Terminating', accent: '#7ca4cc', annotationId: 'slice-status' },
@@ -742,7 +735,6 @@ endpoints:
     controls: ['HTTP L7 라우팅 → Service'],
     controlledBy: ['Ingress Controller (이 실습에서는 Traefik)'],
     relatedScenarioId: 'kustomize-preview',
-    relatedScenarioLabel: '7. Kustomize 멀티 환경 (Prod · Preview)',
     nestingLayers: [
       {
         label: 'Ingress Controller (Traefik)',
@@ -862,7 +854,6 @@ spec:
     controls: ['Deployment envFrom / Volume 주입'],
     controlledBy: ['Argo CD / Kustomize configMapGenerator'],
     relatedScenarioId: 'config-crashloop',
-    relatedScenarioLabel: '8. ConfigMap 오류 & 장애 복구',
     nestingLayers: [
       {
         label: 'ConfigMap (demo-web-config)',
@@ -954,7 +945,6 @@ data:
     controls: ['Pod db-0'],
     controlledBy: ['StatefulSet 컨트롤러'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
-    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
     nestingLayers: [
       { label: 'StatefulSet', sublabel: 'Pod 순번과 DNS', accent: '#b3a188', annotationId: 'sts-dns' },
       { label: 'spec.template', sublabel: '컨테이너 환경 변수와 볼륨', accent: '#7ca4cc', annotationId: 'sts-volume' },
@@ -984,7 +974,6 @@ data:
     controls: ['PostgreSQL envFrom', 'PostgREST secretKeyRef'],
     controlledBy: ['Kubernetes API 접근 권한'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
-    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
     nestingLayers: [
       { label: 'Secret (Opaque)', sublabel: '같은 네임스페이스에서 참조', accent: '#a996c1', annotationId: 'secret-type' },
       { label: 'stringData', sublabel: '실습용 비밀번호 입력', accent: '#7ca4cc', annotationId: 'secret-keys' },
@@ -1013,7 +1002,6 @@ data:
     controls: ['Pod의 db-data 볼륨'],
     controlledBy: ['PV 바인더 / StorageClass 프로비저너'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
-    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
     nestingLayers: [
       { label: 'PersistentVolumeClaim', sublabel: 'db-data 이름으로 참조', accent: '#a996c1', annotationId: 'pvc-name' },
       { label: 'spec', sublabel: '접근 모드 · 요청 용량', accent: '#7ca4cc', annotationId: 'pvc-storage' },
@@ -1045,7 +1033,6 @@ data:
     controls: ['Deployment.spec.replicas 조절'],
     controlledBy: ['HPA 컨트롤러 (리소스 메트릭은 보통 Metrics Server)'],
     relatedScenarioId: 'hpa-autoscale',
-    relatedScenarioLabel: '6. HPA 트래픽 급증 오토스케일링',
     nestingLayers: [
       {
         label: 'HPA (autoscaling/v2)',
@@ -1167,7 +1154,6 @@ spec:
     controls: ['Ingress', 'Service', 'Deployment', 'ConfigMap 전체 동기화'],
     controlledBy: ['Git Repository (HEAD / Branch)'],
     relatedScenarioId: 'drift-recovery',
-    relatedScenarioLabel: '3. 수동 변경 Drift 감지 & 자동 원복',
     nestingLayers: [
       {
         label: 'Argo CD Application (argocd ns)',
