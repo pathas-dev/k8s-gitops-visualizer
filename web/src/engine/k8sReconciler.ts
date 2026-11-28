@@ -776,7 +776,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'configmap',
       namespace: entry.parsed.namespace,
-      position: [-0.2, 0.6, -1.3 - idx * 2.1],
+      position: [-1.85, 0.6, -0.55 - idx * 1.9],
       health,
       metrics: brokenPort
         ? 'ParseError'
@@ -846,7 +846,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'hpa',
       namespace: entry.parsed.namespace,
-      position: [1.25, 0.8, -3.2 - idx * 2.0],
+      position: [1.55, 0.8, -3.5 - idx * 2.0],
       health,
       replicas: `${min}~${max}`,
       metrics: `CPU ${cpuNow}% / ${targetCpu}%`,
@@ -971,8 +971,8 @@ export function reconcileCluster(
       })
     }
 
-    const zBase = depCount <= 1 ? -0.4 : idx === 0 ? -0.9 : 2.7 + (idx - 1) * 2.5
-    const rsZ = depCount <= 1 ? -0.4 : idx === 0 ? -0.2 : 3.5 + (idx - 1) * 2.5
+    const zBase = depCount <= 1 ? -0.55 : idx === 0 ? -1.0 : 2.7 + (idx - 1) * 2.5
+    const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -0.2 : 3.6 + (idx - 1) * 2.5
     const rsHash = hashShort(`${imageFull}|${JSON.stringify(templateLabels)}`)
     const rsNodeId = `rs-${entry.manifest.id}`
     const rsName = `${entry.parsed.name}-${rsHash}`
@@ -1066,7 +1066,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'deployment',
       namespace: entry.parsed.namespace,
-      position: [1.15, 0.9, zBase],
+      position: [0.85, 0.9, zBase],
       health: depHealth,
       replicas: `${readyPodsCount}/${effectiveReplicas}`,
       imageTag,
@@ -1084,7 +1084,7 @@ export function reconcileCluster(
         name: rsName,
         kind: 'replicaset',
         namespace: entry.parsed.namespace,
-        position: [4.25, 0.7, rsZ],
+        position: [4.15, 0.7, rsZ],
         health: depHealth,
         replicas: `${readyPodsCount}/${effectiveReplicas}`,
         imageTag,
@@ -1153,9 +1153,9 @@ export function reconcileCluster(
     })
   })
 
-  // Position all Pods cleanly at x = 6.65 without overlapping
+  // Position all Pods cleanly at x = 6.75 without overlapping
   const totalPods = allPods.length
-  const podSpacing = totalPods > 4 ? 1.65 : 1.95
+  const podSpacing = totalPods > 4 ? 1.85 : 2.5
   allPods.forEach((p, i) => {
     const zPos = Number(((i - (totalPods - 1) / 2) * podSpacing + 0.15).toFixed(2))
     nodes.push({
@@ -1163,7 +1163,7 @@ export function reconcileCluster(
       name: p.name,
       kind: 'pod',
       namespace: p.namespace,
-      position: [6.65, 0.5, zPos],
+      position: [6.75, 0.5, zPos],
       health: p.health,
       imageTag: p.imageTag,
       metrics: p.metrics,
@@ -1208,7 +1208,7 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = svcCount <= 1 ? 2.0 : 0.75 + idx * 2.5
+    const zPos = svcCount <= 1 ? 1.45 : 0.6 + idx * 2.5
     const health: ResourceHealth =
       readyTargets.length === 0
         ? 'degraded'
@@ -1222,7 +1222,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'service',
       namespace: entry.parsed.namespace,
-      position: [-1.4, 0.6, zPos],
+      position: [-0.95, 0.6, zPos],
       health,
       metrics: `${readyTargets.length} Endpoints`,
       summary:
@@ -1301,7 +1301,7 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = ingCount <= 1 ? 2.0 : 0.8 + idx * 2.4
+    const zPos = ingCount <= 1 ? 2.55 : 1.0 + idx * 2.4
     const health: ResourceHealth =
       missingServices.length > 0 || backendTargets.length === 0
         ? 'degraded'
@@ -1315,7 +1315,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'ingress',
       namespace: entry.parsed.namespace,
-      position: [-4.6, 0.7, zPos],
+      position: [-4.55, 0.7, zPos],
       health,
       metrics: hostList[0] ?? 'HTTP :80',
       summary:

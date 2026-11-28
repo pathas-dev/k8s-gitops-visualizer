@@ -439,7 +439,8 @@ function LabelProjector({
       if (!btn) continue
 
       const yLift = node.id === selectedNodeId ? 0.24 : 0
-      const labelOffset = node.kind === 'deployment' ? 1.18 : 1.02
+      const labelOffset =
+        node.kind === 'deployment' ? 1.18 : node.kind === 'replicaset' ? 0.84 : 1.02
       worldVec.set(node.position[0], node.position[1] + yLift + labelOffset, node.position[2])
       projectedVec.copy(worldVec).project(camera)
 
@@ -452,7 +453,7 @@ function LabelProjector({
       const px = (projectedVec.x * 0.5 + 0.5) * size.width
       const py = (-projectedVec.y * 0.5 + 0.5) * size.height
       const dist = camera.position.distanceTo(worldVec)
-      const scale = THREE.MathUtils.clamp(19.2 / Math.max(dist, 1), 0.72, 0.94)
+      const scale = THREE.MathUtils.clamp(18.0 / Math.max(dist, 1), 0.68, 0.9)
 
       btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
       btn.style.opacity = '1'
