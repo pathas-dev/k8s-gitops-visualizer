@@ -99,6 +99,15 @@ curl -s http://preview.localhost | grep Hostname
 pnpm lab:export -- --namespace demo-prod --out lab/snapshots/live-prod.json
 ```
 
+스냅샷에는 StatefulSet, ConfigMap, PVC, EndpointSlice와 Secret 메타데이터도 포함됩니다. EndpointSlice는 Kubernetes가 관찰한 백엔드 주소와 준비 상태를 보여줍니다. Secret의 `data`와 `stringData` 값은 저장하지 않습니다.
+
+**웹 서비스 구축** 예제를 배포했다면 DB가 복구된 뒤 API의 readiness와 EndpointSlice 갱신을 확인할 수 있습니다.
+
+```bash
+kubectl -n demo-prod wait --for=condition=Ready pod -l app=backend --timeout=120s
+kubectl -n demo-prod get endpointslice -l kubernetes.io/service-name=backend -o yaml
+```
+
 실습이 끝나면 클러스터를 깔끔히 정리할 수 있습니다.
 
 ```bash

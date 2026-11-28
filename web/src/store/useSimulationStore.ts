@@ -67,8 +67,8 @@ interface SimulationStoreState {
   completeWiring: (targetManifestId: string) => void
   clearWireNotice: () => void
   toggleLoadSpike: () => void
-  runCurlCheck: () => void
-  killPod: (podNodeId: string, isManagedByDeployment: boolean) => void
+  runCurlCheck: (path?: string) => void
+  killPod: (podNodeId: string, controller?: string) => void
   saveGitBaseline: () => void
   runArgoSelfHeal: () => void
   openTour: (kind: TourKind) => void
@@ -236,7 +236,10 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       'ingress',
       'service',
       'deployment',
+      'statefulset',
       'configmap',
+      'secret',
+      'pvc',
       'hpa',
       'argocd',
     ])
@@ -380,17 +383,17 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
     })
   },
 
-  runCurlCheck: () => {
+  runCurlCheck: (path) => {
     const state = get()
     const reconciled = reconcileCluster(state.manifests, state.runtime)
-    const trace = simulateCurlRequest(state.manifests, reconciled)
+    const trace = simulateCurlRequest(state.manifests, reconciled, path)
     set((s) => ({
       lastCurl: trace,
       events: appendLog(s.events, `curl http://${trace.host}${trace.path} -> ${trace.detail}`),
     }))
   },
 
-  killPod: (podNodeId, isManagedByDeployment) => {
+  killPod: (podNodeId, controller) => {
     const seqAtKill = get().sessionSeq
     set((s) => ({
       runtime: {
@@ -401,13 +404,13 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       },
       events: appendLog(
         s.events,
-        isManagedByDeployment
-          ? `kubelet: ${podNodeId} 강제 종료됨 (ReplicaSet 자가치유 대기 중...)`
+        controller
+          ? `kubelet: ${podNodeId} 강제 종료됨 (${controller} 복구 대기 중...)`
           : `kubelet: 단독 Pod ${podNodeId} 종료됨 (상위 컨트롤러 없음)`,
       ),
     }))
 
-    if (isManagedByDeployment) {
+    if (controller) {
       window.setTimeout(() => {
         const current = get()
         if (current.sessionSeq !== seqAtKill) return
@@ -416,11 +419,11 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
           runtime: {
             ...s.runtime,
             killedPodIds: s.runtime.killedPodIds.filter((id) => id !== podNodeId),
-            healGeneration: s.runtime.healGeneration + 1,
+            healGeneration: s.runtime.healGeneration + Number(controller === 'ReplicaSet'),
           },
           events: appendLog(
             s.events,
-            `replicaset-controller: 새 교체 Pod를 기동해 Self-Heal 완료했습니다.`,
+            `${controller}: 교체 Pod를 기동했습니다.`,
           ),
         }))
       }, 2200)

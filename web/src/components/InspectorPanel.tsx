@@ -69,6 +69,7 @@ export function InspectorPanel() {
     selectedNodeId,
     rightOpen,
     sandboxOverride,
+    selectNode,
     setRightOpen,
     injectPodKill,
     injectScaleDrift,
@@ -80,6 +81,7 @@ export function InspectorPanel() {
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
   const activeNodes = sandboxOverride?.nodes ?? currentStep.nodes
   const activeEvents = sandboxOverride?.eventLog ?? currentStep.eventLog
+  const activeEdges = sandboxOverride?.edges ?? currentStep.edges
 
   const selectedNode =
     activeNodes.find((n) => n.id === selectedNodeId) ?? activeNodes[0] ?? null
@@ -88,6 +90,12 @@ export function InspectorPanel() {
     selectedNode?.kind === 'pod' && selectedNode.health !== 'terminating'
   const canScaleDrift = selectedNode?.kind === 'deployment'
   const showSandboxBar = Boolean(canKillPod || canScaleDrift || sandboxOverride)
+  const hasArgo = activeNodes.some((n) => n.kind === 'argocd')
+  const references = selectedNode ? activeEdges.flatMap((edge) => {
+    if (edge.kind !== 'reference' || (edge.from !== selectedNode.id && edge.to !== selectedNode.id)) return []
+    const peer = activeNodes.find((node) => node.id === (edge.from === selectedNode.id ? edge.to : edge.from))
+    return peer ? [{ edge, peer }] : []
+  }) : []
 
   const handleCopyYaml = async () => {
     if (!selectedNode) return
@@ -171,6 +179,19 @@ export function InspectorPanel() {
                   )}
                 </div>
               )}
+              {references.length > 0 && (
+                <ul aria-label="참조 리소스" className="hud-scroll mt-2.5 max-h-20 space-y-1 overflow-y-auto">
+                  {references.map(({ edge, peer }) => (
+                    <li key={edge.id}>
+                      <button type="button" onClick={() => selectNode(peer.id)} className="font-mono-tech flex max-w-full cursor-pointer items-center gap-2 text-[11px] text-[var(--ink-primary)] hover:underline">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a996c1]" />
+                        <span className="truncate">{peer.name}</span>
+                        <span className="text-[var(--ink-muted)]">{edge.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {/* Interactive Sandbox Controls */}
@@ -211,14 +232,14 @@ export function InspectorPanel() {
 
                   {sandboxOverride && (
                     <>
-                      <button
+                      {hasArgo && <button
                         type="button"
                         onClick={triggerSelfHeal}
                         className="flex items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>Argo CD Self-Heal</span>
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         onClick={resetSandbox}

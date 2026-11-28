@@ -39,6 +39,8 @@ pnpm dev
 ```
 
 - 브라우저에서 `http://127.0.0.1:5173` 접속
+- **시나리오 → 9. 웹 서비스 구축**에서 Nginx가 웹과 API 요청을 분기하는 흐름과 PostgreSQL의 PVC 재사용을 확인할 수 있습니다. **시뮬레이션으로 복사**를 누르면 StatefulSet, Secret, PVC를 포함한 YAML을 편집하고 내보낼 수 있습니다.
+- Nginx 공개 단계부터 **GET /**와 **GET /api/items**를 선택할 수 있습니다. 요청 경로의 EndpointSlice를 누르면 `ready`, `serving`, `terminating` 상태와 대상 Pod를 확인할 수 있습니다.
 - 상단 **스냅샷 JSON 불러오기** 버튼으로 `lab/scripts/export-snapshot.mjs`가 생성한 실제 클러스터 스냅샷을 3D 공간에 띄울 수 있습니다.
 - Vercel 배포 시 루트의 [`vercel.json`](./vercel.json) 이 `web/`을 자동으로 빌드·배포합니다.
 

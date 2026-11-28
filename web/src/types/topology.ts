@@ -3,11 +3,15 @@ export type ResourceKind =
   | 'argocd'
   | 'ingress'
   | 'service'
+  | 'endpointslice'
   | 'deployment'
+  | 'statefulset'
   | 'replicaset'
   | 'pod'
   | 'hpa'
   | 'configmap'
+  | 'secret'
+  | 'pvc'
 
 export type ResourceHealth =
   | 'synced'
@@ -24,6 +28,13 @@ export type ScenarioCategory =
   | 'Overlay'
   | 'Live'
 
+export interface ApplicationUpstream {
+  service: string
+  port: number
+  pathPrefix?: string
+  replacePrefix?: string
+}
+
 export interface ClusterNode {
   id: string
   name: string
@@ -36,6 +47,7 @@ export interface ClusterNode {
   replicas?: string
   imageTag?: string
   metrics?: string
+  upstreams?: ApplicationUpstream[]
   yaml: string
 }
 
@@ -43,10 +55,11 @@ export interface ClusterEdge {
   id: string
   from: string
   to: string
-  kind: 'gitops' | 'traffic' | 'owns'
+  kind: 'gitops' | 'traffic' | 'owns' | 'reference'
   active?: boolean
   label?: string
   weight?: number
+  httpMatch?: { host?: string; path: string; exact?: boolean }
 }
 
 export interface ScenarioStep {
@@ -56,6 +69,7 @@ export interface ScenarioStep {
   description: string
   gitOpsStatus: 'Synced' | 'OutOfSync' | 'Progressing' | 'Degraded'
   highlightNote?: string
+  requestPaths?: string[]
   nodes: ClusterNode[]
   edges: ClusterEdge[]
   eventLog: string[]

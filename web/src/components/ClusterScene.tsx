@@ -34,23 +34,29 @@ const KIND_LABEL: Record<ResourceKind, string> = {
   argocd: 'ARGO CD',
   ingress: 'INGRESS',
   service: 'SERVICE',
+  endpointslice: 'SLICE',
   deployment: 'DEPLOY',
+  statefulset: 'STATEFULSET',
   replicaset: 'RS',
   pod: 'POD',
   hpa: 'HPA',
   configmap: 'CONFIG',
+  secret: 'SECRET',
+  pvc: 'PVC',
 }
 
 const EDGE_COLOR: Record<ClusterEdge['kind'], string> = {
   gitops: '#7ca4cc',
   traffic: '#6ca88e',
   owns: '#b3a188',
+  reference: '#a996c1',
 }
 
 const DEFAULT_LAYERS: SceneLayers = {
   gitops: true,
   traffic: true,
   owns: true,
+  reference: true,
   labels: true,
 }
 
@@ -242,7 +248,8 @@ function EdgeConnection({
   }, [start, end, edge.kind])
 
   const color = EDGE_COLOR[edge.kind]
-  const showDualPulses = edge.active && edge.kind !== 'owns'
+  const showsTraffic = edge.kind === 'gitops' || edge.kind === 'traffic'
+  const showDualPulses = edge.active && showsTraffic
 
   const opacity = hasSelection
     ? isFocused
@@ -287,10 +294,10 @@ function EdgeConnection({
         lineWidth={lineWidth}
         transparent
         opacity={opacity}
-        dashed={!edge.active}
+        dashed={!edge.active || edge.kind === 'reference'}
         dashScale={4}
       />
-      {edge.active && (
+      {edge.active && edge.kind !== 'reference' && (
         <mesh ref={pulseA}>
           <sphereGeometry args={[isFocused ? 0.08 : 0.062, 12, 12]} />
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.55} />
@@ -382,7 +389,7 @@ function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
       previewNodes.push(n)
     } else if (n.kind === 'git' || n.kind === 'argocd') {
       gitopsNodes.push(n)
-    } else if (n.kind === 'ingress' || n.kind === 'service') {
+    } else if (n.kind === 'ingress' || n.kind === 'service' || n.kind === 'endpointslice') {
       networkNodes.push(n)
     } else {
       workloadNodes.push(n)
@@ -446,15 +453,17 @@ function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
     const kinds = new Set(workloadNodes.map((n) => n.kind))
     const hasCfg = kinds.has('configmap')
     const hasHpa = kinds.has('hpa')
-    const hasDeploy = kinds.has('deployment') || kinds.has('replicaset')
+    const hasDeploy = kinds.has('deployment') || kinds.has('replicaset') || kinds.has('statefulset')
     const hasPod = kinds.has('pod')
+    const hasReferences = kinds.has('secret') || kinds.has('pvc')
 
     let workLabel = 'KUBERNETES WORKLOADS'
     if (kinds.size === 1 && hasCfg) workLabel = 'CONFIGMAP'
+    else if (!hasDeploy && !hasPod && hasReferences) workLabel = 'CONFIG & STORAGE'
     else if (kinds.size === 1 && hasHpa) workLabel = 'AUTOSCALING (HPA)'
     else if (!hasDeploy && !hasPod && hasCfg && hasHpa) workLabel = 'CONFIG & HPA'
-    else if (!hasDeploy && !hasCfg && !hasHpa && hasPod) workLabel = 'STANDALONE PODS'
-    else if (hasCfg) workLabel = 'WORKLOADS & CONFIG'
+    else if (!hasDeploy && !hasCfg && !hasHpa && !hasReferences && hasPod) workLabel = 'STANDALONE PODS'
+    else if (hasCfg || hasReferences) workLabel = 'WORKLOADS, CONFIG & STORAGE'
 
     zones.push(measureBox('workloads', workLabel, '#b3a188', workloadNodes))
   }
@@ -626,15 +635,29 @@ function StudioLighting() {
 function CameraRig({
   preset,
   nonce,
+  dense,
 }: {
   preset: CameraPreset
   nonce: number
+  dense: boolean
 }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const animatingRef = useRef(false)
   const goalPos = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.position))
   const goalTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.target))
+
+  useEffect(() => {
+    camera.zoom = dense ? THREE.MathUtils.clamp(size.width / 820, 0.35, 1) : 1
+    if (camera instanceof THREE.PerspectiveCamera && size.width > 0 && size.height > 0) {
+      if (dense && size.width < 580) {
+        camera.setViewOffset(size.width, size.height, 0, Math.round(size.height * 0.17), size.width, size.height)
+      } else {
+        camera.clearViewOffset()
+      }
+    }
+    camera.updateProjectionMatrix()
+  }, [camera, dense, size.width, size.height])
 
   useEffect(() => {
     if (nonce === 0) return
@@ -711,9 +734,10 @@ export function ClusterScene({
     () => edges.filter((e) => layers[e.kind]),
     [edges, layers],
   )
+  const dense = nodes.length >= 16
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="@container relative h-full w-full overflow-hidden">
       <Canvas
         camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 140 }}
         dpr={[1, 2]}
@@ -783,7 +807,7 @@ export function ClusterScene({
           labelRefs={labelRefs}
         />
 
-        <CameraRig preset={cameraPreset} nonce={cameraNonce} />
+        <CameraRig preset={cameraPreset} nonce={cameraNonce} dense={dense} />
       </Canvas>
 
       {/* Projected 3D Resource Labels Overlay (no nested ReactDOM.createRoot) */}
@@ -792,7 +816,7 @@ export function ClusterScene({
           {nodes.map((node) => {
             const accent = HEALTH_COLOR[node.health]
             const selected = node.id === selectedNodeId
-            const badgeText = node.replicas ?? node.metrics
+            const badgeText = (!dense || selected) && (node.replicas ?? node.metrics)
             return (
               <button
                 key={node.id}
@@ -821,15 +845,15 @@ export function ClusterScene({
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: accent }}
                 />
-                <span className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-muted)]">
+                <span className={`font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-muted)] ${dense ? '@max-[580px]:sr-only' : ''}`}>
                   {node.apiKind === 'HTTPRoute' ? 'HTTPRoute' : KIND_LABEL[node.kind]}
                 </span>
-                <span className="max-w-[122px] truncate text-[12px] font-semibold text-[var(--ink-primary)]">
+                <span className={`truncate text-[12px] font-semibold text-[var(--ink-primary)] ${dense ? 'max-w-[78px] @max-[580px]:max-w-[55px]' : 'max-w-[122px]'}`}>
                   {node.name}
                 </span>
                 {badgeText && (
                   <span
-                    className="font-mono-tech rounded bg-[var(--bg-selection)] px-1.5 py-0.5 text-[10.5px] font-medium"
+                    className={`font-mono-tech rounded bg-[var(--bg-selection)] px-1.5 py-0.5 text-[10.5px] font-medium ${dense ? '@max-[580px]:hidden' : ''}`}
                     style={{ color: `color-mix(in oklch, ${accent} var(--ink-mix), var(--ink-primary))` }}
                   >
                     {badgeText}

@@ -1,4 +1,11 @@
 import type { ResourceKind } from '../types/topology'
+import {
+  WEB_DB_CLAIM,
+  WEB_DB_SECRET,
+  WEB_DB_STATEFULSET,
+  WEB_SERVICE_SCENARIO_ID,
+  WEB_SERVICE_SCENARIO_TITLE,
+} from './webServiceScenario'
 
 export type ManifestLayer = 'workload' | 'network' | 'config' | 'gitops'
 
@@ -65,6 +72,39 @@ export interface UniversalSection {
   description: string
   accent: string
 }
+
+export const INFRASTRUCTURE_CHECKS = [
+  {
+    title: 'PVC가 Pending일 때',
+    detail: 'StorageClass의 프로비저너와 volumeBindingMode를 확인하세요. Immediate는 요청 직후 바인딩을 시작합니다. WaitForFirstConsumer는 Pod의 배치 조건을 함께 고려합니다. PV의 용량·접근 모드가 클레임과 맞는지 PVC 이벤트로 좁힐 수 있습니다.',
+    command: 'kubectl get storageclass,pv\nkubectl -n demo-prod describe pvc/db-data',
+    source: 'https://kubernetes.io/docs/concepts/storage/storage-classes/',
+  },
+  {
+    title: 'Pod가 배치되기 전과 트래픽을 받기 전',
+    detail: '스케줄러는 CPU·메모리 requests와 배치 조건을 만족하는 노드를 고릅니다. FailedScheduling 이벤트는 이 단계의 문제입니다. 노드에 배치된 뒤 readiness가 실패하면 Running 상태로 남아 있어도 EndpointSlice에서 Ready가 false가 될 수 있습니다.',
+    command: 'kubectl -n demo-prod describe pod/db-0',
+    source: 'https://kubernetes.io/docs/concepts/workloads/pods/probes/',
+  },
+  {
+    title: 'Argo CD의 Sync와 Health',
+    detail: 'Sync는 Git의 선언과 클러스터 리소스가 일치하는지 보여줍니다. Health는 실제 리소스의 상태를 평가합니다. 같은 YAML을 적용했어도 DB 장애로 Synced + Degraded가 될 수 있고, 정상적으로 트래픽을 받으면서 Git과 달라 OutOfSync + Healthy일 수도 있습니다.',
+    command: "kubectl -n argocd get applications.argoproj.io -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'",
+    source: 'https://argo-cd.readthedocs.io/en/latest/operator-manual/health/',
+  },
+  {
+    title: 'NetworkPolicy와 DB 연결',
+    detail: '소스 Pod와 대상 Pod의 라벨, 네임스페이스 선택자, TCP 포트를 확인하세요. 예를 들어 DB에 app=backend Pod만 TCP 5432로 접근하게 할 수 있습니다. 정책을 실제로 적용하려면 이를 지원하는 네트워크 플러그인이 필요합니다.',
+    command: 'kubectl -n demo-prod get networkpolicy',
+    source: 'https://kubernetes.io/docs/concepts/services-networking/network-policies/',
+  },
+  {
+    title: 'HTTPRoute가 어느 Gateway에 붙었는지 확인',
+    detail: 'Gateway API가 설치된 환경에서는 HTTPRoute의 parentRefs에서 Gateway와 리스너를 확인하고, status.parents에서 Accepted 조건을 확인하세요. 백엔드 가중치는 리스너에 연결된 Route가 요청을 분배할 때 적용됩니다.',
+    command: 'kubectl -n demo-prod get gateway,httproute -o yaml',
+    source: 'https://gateway-api.sigs.k8s.io/reference/api-types/httproute/',
+  },
+]
 
 export const UNIVERSAL_SECTIONS: UniversalSection[] = [
   {
@@ -635,6 +675,57 @@ spec:
     ],
   },
   {
+    id: 'endpointslice',
+    kind: 'EndpointSlice',
+    koreanTitle: 'Service가 발견한 백엔드 목록',
+    apiVersion: 'discovery.k8s.io/v1',
+    layer: 'network',
+    accent: '#6ca88e',
+    tagline: 'Service에 연결된 백엔드의 주소, 포트, 준비 상태를 기록합니다.',
+    whyItExists: '선택자와 일치하는 Pod가 바뀌면 EndpointSlice 컨트롤러가 주소 목록과 조건을 갱신합니다. Service 데이터 플레인과 Ingress 컨트롤러 등이 이를 보고 백엔드를 찾습니다.',
+    withoutIt: 'Service가 관리할 백엔드 주소와 준비 상태를 보고할 공통 목록이 필요합니다. 주소 유형이나 포트 조합에 따라 하나의 Service에 여러 EndpointSlice가 생길 수 있습니다.',
+    keyTakeaway: 'Pod가 Running이어도 readiness가 실패하면 조건이 ready: false로 바뀝니다. 9번 시나리오에서 DB 교체 중 backend-slice를 열고 GET /api/items 결과와 연결해서 보세요.',
+    controls: ['Service 소비자가 선택할 백엔드 주소와 상태'],
+    controlledBy: ['EndpointSlice 컨트롤러'],
+    relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
+    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
+    nestingLayers: [
+      { label: 'metadata.labels', sublabel: '소속 Service', accent: '#6ca88e', annotationId: 'slice-service' },
+      { label: 'endpoints[].conditions', sublabel: 'Ready · Serving · Terminating', accent: '#7ca4cc', annotationId: 'slice-status' },
+    ],
+    wiring: [
+      { fromField: 'metadata.labels.kubernetes.io/service-name', toTarget: 'Service backend', mechanism: 'Service와 EndpointSlice 연결', accent: '#6ca88e' },
+      { fromField: 'endpoints[].targetRef', toTarget: 'backend Pod', mechanism: '백엔드 주소와 조건 추적', accent: '#7ca4cc' },
+    ],
+    yaml: `apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: backend-slice
+  namespace: demo-prod
+  labels:
+    kubernetes.io/service-name: backend
+addressType: IPv4
+ports:
+  - name: ""
+    port: 3000
+    protocol: TCP
+endpoints:
+  - addresses: ["192.0.2.10"]
+    targetRef:
+      kind: Pod
+      name: backend-example
+      namespace: demo-prod
+    conditions:
+      ready: false
+      serving: false
+      terminating: false`,
+    annotations: [
+      { id: 'slice-service', startLine: 3, endLine: 7, fieldPath: 'metadata.labels.kubernetes.io/service-name', label: 'Service 이름', category: '연결 고리', required: true, what: 'backend Service에 속한 EndpointSlice라는 표시입니다.', why: '같은 Service에 속한 여러 Slice를 이 라벨로 찾을 수 있습니다.' },
+      { id: 'slice-address', startLine: 8, endLine: 18, fieldPath: 'addressType / ports / endpoints', label: '백엔드 주소와 포트', category: '연결 고리', required: true, what: '예시 IP 192.0.2.10과 백엔드 포트 3000을 기록합니다.', why: '실제 스냅샷에는 Kubernetes가 관찰한 주소와 대상 참조가 담깁니다.' },
+      { id: 'slice-status', startLine: 19, endLine: 22, fieldPath: 'endpoints[].conditions', label: '트래픽 대상 상태', category: '안정성', required: false, what: 'Ready와 Serving이 false이며 Pod는 종료 중 상태가 아닙니다.', why: 'DB 연결을 잃은 백엔드처럼 프로세스는 살아 있지만 요청을 받을 준비가 안 된 상황을 확인할 수 있습니다.' },
+    ],
+  },
+  {
     id: 'ingress',
     kind: 'Ingress',
     koreanTitle: '외부 HTTP/HTTPS 도메인 라우터',
@@ -847,6 +938,94 @@ data:
         what: 'YAML 블록 문자열(|)을 이용해 nginx.conf나 properties 같은 전체 설정 파일도 넣을 수 있습니다.',
         why: 'ConfigMap 볼륨으로 연결하면 키가 파일이 됩니다. 일반 볼륨은 변경이 지연 반영되며 subPath 마운트와 envFrom 환경 변수는 자동 갱신되지 않습니다.',
       },
+    ],
+  },
+  {
+    id: 'statefulset',
+    kind: 'StatefulSet',
+    koreanTitle: '안정적인 Pod 이름과 저장 공간',
+    apiVersion: 'apps/v1',
+    layer: 'workload',
+    accent: '#b3a188',
+    tagline: 'PostgreSQL처럼 재시작 뒤에도 이름과 저장 공간을 이어 써야 하는 워크로드를 관리합니다.',
+    whyItExists: 'Pod가 교체되어도 db-0 같은 이름과 순번을 유지합니다. Headless Service와 함께 Pod별 DNS 이름을 제공합니다.',
+    withoutIt: 'Deployment의 교체 Pod에는 새 이름이 붙습니다. 각 복제본에 저장 공간과 고정 네트워크 이름을 연결하려면 별도 구성이 필요합니다.',
+    keyTakeaway: '이 실습의 PostgreSQL은 복제본 하나가 db-data PVC를 사용합니다. 복제본마다 별도 볼륨이 필요하면 실제 Kubernetes에서 volumeClaimTemplates를 사용합니다.',
+    controls: ['Pod db-0'],
+    controlledBy: ['StatefulSet 컨트롤러'],
+    relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
+    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
+    nestingLayers: [
+      { label: 'StatefulSet', sublabel: 'Pod 순번과 DNS', accent: '#b3a188', annotationId: 'sts-dns' },
+      { label: 'spec.template', sublabel: '컨테이너 환경 변수와 볼륨', accent: '#7ca4cc', annotationId: 'sts-volume' },
+    ],
+    wiring: [
+      { fromField: 'spec.serviceName', toTarget: 'Headless Service db', mechanism: 'Pod DNS 이름', accent: '#6ca88e' },
+      { fromField: 'volumes[].persistentVolumeClaim.claimName', toTarget: 'PVC db-data', mechanism: '기존 볼륨 다시 마운트', accent: '#a996c1' },
+    ],
+    yaml: WEB_DB_STATEFULSET.yaml,
+    annotations: [
+      { id: 'sts-dns', startLine: 6, endLine: 11, fieldPath: 'spec.serviceName', label: 'Headless Service와 Pod 식별', category: '연결 고리', required: true, what: 'db Service를 사용하고 app=db 라벨이 붙은 Pod를 관리합니다.', why: 'db-0.db처럼 Pod 순번이 포함된 DNS 이름을 사용할 수 있습니다.' },
+      { id: 'sts-secret', startLine: 22, endLine: 24, fieldPath: 'envFrom.secretRef', label: 'Secret 주입', category: '설정 주입', required: false, what: 'db-auth의 키를 PostgreSQL 컨테이너 환경 변수로 전달합니다.', why: '비밀번호를 워크로드 템플릿 바깥에서 관리할 수 있습니다.' },
+      { id: 'sts-volume', startLine: 33, endLine: 42, fieldPath: 'volumeMounts / volumes', label: 'DB 데이터 디렉터리 연결', category: '연결 고리', required: false, what: 'db-data PVC의 저장 공간을 PostgreSQL 데이터 경로에 마운트합니다.', why: '교체 Pod가 같은 저장 공간을 읽을 수 있습니다.' },
+    ],
+  },
+  {
+    id: 'secret',
+    kind: 'Secret',
+    koreanTitle: '컨테이너 자격 증명 보관',
+    apiVersion: 'v1',
+    layer: 'config',
+    accent: '#a996c1',
+    tagline: '비밀번호, 토큰과 인증서 등을 Pod에 전달합니다.',
+    whyItExists: '민감한 값을 컨테이너 이미지와 워크로드 정의에서 분리하고 RBAC로 읽기 권한을 제어할 수 있습니다.',
+    withoutIt: '비밀번호를 이미지나 일반 매니페스트에 직접 넣으면 복사되거나 공유되는 범위가 넓어집니다.',
+    keyTakeaway: 'Base64 값은 원래 평문으로 복원할 수 있습니다. 운영에서는 저장 시 암호화와 최소 권한을 설정하고, 실습에는 아래 예시 값만 사용합니다.',
+    controls: ['PostgreSQL envFrom', 'PostgREST secretKeyRef'],
+    controlledBy: ['Kubernetes API 접근 권한'],
+    relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
+    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
+    nestingLayers: [
+      { label: 'Secret (Opaque)', sublabel: '같은 네임스페이스에서 참조', accent: '#a996c1', annotationId: 'secret-type' },
+      { label: 'stringData', sublabel: '실습용 비밀번호 입력', accent: '#7ca4cc', annotationId: 'secret-keys' },
+    ],
+    wiring: [
+      { fromField: 'metadata.name', toTarget: 'envFrom[].secretRef.name', mechanism: '여러 키를 환경 변수로 전달', accent: '#a996c1' },
+      { fromField: 'stringData.PGRST_PASSWORD', toTarget: 'env[].valueFrom.secretKeyRef', mechanism: '지정한 키만 읽기', accent: '#7ca4cc' },
+    ],
+    yaml: WEB_DB_SECRET.yaml,
+    annotations: [
+      { id: 'secret-type', startLine: 1, endLine: 6, fieldPath: 'metadata / type', label: '일반 키-값 Secret', category: '식별', required: true, what: 'demo-prod에 db-auth를 선언합니다.', why: 'Pod는 같은 네임스페이스의 Secret을 이름으로 참조합니다.' },
+      { id: 'secret-keys', startLine: 7, endLine: 9, fieldPath: 'stringData', label: '예시 비밀번호', category: '설정 주입', required: false, what: 'Kubernetes API가 stringData의 입력을 data에 반영합니다.', why: 'Pod는 환경 변수나 파일을 통해 값을 읽습니다.', pitfall: '운영 자격 증명을 평문 YAML로 Git에 올리지 마세요.' },
+    ],
+  },
+  {
+    id: 'pvc',
+    kind: 'PersistentVolumeClaim',
+    koreanTitle: '영속 스토리지 요청',
+    apiVersion: 'v1',
+    layer: 'config',
+    accent: '#a996c1',
+    tagline: '필요한 저장 용량과 접근 모드를 선언해 Pod에서 재사용할 볼륨을 요청합니다.',
+    whyItExists: 'PVC는 실제 볼륨을 나타내는 PV에 바인딩됩니다. 기본 StorageClass가 있으면 프로비저너가 PV를 동적으로 만들 수 있습니다.',
+    withoutIt: '컨테이너 쓰기 계층이나 emptyDir에 저장한 DB 데이터는 Pod가 바뀌면 사라집니다.',
+    keyTakeaway: 'Pod가 교체되어도 PVC는 남습니다. PVC를 삭제했을 때 실제 PV가 남는지는 PV의 회수 정책에 따라 달라집니다.',
+    controls: ['Pod의 db-data 볼륨'],
+    controlledBy: ['PV 바인더 / StorageClass 프로비저너'],
+    relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
+    relatedScenarioLabel: WEB_SERVICE_SCENARIO_TITLE,
+    nestingLayers: [
+      { label: 'PersistentVolumeClaim', sublabel: 'db-data 이름으로 참조', accent: '#a996c1', annotationId: 'pvc-name' },
+      { label: 'spec', sublabel: '접근 모드 · 요청 용량', accent: '#7ca4cc', annotationId: 'pvc-storage' },
+    ],
+    wiring: [
+      { fromField: 'metadata.name', toTarget: 'volumes[].persistentVolumeClaim.claimName', mechanism: '같은 네임스페이스의 Pod에 연결', accent: '#a996c1' },
+      { fromField: 'spec.resources.requests.storage', toTarget: 'PersistentVolume', mechanism: '조건이 맞는 PV에 바인딩', accent: '#7ca4cc' },
+    ],
+    yaml: WEB_DB_CLAIM.yaml,
+    annotations: [
+      { id: 'pvc-name', startLine: 1, endLine: 5, fieldPath: 'metadata.name / namespace', label: '클레임 식별', category: '식별', required: true, what: 'demo-prod 네임스페이스에 db-data라는 스토리지 요청을 선언합니다.', why: 'Pod가 PVC를 이름으로 참조합니다.' },
+      { id: 'pvc-storage', startLine: 6, endLine: 10, fieldPath: 'spec.accessModes / resources.requests.storage', label: '1Gi 스토리지 요청', category: '연결 고리', required: true, what: '단일 노드에서 읽고 쓸 수 있는 스토리지 1Gi를 요청합니다.', why: '접근 모드와 용량이 PV 매칭 조건이 됩니다.', pitfall: 'ReadWriteOnce는 한 노드 기준입니다. 같은 노드의 여러 Pod가 쓸 수 있으므로 DB 복제 전략을 따로 설계하세요.' },
     ],
   },
   {

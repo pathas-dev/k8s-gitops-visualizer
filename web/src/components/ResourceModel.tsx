@@ -217,16 +217,53 @@ const CONFIGMAP = machine([
   ]),
 ])
 
+const STATEFULSET = machine([
+  ['body', box([1.44, 0.17, 0.87], [0, -0.28, 0], 0.06)],
+  ...[-0.45, 0, 0.45].flatMap((x, index): Part[] => [
+    ['body', box([0.33, 0.77, 0.67], [x, 0.15, 0], 0.047)],
+    ['trim', box([0.34, 0.14, 0.69], [x, 0.47, 0], 0.04)],
+    ['signal', box([0.07 + index * 0.056, 0.045, 0.026], [x, 0.29, 0.34], 0.01)],
+  ]),
+])
+
+const SECRET = machine([
+  ['body', box([0.97, 0.66, 0.74], [0, 0.02, 0], 0.069)],
+  ['trim', box([0.71, 0.53, 0.075], [0, 0.02, 0.37], 0.041)],
+  ['inset', disc(0.146, 0.035, [0, 0, 0], 18).rotateX(Math.PI / 2).translate(0, 0.055, 0.417)],
+  ['signal', box([0.067, 0.12, 0.025], [0, 0.046, 0.433], 0.012)],
+])
+
+const PVC = machine([
+  ['body', disc(0.57, 0.59, [0, -0.015, 0])],
+  ...[-0.255, -0.03, 0.195].map((y): Part => ['trim', disc(0.59, 0.058, [0, y, 0])]),
+  ['inset', disc(0.52, 0.055, [0, 0.287, 0])],
+  ['signal', disc(0.31, 0.04, [0, 0.327, 0])],
+  ['body', disc(0.245, 0.046, [0, 0.339, 0])],
+])
+
+const ENDPOINT_SLICE = machine([
+  ['body', box([1.09, 0.15, 0.67], [0, -0.22, 0], 0.05)],
+  ['inset', box([0.96, 0.045, 0.54], [0, -0.13, 0], 0.025)],
+  ...[-0.31, 0, 0.31].flatMap((x): Part[] => [
+    ['trim', box([0.21, 0.15, 0.34], [x, -0.045, 0], 0.026)],
+    ['signal', box([0.09, 0.026, 0.15], [x, 0.041, 0], 0.012)],
+  ]),
+])
+
 const MODELS: Record<ResourceKind, ReturnType<typeof machine>> = {
   git: GIT,
   argocd: ARGO,
   ingress: INGRESS,
   service: SERVICE,
+  endpointslice: ENDPOINT_SLICE,
   deployment: DEPLOYMENT,
+  statefulset: STATEFULSET,
   replicaset: REPLICASET,
   pod: POD,
   hpa: HPA,
   configmap: CONFIGMAP,
+  secret: SECRET,
+  pvc: PVC,
 }
 
 type Appearance = { accent: string; isTerminating: boolean; isSyncing: boolean }

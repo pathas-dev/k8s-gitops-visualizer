@@ -56,6 +56,7 @@ const LAYER_OPTIONS: Array<{ key: keyof SceneLayers; label: string; swatch?: str
   { key: 'gitops', label: 'GitOps', swatch: '#7ca4cc' },
   { key: 'traffic', label: 'Traffic', swatch: '#6ca88e' },
   { key: 'owns', label: 'Owns', swatch: '#b3a188' },
+  { key: 'reference', label: 'Refs', swatch: '#a996c1' },
   { key: 'labels', label: 'Labels' },
 ]
 
@@ -114,6 +115,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
 
   const pods = effectiveNodes.filter((n) => n.kind === 'pod')
   const readyPods = pods.filter((n) => n.health === 'synced' || n.health === 'out-of-sync').length
+  const argoStatus = activeView === 'scenarios' && effectiveNodes.some((n) => n.kind === 'argocd')
 
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -230,14 +232,12 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusStyle.dot}`} />
               <GitBranch className="h-3.5 w-3.5 shrink-0" />
               <span className="font-mono-tech">
-                {activeView === 'simulation' ? `Cluster: ${effectiveStatus}` : `Argo CD: ${effectiveStatus}`}
+                {argoStatus ? 'Argo CD' : 'Cluster'}: {effectiveStatus}
               </span>
             </div>
           </div>
         ) : (
           <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1 text-xs text-[var(--ink-secondary)] lg:flex">
-            <span>8 CORE MANIFESTS</span>
-            <span className="text-[var(--ink-muted)]">·</span>
             <span>ARCHITECTURE &amp; YAML ANATOMY</span>
           </div>
         )}
@@ -279,6 +279,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                         <button
                           key={item.key}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleLayer(item.key)}
                           className={`flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition cursor-pointer ${
                             active

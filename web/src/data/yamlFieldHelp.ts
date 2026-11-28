@@ -31,6 +31,22 @@ const podSpec: Record<string, Explanation> = {
   'containers[].envFrom': 'ConfigMap 또는 Secret의 여러 키를 환경 변수로 주입합니다. 실행 중인 컨테이너의 환경 변수는 자동 갱신되지 않습니다.',
   'containers[].envFrom[].configMapRef': '같은 네임스페이스의 ConfigMap을 환경 변수 원본으로 참조합니다.',
   'containers[].envFrom[].configMapRef.name': (v) => `컨테이너를 시작할 때 ConfigMap ${v}의 값을 환경 변수로 읽습니다.`,
+  'containers[].envFrom[].secretRef': '같은 네임스페이스의 Secret 키를 컨테이너 환경 변수로 읽습니다.',
+  'containers[].envFrom[].secretRef.name': (v) => `Secret ${v}를 환경 변수의 원본으로 참조합니다.`,
+  'containers[].env': '컨테이너 환경 변수를 지정합니다. valueFrom으로 ConfigMap이나 Secret의 개별 키를 참조할 수 있습니다.',
+  'containers[].env[].valueFrom.secretKeyRef': '같은 네임스페이스의 Secret에서 키 하나를 읽습니다.',
+  'containers[].env[].valueFrom.secretKeyRef.name': (v) => `Secret ${v}를 참조합니다.`,
+  'containers[].env[].valueFrom.secretKeyRef.key': (v) => `Secret의 ${v} 키를 이 환경 변수에 주입합니다.`,
+  'containers[].env[].valueFrom.configMapKeyRef': '같은 네임스페이스의 ConfigMap에서 키 하나를 읽습니다.',
+  'containers[].volumeMounts': 'Pod에 선언된 볼륨을 컨테이너의 파일 경로에 연결합니다.',
+  'containers[].volumeMounts[].name': (v) => `Pod의 volumes에서 이름이 ${v}인 볼륨을 찾습니다.`,
+  'containers[].volumeMounts[].mountPath': (v) => `컨테이너의 ${v}에 볼륨을 마운트합니다.`,
+  'containers[].volumeMounts[].subPath': (v) => `볼륨 전체 대신 ${v}만 마운트합니다. ConfigMap의 변경은 이 마운트에 자동 반영되지 않습니다.`,
+  volumes: 'Pod의 컨테이너가 연결할 볼륨 원본을 정의합니다.',
+  'volumes[].configMap.name': (v) => `ConfigMap ${v}의 데이터를 파일로 마운트합니다.`,
+  'volumes[].secret.secretName': (v) => `Secret ${v}의 데이터를 파일로 마운트합니다.`,
+  'volumes[].persistentVolumeClaim': '같은 네임스페이스에 있고 PV에 바인딩된 PVC를 사용합니다.',
+  'volumes[].persistentVolumeClaim.claimName': (v) => `PVC ${v}가 가리키는 저장 공간을 이 Pod에 연결합니다.`,
   'containers[].resources': '컨테이너의 자원 요청량(requests)과 한도(limits)를 정의합니다.',
   'containers[].resources.requests': '스케줄러가 노드 배치에 사용하는 자원 요청량입니다.',
   'containers[].resources.requests.cpu': (v) => `CPU ${v}를 요청합니다. 100m은 CPU 0.1개이며, HPA CPU 사용률의 분모가 됩니다.`,
@@ -92,6 +108,23 @@ const perKind: Record<string, Record<string, Explanation>> = {
     'spec.strategy.rollingUpdate.maxUnavailable': (v) => v === '0' ? '롤아웃 중 가용 복제본을 목표 개수 아래로 줄이지 않습니다. maxSurge도 동시에 0일 수는 없습니다.' : `롤아웃 중 가용 복제본이 목표보다 최대 ${v}만큼 적을 수 있습니다. 백분율은 내림합니다.`,
   },
   ReplicaSet: workload,
+  StatefulSet: {
+    ...workload,
+    'spec.template': 'Pod 템플릿입니다. 컨트롤러는 db-0처럼 순번이 붙은 이름으로 Pod를 관리합니다.',
+    'spec.serviceName': (v) => `Headless Service ${v}가 db-0.${v} 같은 안정적인 Pod DNS 이름을 제공합니다.`,
+    'spec.volumeClaimTemplates': '복제본마다 별도 PVC를 만들어 각 Pod가 자기 저장 공간을 사용하게 합니다.',
+  },
+  EndpointSlice: {
+    'metadata.labels.kubernetes.io/service-name': (v) => `이 EndpointSlice가 ${v} Service에 속함을 표시합니다.`,
+    addressType: (v) => `이 목록의 엔드포인트는 ${v} 주소를 사용합니다.`,
+    ports: '이 EndpointSlice의 엔드포인트가 사용하는 포트 목록입니다.',
+    endpoints: 'Service가 발견한 백엔드의 주소와 상태를 기록합니다.',
+    'endpoints[].addresses': '이 엔드포인트의 IP 주소입니다.',
+    'endpoints[].targetRef.name': (v) => `이 엔드포인트가 가리키는 백엔드 객체의 이름은 ${v}입니다.`,
+    'endpoints[].conditions.ready': (v) => v === 'false' ? '보통 새 요청에 사용하지 않는 엔드포인트입니다.' : 'Service 트래픽을 받을 수 있는지 표시합니다.',
+    'endpoints[].conditions.serving': '종료 여부와 별도로 백엔드의 응답 준비 상태를 나타냅니다.',
+    'endpoints[].conditions.terminating': '이 엔드포인트의 Pod가 종료 절차에 들어갔는지 나타냅니다.',
+  },
   Service: {
     'spec.type': (v) => choice(v, serviceTypes, 'Service를 어느 주소와 범위에서 노출할지 정합니다.'),
     'spec.clusterIP': (v) => v === 'None' ? 'Headless Service입니다. 가상 IP 없이 DNS로 엔드포인트 주소를 찾습니다.' : `Service의 내부 가상 IP를 ${v}로 요청합니다.`,
@@ -145,6 +178,20 @@ const perKind: Record<string, Record<string, Explanation>> = {
     'data.*': '이 키의 값을 문자열 설정으로 저장합니다. 환경 변수로 주입했다면 새 컨테이너부터 변경된 값을 읽습니다.',
     binaryData: '바이너리 설정을 Base64 인코딩된 값으로 보관합니다.',
     immutable: (v) => v === 'true' ? '이 ConfigMap의 data와 binaryData를 바꿀 수 없습니다.' : '이 ConfigMap의 data와 binaryData를 갱신할 수 있습니다.',
+  },
+  Secret: {
+    type: 'TLS 등 특정 유형을 선언하거나 일반 키-값 용도에 Opaque를 사용합니다.',
+    data: '값을 Base64로 인코딩해 저장합니다. 민감 데이터 보호에는 별도의 암호화와 접근 제어가 필요합니다.',
+    'data.*': '이 키의 Base64 값입니다. 읽기 권한이 있는 주체는 원래 값을 복원할 수 있습니다.',
+    stringData: '평문으로 작성하는 입력 필드입니다. API 서버가 data로 변환해 저장합니다.',
+    'stringData.*': 'API 서버가 이 키의 값을 data에 반영합니다. 실습 YAML에는 예시 값만 사용하세요.',
+  },
+  PersistentVolumeClaim: {
+    'spec.accessModes': '요청하는 볼륨 접근 방식을 지정합니다. ReadWriteOnce는 단일 노드에서 읽기·쓰기가 가능하다는 뜻입니다.',
+    'spec.resources.requests.storage': (v) => `최소 ${v}의 스토리지를 요청합니다.`,
+    'spec.storageClassName': (v) => v ? `StorageClass ${v}를 사용합니다.` : '빈 문자열은 기본 StorageClass의 동적 프로비저닝을 사용하지 않겠다는 뜻입니다.',
+    'spec.volumeName': (v) => `PersistentVolume ${v}를 지정합니다. 호환 가능한 볼륨이어야 Binding이 완료됩니다.`,
+    'status.phase': (v) => `PVC의 관찰 상태는 ${v}입니다. Bound이면 PV에 바인딩됐습니다.`,
   },
   HorizontalPodAutoscaler: {
     'spec.scaleTargetRef': '같은 네임스페이스에서 복제본 수를 조절할 워크로드를 가리킵니다.',
@@ -274,7 +321,7 @@ export function getYamlFields(source: string): YamlField[][] {
       const parent = key.path.slice(0, -1).join('.')
       const podField = kind === 'Pod' && path.startsWith('spec.')
         ? path.slice('spec.'.length)
-        : (kind === 'Deployment' || kind === 'ReplicaSet') && path.startsWith('spec.template.spec.')
+        : (kind === 'Deployment' || kind === 'ReplicaSet' || kind === 'StatefulSet') && path.startsWith('spec.template.spec.')
           ? path.slice('spec.template.spec.'.length)
           : ''
       const wildcard = `${parent}.*`

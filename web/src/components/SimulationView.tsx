@@ -1,3 +1,4 @@
+import { RequestTrace } from './RequestTrace'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
@@ -36,7 +37,10 @@ const PALETTE_ITEMS: Array<{ kind: SimResourceKind; label: string; accent: strin
   { kind: 'ingress', label: 'Ingress', accent: '#6ca88e' },
   { kind: 'service', label: 'Service', accent: '#6ca88e' },
   { kind: 'deployment', label: 'Deploy', accent: '#b3a188' },
+  { kind: 'statefulset', label: 'StatefulSet', accent: '#b3a188' },
   { kind: 'configmap', label: 'ConfigMap', accent: '#b3a188' },
+  { kind: 'secret', label: 'Secret', accent: '#a996c1' },
+  { kind: 'pvc', label: 'PVC', accent: '#a996c1' },
   { kind: 'hpa', label: 'HPA', accent: '#c89f5d' },
   { kind: 'pod', label: 'Pod', accent: '#6ca88e' },
   { kind: 'argocd', label: 'Argo CD', accent: '#7ca4cc' },
@@ -126,17 +130,21 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
   const isGeneratedDerivedNode =
     selectedNode?.kind === 'replicaset' ||
     selectedNode?.kind === 'git' ||
-    (selectedNode?.kind === 'pod' && Boolean(reconciled.podToDeploymentManifestId[selectedNode.id]))
+    (selectedNode?.kind === 'pod' && Boolean(reconciled.podToControllerManifestId[selectedNode.id]))
 
-  const owningDeployManifestId =
+  const controllerManifestId =
     selectedNode?.kind === 'pod'
-      ? reconciled.podToDeploymentManifestId[selectedNode.id]
+      ? reconciled.podToControllerManifestId[selectedNode.id]
       : selectedNode?.kind === 'replicaset'
         ? activeManifestId
         : undefined
+  const controller = reconciled.nodes.find((node) => node.id === `m-${controllerManifestId}`)
+  const controllerKind = controller?.kind === 'statefulset' ? 'StatefulSet' : 'Deployment'
 
   const [draftYaml, setDraftYaml] = useState(activeManifest?.yaml ?? '')
   const [bundleCopied, setBundleCopied] = useState(false)
+  const [requestPath, setRequestPath] = useState('/')
+  const hasProxyRoutes = reconciled.nodes.some((node) => node.upstreams?.some(({ pathPrefix }) => pathPrefix))
 
   useEffect(() => {
     setDraftYaml(activeManifest?.yaml ?? '')
@@ -157,7 +165,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       }
       const targetManifestId =
         reconciled.nodeToManifestId[nodeId] ??
-        reconciled.podToDeploymentManifestId[nodeId]
+        reconciled.podToControllerManifestId[nodeId]
       if (targetManifestId) {
         completeWiring(targetManifestId)
       }
@@ -485,9 +493,20 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
+            {hasProxyRoutes && (
+              <select
+                aria-label="요청 경로"
+                value={requestPath}
+                onChange={(event) => setRequestPath(event.target.value)}
+                className="font-mono-tech min-w-0 cursor-pointer rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-1 text-xs text-[var(--ink-primary)]"
+              >
+                <option value="/">/</option>
+                <option value="/api/items">/api/items</option>
+              </select>
+            )}
             <button
               type="button"
-              onClick={runCurlCheck}
+              onClick={() => runCurlCheck(hasProxyRoutes ? requestPath : '/')}
               className="flex h-8 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
@@ -564,34 +583,16 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           </div>
         </div>
 
-        {/* Live HTTP Trace Result */}
-        <div className="well-surface mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2 font-mono-tech text-xs">
-          {lastCurl ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                    lastCurl.ok
-                      ? 'bg-[#6ca88e]/16 text-[var(--ink-green-soft)]'
-                      : 'bg-[#c97074]/16 text-[var(--ink-red-soft)]'
-                  }`}
-                >
-                  HTTP {lastCurl.statusCode}
-                </span>
-                <span className="text-[var(--ink-secondary)]">
-                  {lastCurl.hops.join(' → ')}
-                </span>
-              </div>
-              <span className="text-xs text-[var(--ink-muted)]">
-                {lastCurl.detail}
-              </span>
-            </>
-          ) : (
-            <span className="text-xs text-[var(--ink-muted)]">
-              &gt;_ 상단 &quot;트래픽 전송 (curl)&quot;을 누르거나 우측 YAML 에디터에서 replicas · selector · image를 바꿔보세요.
-            </span>
-          )}
-        </div>
+        {lastCurl ? (
+          <RequestTrace trace={lastCurl} onSelectNode={(id) => {
+            selectNode(id)
+            setRightOpen(true)
+          }} />
+        ) : (
+          <p className="well-surface mt-2.5 rounded border border-[var(--border-hairline)] px-3 py-2 text-xs text-[var(--ink-muted)]">
+            트래픽 전송 (curl)으로 Service가 어떤 엔드포인트를 선택하는지 확인하세요.
+          </p>
+        )}
       </section>
 
       {/* Right Live YAML Editor & Inspector Rail */}
@@ -692,7 +693,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                     onClick={() =>
                       killPod(
                         selectedNode.id,
-                        Boolean(reconciled.podToDeploymentManifestId[selectedNode.id]),
+                        controller ? (controller.kind === 'statefulset' ? 'StatefulSet' : 'ReplicaSet') : undefined,
                       )
                     }
                     className="flex items-center gap-1 rounded border border-[#c97074]/40 bg-[#c97074]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-red-soft)] transition hover:bg-[#c97074]/22 cursor-pointer"
@@ -702,13 +703,13 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                   </button>
                 )}
 
-                {isGeneratedDerivedNode && owningDeployManifestId && (
+                {isGeneratedDerivedNode && controllerManifestId && (
                   <button
                     type="button"
-                    onClick={() => selectNode(`m-${owningDeployManifestId}`)}
+                    onClick={() => selectNode(`m-${controllerManifestId}`)}
                     className="flex items-center gap-1 rounded border border-[#b3a188]/40 bg-[#b3a188]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-sand-soft)] transition hover:bg-[#b3a188]/22 cursor-pointer"
                   >
-                    <span>상위 Deployment 편집</span>
+                    <span>상위 {controllerKind} 편집</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}

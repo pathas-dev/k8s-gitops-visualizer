@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
+const RESOURCE_TYPES = 'deploy,sts,rs,po,svc,ing,configmap,pvc'
+
 function parseArgs(argv) {
   let namespace = 'demo-prod'
   let out = 'lab/snapshots/live-snapshot.json'
@@ -19,14 +21,29 @@ function parseArgs(argv) {
   return { namespace, out }
 }
 
-function getClusterItems(namespace) {
+function getItems(types, namespace) {
   const raw = execFileSync(
     'kubectl',
-    ['get', 'deploy,rs,po,svc,ing', '-n', namespace, '-o', 'json'],
-    { encoding: 'utf8' },
+    ['get', types, '-n', namespace, '-o', 'json'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
   const parsed = JSON.parse(raw)
   return Array.isArray(parsed.items) ? parsed.items : []
+}
+
+function getClusterItems(namespace) {
+  const items = getItems(RESOURCE_TYPES, namespace)
+  const types = [RESOURCE_TYPES]
+  for (const type of ['endpointslices', 'secret']) {
+    try {
+      items.push(...getItems(type, namespace))
+      types.push(type)
+    } catch (error) {
+      if (!error.stderr?.includes('(Forbidden)') && !error.stderr?.includes("doesn't have a resource type")) throw error
+      console.warn(`[INFO] ${type} 목록에 접근할 수 없어 조회 가능한 리소스를 내보냅니다.`)
+    }
+  }
+  return { items, types: types.join(',') }
 }
 
 function mapHealth(item) {
@@ -39,17 +56,24 @@ function mapHealth(item) {
     if (phase === 'Pending' || phase === 'Running') return 'syncing'
     return 'degraded'
   }
-  if (kind === 'Deployment' || kind === 'ReplicaSet') {
+  if (kind === 'Deployment' || kind === 'ReplicaSet' || kind === 'StatefulSet') {
     const desired = item.spec?.replicas ?? 0
     const ready = item.status?.readyReplicas ?? 0
     if (desired === ready) return 'synced'
     return ready === 0 ? 'degraded' : 'syncing'
   }
+  if (kind === 'PersistentVolumeClaim') {
+    if (item.status?.phase === 'Lost') return 'degraded'
+    if (item.status?.phase !== 'Bound') return 'syncing'
+  }
+  if (kind === 'EndpointSlice' && !item.endpoints?.some((endpoint) => endpoint.conditions?.ready !== false)) {
+    return 'degraded'
+  }
   return 'synced'
 }
 
 function cleanManifest(item) {
-  const { metadata = {}, spec, status, apiVersion, kind } = item
+  const { metadata = {}, spec, status, apiVersion, kind, type } = item
   return JSON.stringify(
     {
       apiVersion,
@@ -58,7 +82,14 @@ function cleanManifest(item) {
         name: metadata.name,
         namespace: metadata.namespace,
         labels: metadata.labels,
+        ownerReferences: metadata.ownerReferences,
       },
+      type,
+      data: kind === 'ConfigMap' ? item.data : undefined,
+      binaryData: kind === 'ConfigMap' ? item.binaryData : undefined,
+      addressType: item.addressType,
+      endpoints: item.endpoints,
+      ports: item.ports,
       spec,
       status,
     },
@@ -67,7 +98,37 @@ function cleanManifest(item) {
   )
 }
 
-function buildScenario(namespace, items) {
+const snapshotKind = {
+  Ingress: 'ingress', Service: 'service', Deployment: 'deployment', StatefulSet: 'statefulset',
+  ReplicaSet: 'replicaset', Pod: 'pod', ConfigMap: 'configmap', Secret: 'secret', PersistentVolumeClaim: 'pvc',
+  EndpointSlice: 'endpointslice',
+}
+
+function resourceId(kind, name) {
+  return `${kind.toLowerCase()}-${name}`
+}
+
+function podReferences(spec) {
+  const refs = []
+  for (const container of [...(spec?.initContainers ?? []), ...(spec?.containers ?? [])]) {
+    for (const ref of container.envFrom ?? []) {
+      refs.push(['ConfigMap', ref.configMapRef?.name, 'envFrom'], ['Secret', ref.secretRef?.name, 'envFrom'])
+    }
+    for (const { valueFrom } of container.env ?? []) {
+      refs.push(['ConfigMap', valueFrom?.configMapKeyRef?.name, 'env'], ['Secret', valueFrom?.secretKeyRef?.name, 'env'])
+    }
+  }
+  for (const volume of spec?.volumes ?? []) {
+    refs.push(
+      ['PersistentVolumeClaim', volume.persistentVolumeClaim?.claimName, 'Volume'],
+      ['ConfigMap', volume.configMap?.name, 'Volume'],
+      ['Secret', volume.secret?.secretName, 'Volume'],
+    )
+  }
+  return refs.filter(([, name]) => Boolean(name))
+}
+
+function buildScenario(namespace, items, types) {
   const nodes = [
     {
       id: 'git-repo',
@@ -91,78 +152,104 @@ function buildScenario(namespace, items) {
     },
   ]
 
-  const counts = { Ingress: 0, Service: 0, Deployment: 0, ReplicaSet: 0, Pod: 0 }
-  const idByKind = { Ingress: [], Service: [], Deployment: [], ReplicaSet: [], Pod: [] }
+  const counts = {}
+  const positions = {
+    Ingress: [-4.6, 0.7, 2.2], Service: [-1.4, 0.6, 2.2], Deployment: [1.8, 0.9, -0.4],
+    StatefulSet: [1.8, 0.9, -2.8], ReplicaSet: [4.2, 0.7, -0.4], Pod: [6.4, 0.5, -1.05],
+    ConfigMap: [1.6, 0.6, -5.6], Secret: [4.0, 0.6, -5.6], PersistentVolumeClaim: [6.4, 0.6, -5.6],
+    EndpointSlice: [0.05, 0.4, 3.4],
+  }
 
   for (const item of items) {
     const k = item.kind
+    const kind = snapshotKind[k]
+    if (!kind) continue
     const name = item.metadata?.name ?? 'unknown'
-    const id = `${k.toLowerCase()}-${name}`
+    const id = resourceId(k, name)
     const idx = counts[k] ?? 0
     counts[k] = idx + 1
-    if (idByKind[k]) idByKind[k].push(id)
-
-    let position = [0, 0.6, 0]
-    let kind = 'pod'
-    let replicas
-
-    if (k === 'Ingress') {
-      kind = 'ingress'
-      position = [-4.6, 0.7, 2.2 + idx * 2.0]
-    } else if (k === 'Service') {
-      kind = 'service'
-      position = [-1.4, 0.6, 2.2 + idx * 2.0]
-    } else if (k === 'Deployment') {
-      kind = 'deployment'
-      position = [1.8, 0.9, -0.4 + idx * 2.2]
-      replicas = `${item.status?.readyReplicas ?? 0}/${item.spec?.replicas ?? 0}`
-    } else if (k === 'ReplicaSet') {
-      kind = 'replicaset'
-      position = [4.2, 0.7, -0.4 + idx * 2.0]
-      replicas = `${item.status?.readyReplicas ?? 0}/${item.spec?.replicas ?? 0}`
-    } else if (k === 'Pod') {
-      kind = 'pod'
-      const zOffset = (idx - 0.5) * 2.1
-      position = [6.4, 0.5, zOffset]
-    }
+    const [x, y, z] = positions[k]
+    const supporting = k === 'Secret' || k === 'ConfigMap' || k === 'PersistentVolumeClaim' || k === 'StatefulSet'
 
     nodes.push({
       id,
       name,
       kind,
+      apiKind: k,
       namespace,
-      position,
+      position: [x, y, z + idx * (supporting ? -2.1 : 2.1)],
       health: mapHealth(item),
-      replicas,
+      replicas: item.spec?.replicas === undefined ? undefined : `${item.status?.readyReplicas ?? 0}/${item.spec.replicas}`,
+      metrics: k === 'PersistentVolumeClaim' ? item.status?.phase : k === 'EndpointSlice'
+        ? `${item.endpoints?.filter((endpoint) => endpoint.conditions?.ready !== false).length ?? 0}/${item.endpoints?.length ?? 0} Ready`
+        : undefined,
       imageTag:
         item.spec?.containers?.[0]?.image ??
         item.spec?.template?.spec?.containers?.[0]?.image,
-      summary: `실제 클러스터(${namespace})에서 추출된 ${k} 리소스입니다.`,
+      summary: k === 'Secret'
+        ? 'Secret의 이름과 유형을 캡처했습니다. 자격 증명 값은 내보내기에서 제외했습니다.'
+        : `실제 클러스터(${namespace})에서 추출된 ${k} 리소스입니다.`,
       yaml: cleanManifest(item),
     })
   }
 
-  const edges = [
-    { id: 'e-git-argo', from: 'git-repo', to: 'argocd-ctrl', kind: 'gitops', active: true },
-  ]
+  const nodesById = new Map(nodes.map((node) => [node.id, node]))
+  const edges = new Map()
+  const connect = (from, to, kind, active = true, label) => {
+    if (!nodesById.has(from) || !nodesById.has(to)) return
+    const id = `e-${kind}-${from}-${to}-${label ?? ''}`
+    edges.set(id, { id, from, to, kind, active, label })
+  }
+  connect('git-repo', 'argocd-ctrl', 'gitops')
 
-  for (const depId of idByKind.Deployment) {
-    edges.push({ id: `e-argo-${depId}`, from: 'argocd-ctrl', to: depId, kind: 'gitops', active: true })
-    for (const rsId of idByKind.ReplicaSet) {
-      edges.push({ id: `e-${depId}-${rsId}`, from: depId, to: rsId, kind: 'owns', active: true })
+  const pods = items.filter((item) => item.kind === 'Pod')
+  const hasSlices = types.split(',').includes('endpointslices')
+  for (const item of items) {
+    const id = resourceId(item.kind, item.metadata?.name)
+    for (const owner of item.metadata?.ownerReferences ?? []) {
+      if (owner.controller) connect(resourceId(owner.kind, owner.name), id, 'owns')
     }
-  }
-  for (const ingId of idByKind.Ingress) {
-    for (const svcId of idByKind.Service) {
-      edges.push({ id: `e-${ingId}-${svcId}`, from: ingId, to: svcId, kind: 'traffic', active: true })
+    if (item.kind === 'Deployment' || item.kind === 'StatefulSet') {
+      connect('argocd-ctrl', id, 'gitops')
     }
-  }
-  for (const podId of idByKind.Pod) {
-    for (const svcId of idByKind.Service) {
-      edges.push({ id: `e-${svcId}-${podId}`, from: svcId, to: podId, kind: 'traffic', active: true })
+    if (item.kind === 'StatefulSet') {
+      connect(id, resourceId('Service', item.spec?.serviceName), 'reference', true, 'serviceName')
     }
-    for (const rsId of idByKind.ReplicaSet) {
-      edges.push({ id: `e-${rsId}-${podId}`, from: rsId, to: podId, kind: 'owns', active: true })
+    if (item.kind === 'Ingress') {
+      const paths = (item.spec?.rules ?? []).flatMap((rule) => rule.http?.paths ?? [])
+      for (const backend of [item.spec?.defaultBackend, ...paths.map((path) => path.backend)]) {
+        if (backend?.service?.name) connect(id, resourceId('Service', backend.service.name), 'traffic')
+      }
+    }
+    if (item.kind === 'EndpointSlice') {
+      const serviceName = item.metadata?.labels?.['kubernetes.io/service-name']
+      if (!serviceName) continue
+      const serviceId = resourceId('Service', serviceName)
+      connect(serviceId, id, 'reference', true, 'EndpointSlice')
+      for (const endpoint of item.endpoints ?? []) {
+        const target = endpoint.targetRef
+        if (target?.kind !== 'Pod' || (target.namespace && target.namespace !== namespace)) continue
+        const podId = resourceId('Pod', target.name)
+        const ready = endpoint.conditions?.ready !== false
+        const label = endpoint.conditions?.terminating ? 'Terminating' : ready ? 'Ready' : 'NotReady'
+        connect(id, podId, 'reference', ready, label)
+        if (ready) connect(serviceId, podId, 'traffic')
+      }
+    }
+    if (item.kind === 'Service' && !hasSlices) {
+      const selector = Object.entries(item.spec?.selector ?? {})
+      if (!selector.length) continue
+      for (const pod of pods) {
+        if (!selector.every(([key, value]) => pod.metadata?.labels?.[key] === value)) continue
+        const active = !pod.metadata?.deletionTimestamp && (item.spec.publishNotReadyAddresses || mapHealth(pod) === 'synced')
+        connect(id, resourceId('Pod', pod.metadata.name), 'traffic', active)
+      }
+    }
+    if (item.kind === 'Pod') {
+      for (const [kind, name, label] of podReferences(item.spec)) {
+        const target = resourceId(kind, name)
+        connect(id, target, 'reference', nodesById.get(target)?.health === 'synced', label)
+      }
     }
   }
 
@@ -176,11 +263,11 @@ function buildScenario(namespace, items) {
       {
         id: 'snapshot-now',
         title: `${namespace} 네임스페이스 실제 리소스 상태`,
-        command: `kubectl get deploy,rs,po,svc,ing -n ${namespace}`,
+        command: `kubectl get ${types} -n ${namespace}`,
         description: `총 ${items.length}개의 Kubernetes 리소스를 로컬 클러스터에서 캡처했습니다.`,
         gitOpsStatus: 'Synced',
         nodes,
-        edges,
+        edges: [...edges.values()],
         eventLog: [
           `${capturedAt} snapshot: captured ${items.length} objects from namespace ${namespace}`,
         ],
@@ -191,8 +278,8 @@ function buildScenario(namespace, items) {
 
 const { namespace, out } = parseArgs(process.argv.slice(2))
 try {
-  const items = getClusterItems(namespace)
-  const scenario = buildScenario(namespace, items)
+  const { items, types } = getClusterItems(namespace)
+  const scenario = buildScenario(namespace, items, types)
   const outPath = resolve(process.cwd(), out)
   mkdirSync(dirname(outPath), { recursive: true })
   writeFileSync(outPath, JSON.stringify(scenario, null, 2), 'utf8')

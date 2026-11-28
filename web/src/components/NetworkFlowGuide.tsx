@@ -18,14 +18,28 @@ const FLOWS = [
   {
     id: 'internal',
     title: 'Pod → 내부 Service',
-    detail: '같은 네임스페이스에서는 짧은 Service 이름을 사용할 수 있습니다. DNS가 ClusterIP를 돌려주면, Service 데이터 플레인이 EndpointSlice에서 백엔드를 골라 연결합니다.',
+    detail: '같은 네임스페이스에서는 짧은 Service 이름을 사용할 수 있습니다. DNS가 ClusterIP를 돌려주면 Service 데이터 플레인이 EndpointSlice에 기록된 IP·포트·Ready 상태를 바탕으로 Pod에 연결합니다.',
     hops: [
       { label: '클라이언트 Pod', value: 'demo-prod' },
       { label: '클러스터 DNS', value: 'demo-web-svc' },
       { label: 'Service', value: 'ClusterIP:80' },
+      { label: '백엔드 목록', value: 'EndpointSlice · ready' },
       { label: 'Ready Pod', value: 'targetPort: http → 80' },
     ],
     command: 'kubectl run netcheck -n demo-prod --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- http://demo-web-svc',
+  },
+  {
+    id: 'web-api',
+    title: '웹 API → DB',
+    detail: 'Nginx가 /api/items를 /items로 바꿔 백엔드 Service에 전달합니다. DB가 내려가면 PostgREST readiness가 실패하고, backend EndpointSlice의 Ready 대상이 사라집니다. 프런트엔드의 EndpointSlice는 독립적으로 유지됩니다.',
+    hops: [
+      { label: 'Nginx', value: '/api/items → /items' },
+      { label: 'API Service', value: 'backend:3000' },
+      { label: '백엔드 목록', value: 'backend EndpointSlice' },
+      { label: 'PostgREST', value: 'db-client:5432' },
+      { label: 'PostgreSQL', value: 'db-0' },
+    ],
+    command: 'kubectl -n demo-prod get endpointslice -l kubernetes.io/service-name=backend -o yaml',
   },
   {
     id: 'egress',

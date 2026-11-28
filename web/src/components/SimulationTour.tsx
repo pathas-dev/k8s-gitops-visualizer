@@ -39,7 +39,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     placement: 'right',
     requiresLeftRail: true,
     title: '리소스 추가 & 자동 확장 바닥 구역',
-    body: '+ Ingress, + Service, + Deploy, + ConfigMap, + HPA, + Pod, + Argo CD 버튼으로 원하는 리소스를 추가하세요. 추가되는 리소스에 맞춰 3D 바닥 영역도 자동으로 생성되고 넓어집니다.',
+    body: 'Ingress, Service, Deployment로 요청 경로를 구성해 보세요. StatefulSet, Secret, PVC도 같은 팔레트에서 추가할 수 있습니다.',
   },
   {
     id: 'main-editor',

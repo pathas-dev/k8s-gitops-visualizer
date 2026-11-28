@@ -1,3 +1,4 @@
+import { dump, load } from 'js-yaml'
 import { create } from 'zustand'
 import { SCENARIOS } from '../data/scenarios'
 import type {
@@ -19,6 +20,7 @@ export interface SceneLayers {
   gitops: boolean
   traffic: boolean
   owns: boolean
+  reference: boolean
   labels: boolean
 }
 
@@ -131,6 +133,29 @@ function findAvailablePodZ(nodes: ClusterNode[]): number {
   return Number((maxZ + 1.9).toFixed(2))
 }
 
+interface SliceEndpoint {
+  addresses?: string[]
+  targetRef?: { kind: string; name: string; namespace: string }
+  conditions?: { ready?: boolean; serving?: boolean; terminating?: boolean }
+}
+
+function updateEndpointSlice(node: ClusterNode, update: (endpoints: SliceEndpoint[]) => SliceEndpoint[]): ClusterNode {
+  try {
+    const doc = load(node.yaml) as { endpoints?: SliceEndpoint[] } | null
+    if (!Array.isArray(doc?.endpoints)) return node
+    const endpoints = update(doc.endpoints)
+    const ready = endpoints.filter(({ conditions }) => conditions?.ready !== false).length
+    return {
+      ...node,
+      health: ready > 0 ? 'synced' : 'degraded',
+      metrics: `${ready}/${endpoints.length} Ready`,
+      yaml: dump({ ...doc, endpoints }, { noRefs: true, lineWidth: -1 }),
+    }
+  } catch {
+    return node
+  }
+}
+
 export const useClusterStore = create<ClusterStoreState>((set, get) => ({
   activeView: readInitialViewFromHash(),
   guideResourceId: 'deployment',
@@ -146,6 +171,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     gitops: true,
     traffic: true,
     owns: true,
+    reference: true,
     labels: true,
   },
   cameraPreset: 'iso',
@@ -285,12 +311,11 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     const targetPod = sourceNodes.find((n) => n.id === podId && n.kind === 'pod')
     if (!targetPod || targetPod.health === 'terminating') return
 
-    const ownerRsEdge = sourceEdges.find((e) => e.kind === 'owns' && e.to === podId)
-    const ownerRsId = ownerRsEdge?.from
-    const ownerDepEdge = ownerRsId
-      ? sourceEdges.find((e) => e.kind === 'owns' && e.to === ownerRsId)
-      : undefined
-    const ownerDepId = ownerDepEdge?.from
+    const ownerId = sourceEdges.find((e) => e.kind === 'owns' && e.to === podId)?.from
+    const ownerDepId = sourceEdges.find((e) =>
+      e.kind === 'owns' && e.to === ownerId && sourceNodes.some((n) => n.id === e.from && n.kind === 'deployment'),
+    )?.from
+    const siblingIds = new Set(sourceEdges.filter((e) => e.kind === 'owns' && e.from === ownerId).map((e) => e.to))
 
     const updatedNodes = sourceNodes.map((n) => {
       if (n.id === podId) {
@@ -307,43 +332,42 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       return n
     })
 
-    const activeNsPods = updatedNodes.filter(
-      (n) =>
-        n.kind === 'pod' &&
-        n.namespace === targetPod.namespace &&
-        n.health !== 'terminating' &&
-        n.health !== 'degraded',
+    const readySiblings = updatedNodes.filter((n) =>
+      siblingIds.has(n.id) && n.kind === 'pod' && n.health !== 'terminating' && n.health !== 'degraded',
     ).length
+    const affectedServiceIds = new Set(sourceEdges.filter((e) => e.kind === 'traffic' && e.to === podId).map((e) => e.from))
+    const affectedSliceIds = new Set(sourceEdges.filter((e) => e.kind === 'reference' && e.to === podId).map((e) => e.from))
+    const updatedEdges = sourceEdges
+      .filter((e) => !(e.kind === 'traffic' && e.to === podId))
+      .map((e) => {
+        if (e.to !== podId) return e
+        if (e.kind === 'owns') return { ...e, active: false }
+        if (e.kind === 'reference' && sourceNodes.some((n) => n.kind === 'endpointslice' && n.id === e.from)) {
+          return { ...e, active: false, label: 'Terminating' }
+        }
+        return e
+      })
 
     const finalNodes = updatedNodes.map((n) => {
-      if (
-        n.id === ownerDepId ||
-        (!ownerDepId && n.kind === 'deployment' && n.namespace === targetPod.namespace)
-      ) {
+      if (n.id === ownerId || n.id === ownerDepId) {
         const desired = parseDesiredCount(n.replicas)
         return {
           ...n,
-          health: activeNsPods < desired ? ('degraded' as const) : n.health,
-          replicas: `${activeNsPods}/${desired}`,
+          health: readySiblings < desired ? ('degraded' as const) : n.health,
+          replicas: `${readySiblings}/${desired}`,
         }
       }
-      if (
-        n.id === ownerRsId ||
-        (!ownerRsId && n.kind === 'replicaset' && n.namespace === targetPod.namespace)
-      ) {
-        const desired = parseDesiredCount(n.replicas)
-        return {
-          ...n,
-          health: activeNsPods < desired ? ('syncing' as const) : n.health,
-          replicas: `${activeNsPods}/${desired}`,
-        }
+      if (n.kind === 'service' && affectedServiceIds.has(n.id)) {
+        const ready = updatedEdges.filter((e) => e.kind === 'traffic' && e.from === n.id && e.active).length
+        return { ...n, health: ready ? n.health : ('degraded' as const), metrics: `${ready} Endpoints` }
+      }
+      if (n.kind === 'endpointslice' && affectedSliceIds.has(n.id)) {
+        return updateEndpointSlice(n, (endpoints) => endpoints.map((endpoint) => endpoint.targetRef?.name === targetPod.name
+          ? { ...endpoint, conditions: { ready: false, serving: false, terminating: true } }
+          : endpoint))
       }
       return n
     })
-
-    const updatedEdges = sourceEdges
-      .filter((e) => !(e.kind === 'traffic' && e.to === podId))
-      .map((e) => (e.kind === 'owns' && e.to === podId ? { ...e, active: false } : e))
 
     const ts = nowTimeStamp()
     set({
@@ -355,7 +379,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
         note: `${targetPod.name} 장애 주입됨`,
         eventLog: [
           ...sourceLog,
-          `${ts} kubelet: Killing container web in ${targetPod.name} (sandbox fault)`,
+          `${ts} kubelet: Killing pod ${targetPod.name} (sandbox fault)`,
           `${ts} endpoints/${targetPod.namespace}: removed ${targetPod.name} from active backend`,
         ],
       },
@@ -372,21 +396,17 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     const targetDep = sourceNodes.find((n) => n.id === deploymentId && n.kind === 'deployment')
     if (!targetDep) return
 
-    const matchingRs =
-      sourceNodes.find(
-        (n) =>
-          n.kind === 'replicaset' &&
-          sourceEdges.some((e) => e.kind === 'owns' && e.from === targetDep.id && e.to === n.id),
-      ) ?? sourceNodes.find((n) => n.kind === 'replicaset' && n.namespace === targetDep.namespace)
-
-    const matchingSvc = sourceNodes.find(
-      (n) => n.kind === 'service' && n.namespace === targetDep.namespace,
+    const matchingRs = sourceNodes.find((n) =>
+      n.kind === 'replicaset' && sourceEdges.some((e) => e.kind === 'owns' && e.from === targetDep.id && e.to === n.id),
     )
-
-    const currentPodsInNs = sourceNodes.filter(
-      (n) => n.kind === 'pod' && n.namespace === targetDep.namespace && n.health !== 'terminating',
+    const siblingIds = new Set(sourceEdges.filter((e) => e.kind === 'owns' && e.from === matchingRs?.id).map((e) => e.to))
+    const currentPods = sourceNodes.filter((n) =>
+      n.kind === 'pod' && siblingIds.has(n.id) && n.health !== 'terminating',
     )
-    const nextCount = currentPodsInNs.length + 1
+    const matchingServices = sourceNodes.filter((n) =>
+      n.kind === 'service' && sourceEdges.some((e) => e.kind === 'traffic' && e.from === n.id && siblingIds.has(e.to)),
+    )
+    const nextCount = currentPods.length + 1
     const baseDesired = parseDesiredCount(targetDep.replicas)
     const driftIndex = sourceNodes.filter((n) => n.id.startsWith('pod-drift-')).length + 1
     const driftId = `pod-drift-${driftIndex}`
@@ -406,6 +426,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       metrics: 'Drift +1',
       summary: 'Git 선언 없이 샌드박스 수동 스케일로 추가된 Drift Pod입니다. Argo CD selfHeal 복구 대상입니다.',
       yaml: `apiVersion: v1\nkind: Pod\nmetadata:\n  name: ${driftName}\n  namespace: ${targetDep.namespace}\nspec:\n  nodeName: k3d-agent-${driftIndex % 2}\n  containers:\n    - name: web\n      image: ghcr.io/demo/web-echo:${tag}\nstatus:\n  phase: Running\n  conditions:\n    - type: Ready\n      status: "True"`,
+      upstreams: currentPods[0]?.upstreams,
     }
 
     const updatedNodes = sourceNodes.map((n) => {
@@ -445,7 +466,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
         active: true,
       })
     }
-    if (matchingSvc) {
+    for (const matchingSvc of matchingServices) {
       updatedEdges.push({
         id: `e-${matchingSvc.id}-${driftId}`,
         from: matchingSvc.id,
@@ -453,6 +474,18 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
         kind: 'traffic',
         active: true,
       })
+      const sliceIndex = updatedNodes.findIndex((n) => n.kind === 'endpointslice' && sourceEdges.some((edge) =>
+        edge.kind === 'reference' && edge.from === matchingSvc.id && edge.to === n.id,
+      ))
+      if (sliceIndex >= 0) {
+        const slice = updatedNodes[sliceIndex]
+        updatedNodes[sliceIndex] = updateEndpointSlice(slice, (endpoints) => [...endpoints, {
+          addresses: [`198.51.100.${(driftIndex - 1) % 254 + 1}`],
+          targetRef: { kind: 'Pod', name: driftName, namespace: driftPod.namespace },
+          conditions: { ready: true, serving: true, terminating: false },
+        }])
+        updatedEdges.push({ id: `e-${slice.id}-${driftId}`, from: slice.id, to: driftId, kind: 'reference', active: true, label: 'Ready' })
+      }
     }
 
     const ts = nowTimeStamp()

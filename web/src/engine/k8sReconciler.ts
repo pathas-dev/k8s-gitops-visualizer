@@ -1,11 +1,17 @@
 import * as yaml from 'js-yaml'
-import type { ClusterEdge, ClusterNode, ResourceHealth } from '../types/topology'
+import type { ApplicationUpstream, ClusterEdge, ClusterNode, ResourceHealth } from '../types/topology'
+import { traceHttpRequest, type CurlTraceResult } from './requestTrace.ts'
+
+export type { CurlTraceResult } from './requestTrace.ts'
 
 export type SimResourceKind =
   | 'ingress'
   | 'service'
   | 'deployment'
+  | 'statefulset'
   | 'configmap'
+  | 'secret'
+  | 'pvc'
   | 'hpa'
   | 'pod'
   | 'argocd'
@@ -29,23 +35,13 @@ export interface ReconcileDiagnostic {
   message: string
 }
 
-export interface CurlTraceResult {
-  ok: boolean
-  statusCode: number
-  host: string
-  path: string
-  hops: string[]
-  detail: string
-  timestamp: string
-}
-
 export interface ReconciledTopology {
   nodes: ClusterNode[]
   edges: ClusterEdge[]
   diagnostics: ReconcileDiagnostic[]
   gitOpsStatus: 'Synced' | 'OutOfSync' | 'Progressing' | 'Degraded'
   nodeToManifestId: Record<string, string>
-  podToDeploymentManifestId: Record<string, string>
+  podToControllerManifestId: Record<string, string>
 }
 
 export type StarterTemplateId = 'basic-web' | 'empty' | 'hpa-stack' | 'canary-dual'
@@ -90,6 +86,9 @@ interface K8sDoc {
   }
   spec?: Record<string, unknown>
   data?: Record<string, unknown>
+  stringData?: Record<string, unknown>
+  binaryData?: Record<string, unknown>
+  status?: Record<string, unknown>
 }
 
 export type ParsedManifestResult =
@@ -116,8 +115,14 @@ function mapRawKind(rawKind: string): SimResourceKind | null {
       return 'service'
     case 'Deployment':
       return 'deployment'
+    case 'StatefulSet':
+      return 'statefulset'
     case 'ConfigMap':
       return 'configmap'
+    case 'Secret':
+      return 'secret'
+    case 'PersistentVolumeClaim':
+      return 'pvc'
     case 'HorizontalPodAutoscaler':
     case 'HPA':
       return 'hpa'
@@ -357,6 +362,66 @@ spec:
               path: /healthz
               port: 8080
             periodSeconds: 3`,
+      }
+    }
+
+    case 'statefulset': {
+      const name = nextUniqueName('demo-stateful', existingNames)
+      return {
+        id: uid,
+        yaml: `apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ${name}
+  namespace: demo-prod
+spec:
+  serviceName: ${name}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ${name}
+  template:
+    metadata:
+      labels:
+        app: ${name}
+    spec:
+      containers:
+        - name: web
+          image: nginx:alpine
+          ports:
+            - containerPort: 80`,
+      }
+    }
+
+    case 'secret': {
+      const name = nextUniqueName('demo-db-auth', existingNames)
+      return {
+        id: uid,
+        yaml: `apiVersion: v1
+kind: Secret
+metadata:
+  name: ${name}
+  namespace: demo-prod
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: example-only`,
+      }
+    }
+
+    case 'pvc': {
+      const name = nextUniqueName('demo-db-data', existingNames)
+      return {
+        id: uid,
+        yaml: `apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ${name}
+  namespace: demo-prod
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi`,
       }
     }
 
@@ -676,9 +741,89 @@ interface InternalPodRecord {
   metrics?: string
   summary: string
   yaml: string
-  ownerRsNodeId?: string
-  ownerDeploymentManifestId?: string
-  standaloneManifestId?: string
+  spec: Record<string, unknown>
+  upstreams?: ApplicationUpstream[]
+  ownerNodeId?: string
+}
+
+function records(value: unknown) {
+  return Array.isArray(value) ? value.map(asRecord) : []
+}
+
+function applicationUpstreams(spec: Record<string, unknown>, configMaps: ParsedEntry[], namespace: string): ApplicationUpstream[] {
+  for (const container of records(spec.containers)) {
+    const image = String(container.image ?? '')
+    if (/(^|\/)postgrest(?=[:@]|$)/.test(image)) {
+      const dsn = records(container.env).find((env) => env.name === 'PGRST_DB_URI')?.value
+      const address = typeof dsn === 'string' && /^postgres(?:ql)?:\/\/[^/]*@([\w-]+)(?::(\d+))?\//.exec(dsn)
+      if (address) return [{ service: address[1], port: Number(address[2] ?? 5432) }]
+    }
+    if (!/(^|\/)nginx(?=[:@]|$)/.test(image)) continue
+    const routes: ApplicationUpstream[] = []
+    for (const mount of records(container.volumeMounts)) {
+      if (typeof mount.subPath !== 'string' || typeof mount.mountPath !== 'string' || !mount.mountPath.startsWith('/etc/nginx/conf.d/')) continue
+      const volume = records(spec.volumes).find(({ name }) => name === mount.name)
+      const config = asRecord(volume?.configMap)
+      const key = records(config.items).find(({ path }) => path === mount.subPath)?.key ?? mount.subPath
+      const source = configMaps.find(({ parsed }) => parsed.namespace === namespace && parsed.name === config.name)
+      const body = typeof key === 'string' ? source?.parsed.doc.data?.[key] : undefined
+      if (typeof body !== 'string') continue
+      // shortcut: read the demo's literal prefix locations with one proxy_pass. Other Nginx directives need a real config parser.
+      for (const [, pathPrefix, service, port, replacePrefix] of body.matchAll(/^\s*location\s+(\/[^\s{]*)\s*\{\s*proxy_pass\s+http:\/\/([\w-]+)(?::(\d+))?(\/[^;\s]*)?;\s*\}/gm)) {
+        routes.push({ pathPrefix, service, port: Number(port ?? 80), replacePrefix })
+      }
+    }
+    if (routes.length) return routes
+  }
+  return []
+}
+
+type PodReferenceKind = 'configmap' | 'secret' | 'pvc'
+
+const REFERENCE_LABEL = { configmap: 'ConfigMap', secret: 'Secret', pvc: 'PVC' }
+
+function podReferences(spec: Record<string, unknown>) {
+  const refs: Array<{ kind: PodReferenceKind; name: string; key?: string; optional: boolean; label: string }> = []
+  const items = (value: unknown): unknown[] => Array.isArray(value) ? value : []
+  const add = (kind: PodReferenceKind, value: unknown, label: string, nameField = 'name') => {
+    const ref = asRecord(value)
+    const name = ref[nameField]
+    if (typeof name !== 'string' || !name) return
+    const keys = items(ref.items).map((item) => asRecord(item).key)
+    for (const key of keys.length ? keys : [ref.key]) {
+      refs.push({ kind, name, key: typeof key === 'string' ? key : undefined, optional: ref.optional === true, label })
+    }
+  }
+
+  for (const item of [...items(spec.initContainers), ...items(spec.containers)]) {
+    const container = asRecord(item)
+    for (const value of items(container.envFrom)) {
+      const ref = asRecord(value)
+      add('configmap', ref.configMapRef, 'envFrom')
+      add('secret', ref.secretRef, 'envFrom')
+    }
+    for (const value of items(container.env)) {
+      const ref = asRecord(asRecord(value).valueFrom)
+      add('configmap', ref.configMapKeyRef, 'env')
+      add('secret', ref.secretKeyRef, 'env')
+    }
+  }
+  for (const item of items(spec.volumes)) {
+    const volume = asRecord(item)
+    add('configmap', volume.configMap, 'Volume')
+    add('secret', volume.secret, 'Volume', 'secretName')
+    add('pvc', volume.persistentVolumeClaim, 'Volume', 'claimName')
+  }
+  return refs
+}
+
+function pvcPhase(doc: K8sDoc): string {
+  const observed = doc.status?.phase
+  if (typeof observed === 'string') return observed
+  const spec = asRecord(doc.spec)
+  const storage = asRecord(asRecord(spec.resources).requests).storage
+  // shortcut: assume dynamic provisioning for a claim with a storage request; model PV and StorageClass before simulating matching or scheduling.
+  return storage && spec.storageClassName !== '' && !spec.volumeName && !spec.selector ? 'Bound' : 'Pending'
 }
 
 export function reconcileCluster(
@@ -689,13 +834,16 @@ export function reconcileCluster(
   const edges: ClusterEdge[] = []
   const diagnostics: ReconcileDiagnostic[] = []
   const nodeToManifestId: Record<string, string> = {}
-  const podToDeploymentManifestId: Record<string, string> = {}
+  const podToControllerManifestId: Record<string, string> = {}
 
   const entriesByKind: Record<SimResourceKind, ParsedEntry[]> = {
     ingress: [],
     service: [],
     deployment: [],
+    statefulset: [],
     configmap: [],
+    secret: [],
+    pvc: [],
     hpa: [],
     pod: [],
     argocd: [],
@@ -742,17 +890,13 @@ export function reconcileCluster(
   }
 
   // 1. ConfigMaps & health check
-  const configMapHealth = new Map<string, { broken: boolean; portVal?: string }>()
+  const brokenConfigMaps = new Set<string>()
   entriesByKind.configmap.forEach((entry, idx) => {
     const data = asRecord(entry.parsed.doc.data)
     const portRaw = data.UPSTREAM_PORT
     const brokenPort =
       portRaw !== undefined && !/^\d+$/.test(String(portRaw).trim())
-    const key = `${entry.parsed.namespace}/${entry.parsed.name}`
-    configMapHealth.set(key, {
-      broken: brokenPort,
-      portVal: portRaw !== undefined ? String(portRaw) : undefined,
-    })
+    if (brokenPort) brokenConfigMaps.add(`${entry.parsed.namespace}/${entry.parsed.name}`)
 
     const health: ResourceHealth = brokenPort
       ? 'degraded'
@@ -788,6 +932,63 @@ export function reconcileCluster(
       yaml: entry.manifest.yaml,
     })
   })
+
+  const supportingEntries = [...entriesByKind.secret, ...entriesByKind.pvc]
+  supportingEntries.forEach((entry, idx) => {
+    const { kind, name, namespace, doc } = entry.parsed
+    const isClaim = kind === 'pvc'
+    const phase = isClaim ? pvcPhase(doc) : undefined
+    const storage = asRecord(asRecord(doc.spec?.resources).requests).storage
+    const keys = new Set([...Object.keys(asRecord(doc.data)), ...Object.keys(asRecord(doc.stringData))])
+    nodeToManifestId[entry.nodeId] = entry.manifest.id
+    nodes.push({
+      id: entry.nodeId,
+      name,
+      kind,
+      apiKind: entry.parsed.rawKind,
+      namespace,
+      position: [3.0 + (idx % 2) * 2.4, 0.6, -5.2 - Math.floor(idx / 2) * 2.0],
+      health: phase === 'Lost' ? 'degraded' : phase === 'Pending' ? 'syncing' : entry.drifted ? 'out-of-sync' : 'synced',
+      metrics: isClaim ? [phase, storage].filter(Boolean).join(' · ') : `${keys.size} keys`,
+      summary: isClaim
+        ? 'Pod가 다시 만들어져도 데이터를 보관하는 스토리지 요청입니다.'
+        : 'Pod에 자격 증명 같은 민감한 설정을 주입합니다.',
+      yaml: entry.manifest.yaml,
+    })
+  })
+
+  const checkPodReferences = (entry: ParsedEntry, spec: Record<string, unknown>) => {
+    const { namespace, name, rawKind } = entry.parsed
+    let blocked: 'Pending' | 'CreateContainerConfigError' | undefined
+    let broken = false
+    const links = new Map<string, ClusterEdge>()
+    const seenDiagnostics = new Set<string>()
+    for (const ref of podReferences(spec)) {
+      const target = entriesByKind[ref.kind].find((item) => item.parsed.namespace === namespace && item.parsed.name === ref.name)
+      const linkId = `e-ref-${entry.nodeId}-${ref.kind}-${ref.name}-${ref.label}`
+      const doc = target?.parsed.doc
+      const ready = doc && (ref.kind !== 'pvc' || pvcPhase(doc) === 'Bound')
+      const key = ref.key
+      const hasKey = !key || Boolean(doc && [doc.data, doc.stringData, doc.binaryData].some((data) => Object.hasOwn(asRecord(data), key)))
+      if (target) {
+        const active = Boolean(ready && (hasKey || ref.optional)) && links.get(linkId)?.active !== false
+        links.set(linkId, { id: linkId, from: entry.nodeId, to: target.nodeId, kind: 'reference', active, label: ref.label })
+      }
+      const diagId = `${linkId}-${ref.key ?? ''}`
+      if ((!ready || !hasKey) && !ref.optional && !seenDiagnostics.has(diagId)) {
+        seenDiagnostics.add(diagId)
+        blocked = blocked === 'Pending' || ref.label === 'Volume' ? 'Pending' : 'CreateContainerConfigError'
+        const reason = !doc ? '같은 네임스페이스에 없습니다' : !ready ? '아직 Bound 상태가 아닙니다' : `키 "${ref.key}"가 없습니다`
+        diagnostics.push({ id: `diag-${diagId}`, severity: 'error', nodeId: entry.nodeId, message: `${rawKind} ${name}: ${REFERENCE_LABEL[ref.kind]} "${ref.name}"에 필요한 참조를 사용할 수 없습니다. ${reason}.` })
+      }
+      if (ref.kind === 'configmap' && ref.label !== 'Volume' && brokenConfigMaps.has(`${namespace}/${ref.name}`) && !broken) {
+        broken = true
+        diagnostics.push({ id: `diag-cfg-broken-${entry.nodeId}`, severity: 'error', nodeId: entry.nodeId, message: `${rawKind} ${name}: ConfigMap "${ref.name}" 오류로 Pod가 CrashLoopBackOff 상태입니다.` })
+      }
+    }
+    edges.push(...links.values())
+    return { blocked, broken }
+  }
 
   // 2. HPA map (tracks target deployment scaling)
   const hpaByTargetKey = new Map<
@@ -872,18 +1073,34 @@ export function reconcileCluster(
     }
   })
 
-  // 3. Deployments -> ReplicaSets -> Pods
+  // 3. Workload controllers -> Pods
   const allPods: InternalPodRecord[] = []
-  const depCount = entriesByKind.deployment.length
+  const workloads = [...entriesByKind.deployment, ...entriesByKind.statefulset]
+  const depCount = workloads.length
 
-  entriesByKind.deployment.forEach((entry, idx) => {
+  workloads.forEach((entry, idx) => {
+    const { kind, rawKind, name, namespace } = entry.parsed
+    const isStateful = kind === 'statefulset'
+    const controllerService = isStateful && entriesByKind.service.find((svc) =>
+      svc.parsed.namespace === namespace && svc.parsed.name === entry.parsed.doc.spec?.serviceName,
+    )
+    if (controllerService && controllerService.parsed.doc.spec?.clusterIP === 'None') {
+      edges.push({ id: `e-dns-${entry.nodeId}`, from: entry.nodeId, to: controllerService.nodeId, kind: 'reference', active: true, label: 'serviceName' })
+    } else if (isStateful) {
+      diagnostics.push({
+        id: `diag-dns-${entry.nodeId}`,
+        severity: 'warning',
+        nodeId: entry.nodeId,
+        message: `StatefulSet ${name}: serviceName에 해당하는 Headless Service가 있어야 Pod DNS 이름을 사용할 수 있습니다.`,
+      })
+    }
     const spec = asRecord(entry.parsed.doc.spec)
     const baseReplicas =
       typeof spec.replicas === 'number' && Number.isFinite(spec.replicas)
         ? Math.max(0, Math.min(6, Math.round(spec.replicas)))
         : 1
 
-    const hpaInfo = hpaByTargetKey.get(`${entry.parsed.namespace}/${entry.parsed.name}`)
+    const hpaInfo = isStateful ? undefined : hpaByTargetKey.get(`${namespace}/${name}`)
     const effectiveReplicas =
       hpaInfo && runtime.loadLevel === 'spike'
         ? Math.min(
@@ -908,33 +1125,7 @@ export function reconcileCluster(
     const probePath = String(asRecord(probe.httpGet).path ?? '/healthz')
     const probeFails = /fail|error|500|bad/i.test(probePath) || /broken|bad|fail/i.test(imageTag)
 
-    // Check ConfigMap refs via envFrom
-    const envFrom = Array.isArray(container0.envFrom) ? container0.envFrom : []
-    let brokenConfigRef: string | null = null
-    let missingConfigRef: string | null = null
-    for (const refItem of envFrom) {
-      const cfgName = asRecord(asRecord(refItem).configMapRef).name
-      if (typeof cfgName === 'string' && cfgName.trim()) {
-        const cfgState = configMapHealth.get(`${entry.parsed.namespace}/${cfgName.trim()}`)
-        const matchedCfg = entriesByKind.configmap.find(
-          (c) => c.parsed.namespace === entry.parsed.namespace && c.parsed.name === cfgName.trim(),
-        )
-        if (matchedCfg) {
-          edges.push({
-            id: `e-cfg-${matchedCfg.nodeId}-${entry.nodeId}`,
-            from: matchedCfg.nodeId,
-            to: entry.nodeId,
-            kind: 'owns',
-            active: true,
-          })
-        } else {
-          missingConfigRef = cfgName.trim()
-        }
-        if (cfgState?.broken) {
-          brokenConfigRef = cfgName.trim()
-        }
-      }
-    }
+    const { blocked, broken } = checkPodReferences(entry, templateSpec)
 
     const selectorMismatch = !isLabelSubset(selectorLabels, templateLabels)
     if (selectorMismatch) {
@@ -942,23 +1133,7 @@ export function reconcileCluster(
         id: `diag-dep-sel-${entry.manifest.id}`,
         severity: 'error',
         nodeId: entry.nodeId,
-        message: `Deployment ${entry.parsed.name}: spec.selector.matchLabels가 template.metadata.labels와 일치하지 않습니다.`,
-      })
-    }
-    if (missingConfigRef) {
-      diagnostics.push({
-        id: `diag-dep-cfgmiss-${entry.manifest.id}`,
-        severity: 'warning',
-        nodeId: entry.nodeId,
-        message: `Deployment ${entry.parsed.name}: 참조한 ConfigMap "${missingConfigRef}"이(가) 클러스터에 없습니다.`,
-      })
-    }
-    if (brokenConfigRef) {
-      diagnostics.push({
-        id: `diag-dep-cfgbad-${entry.manifest.id}`,
-        severity: 'error',
-        nodeId: entry.nodeId,
-        message: `Deployment ${entry.parsed.name}: ConfigMap "${brokenConfigRef}" 오류로 Pod가 CrashLoopBackOff 상태입니다.`,
+        message: `${rawKind} ${name}: spec.selector.matchLabels가 template.metadata.labels와 일치하지 않습니다.`,
       })
     }
     if (probeFails) {
@@ -966,13 +1141,13 @@ export function reconcileCluster(
         id: `diag-dep-probe-${entry.manifest.id}`,
         severity: 'error',
         nodeId: entry.nodeId,
-        message: `Deployment ${entry.parsed.name}: ReadinessProbe(${probePath}) 또는 이미지(${imageTag}) 오류로 Pod가 Ready 되지 못했습니다.`,
+        message: `${rawKind} ${name}: ReadinessProbe(${probePath}) 또는 이미지(${imageTag}) 오류로 Pod가 Ready 되지 못했습니다.`,
       })
     }
 
     const zBase = depCount <= 1 ? -0.95 : idx === 0 ? -1.25 : 2.15 + (idx - 1) * 2.5
     const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -1.05 : 3.65 + (idx - 1) * 2.5
-    const rsHash = hashShort(`${imageFull}|${JSON.stringify(templateLabels)}`)
+    const rsHash = hashShort(JSON.stringify(template))
     const rsNodeId = `rs-${entry.manifest.id}`
     const rsName = `${entry.parsed.name}-${rsHash}`
 
@@ -982,9 +1157,9 @@ export function reconcileCluster(
         const podId = `pod-${entry.manifest.id}-${i}`
         const isKilled = runtime.killedPodIds.includes(podId)
         const suffix = podSuffix(`${entry.manifest.id}-${rsHash}-${i}-${runtime.healGeneration}`)
-        const podName = `${rsName}-${suffix}`
+        const podName = isStateful ? `${name}-${i}` : `${rsName}-${suffix}`
 
-        const podBroken = Boolean(brokenConfigRef || probeFails)
+        const podBroken = Boolean(blocked || broken || probeFails)
         const podReady = !isKilled && !podBroken
         if (podReady) readyPodsCount += 1
 
@@ -996,13 +1171,10 @@ export function reconcileCluster(
               ? 'out-of-sync'
               : 'synced'
 
-        const podPhase = isKilled
-          ? 'Terminating'
-          : podBroken
-            ? 'CrashLoopBackOff'
-            : 'Running'
+        const podPhase = blocked ? 'Pending' : 'Running'
+        const waitingReason = blocked === 'CreateContainerConfigError' ? blocked : !blocked && broken ? 'CrashLoopBackOff' : undefined
 
-        podToDeploymentManifestId[podId] = entry.manifest.id
+        podToControllerManifestId[podId] = entry.manifest.id
         allPods.push({
           nodeId: podId,
           name: podName,
@@ -1014,15 +1186,17 @@ export function reconcileCluster(
           metrics: isKilled
             ? 'SIGTERM (자가치유 중)'
             : podBroken
-              ? 'CrashLoop'
+              ? waitingReason ?? blocked ?? 'NotReady'
               : runtime.loadLevel === 'spike'
                 ? 'CPU 78%'
                 : 'Ready',
           summary: isKilled
-            ? '강제 종료 중입니다. 상위 ReplicaSet이 즉시 교체 Pod를 기동합니다.'
+            ? `강제 종료 중입니다. 상위 ${isStateful ? 'StatefulSet' : 'ReplicaSet'}이 교체 Pod를 기동합니다.`
             : podBroken
               ? '설정 또는 ReadinessProbe 실패로 Ready 상태가 되지 못해 Service 트래픽에서 제외되었습니다.'
-              : `${entry.parsed.name} ReplicaSet이 유지 중인 실행 Pod입니다.`,
+              : isStateful
+                ? `${name} StatefulSet이 같은 이름과 볼륨 참조를 유지하는 Pod입니다.`
+                : `${name}의 ReplicaSet이 유지 중인 실행 Pod입니다.`,
           yaml: yaml.dump(
             {
               apiVersion: 'v1',
@@ -1031,25 +1205,28 @@ export function reconcileCluster(
                 name: podName,
                 namespace: entry.parsed.namespace,
                 labels: templateLabels,
+                ownerReferences: [{ kind: isStateful ? 'StatefulSet' : 'ReplicaSet', name: isStateful ? name : rsName }],
               },
               spec: {
+                ...templateSpec,
                 nodeName: `k3d-agent-${i % 2}`,
-                containers: [{ name: String(container0.name || 'web'), image: imageFull }],
+                ...(isStateful ? { hostname: podName, subdomain: spec.serviceName } : {}),
               },
               status: {
                 phase: podPhase,
+                ...(waitingReason && !isKilled ? { containerStatuses: [{ name: container0.name, state: { waiting: { reason: waitingReason } } }] } : {}),
                 conditions: [{ type: 'Ready', status: podReady ? 'True' : 'False' }],
               },
             },
             { lineWidth: -1, noRefs: true },
           ),
-          ownerRsNodeId: rsNodeId,
-          ownerDeploymentManifestId: entry.manifest.id,
+          spec: templateSpec,
+          ownerNodeId: isStateful ? entry.nodeId : rsNodeId,
         })
       }
     }
 
-    const depHealth: ResourceHealth = selectorMismatch || brokenConfigRef || probeFails
+    const depHealth: ResourceHealth = selectorMismatch || blocked || broken || probeFails
       ? 'degraded'
       : readyPodsCount < effectiveReplicas
         ? 'degraded'
@@ -1066,7 +1243,7 @@ export function reconcileCluster(
     nodes.push({
       id: entry.nodeId,
       name: entry.parsed.name,
-      kind: 'deployment',
+      kind,
       namespace: entry.parsed.namespace,
       position: [depX, 0.9, zBase],
       health: depHealth,
@@ -1079,7 +1256,7 @@ export function reconcileCluster(
       yaml: entry.manifest.yaml,
     })
 
-    if (!selectorMismatch) {
+    if (!isStateful && !selectorMismatch) {
       nodeToManifestId[rsNodeId] = entry.manifest.id
       nodes.push({
         id: rsNodeId,
@@ -1126,7 +1303,8 @@ export function reconcileCluster(
     const imageFull = typeof c0.image === 'string' ? c0.image : 'nginx:latest'
     const imageTag = imageFull.includes(':') ? imageFull.split(':').pop() || 'latest' : 'latest'
     const isKilled = runtime.killedPodIds.includes(entry.nodeId)
-    const ready = !isKilled
+    const { blocked, broken } = checkPodReferences(entry, spec)
+    const ready = !isKilled && !blocked && !broken
 
     if (isKilled) {
       diagnostics.push({
@@ -1144,16 +1322,46 @@ export function reconcileCluster(
       namespace: entry.parsed.namespace,
       labels,
       ready,
-      health: isKilled ? 'terminating' : entry.drifted ? 'out-of-sync' : 'synced',
+      health: isKilled ? 'terminating' : !ready ? 'degraded' : entry.drifted ? 'out-of-sync' : 'synced',
       imageTag,
-      metrics: isKilled ? 'Terminated (No RS)' : 'Standalone',
+      metrics: isKilled ? 'Terminated (No RS)' : blocked ?? (broken ? 'CrashLoopBackOff' : 'Standalone'),
       summary: isKilled
         ? '상위 ReplicaSet이 없는 단독 Pod이므로 종료되면 그대로 사라집니다.'
         : 'Deployment 없이 직접 배포된 단독 Pod입니다.',
       yaml: entry.manifest.yaml,
-      standaloneManifestId: entry.manifest.id,
+      spec,
     })
   })
+
+  const matchService = (service: ParsedEntry) => {
+    const selector = asStringLabels(service.parsed.doc.spec?.selector)
+    return allPods.filter((pod) => pod.namespace === service.parsed.namespace && isLabelSubset(selector, pod.labels))
+  }
+
+  // Model the example PostgREST probe against its database Service.
+  for (const pod of allPods) {
+    pod.upstreams = applicationUpstreams(pod.spec, entriesByKind.configmap, pod.namespace)
+    const database = pod.upstreams.find((upstream) => !upstream.pathPrefix)
+    if (!database || !pod.ready || !records(pod.spec.containers).some((container) => asRecord(container.readinessProbe).httpGet)) continue
+    const service = entriesByKind.service.find(({ parsed }) => parsed.namespace === pod.namespace && parsed.name === database.service)
+    if (service && matchService(service).some(({ ready }) => ready)) continue
+
+    pod.ready = false
+    pod.health = 'degraded'
+    pod.metrics = 'NotReady'
+    pod.summary = `PostgREST readiness 검사 실패 · ${database.service}:${database.port}에 연결할 수 없습니다.`
+    const doc = asRecord(yaml.load(pod.yaml))
+    const status = asRecord(doc.status)
+    const conditions = records(status.conditions).filter(({ type }) => type !== 'Ready')
+    doc.status = { ...status, phase: 'Running', conditions: [...conditions, { type: 'Ready', status: 'False' }] }
+    pod.yaml = yaml.dump(doc, { lineWidth: -1, noRefs: true })
+    const workloadId = `m-${podToControllerManifestId[pod.nodeId]}`
+    for (const owner of nodes.filter(({ id }) => id === pod.ownerNodeId || id === workloadId)) {
+      const [ready, desired] = (owner.replicas ?? '1/1').split('/')
+      owner.health = 'degraded'
+      owner.replicas = `${Math.max(0, Number(ready) - 1)}/${desired}`
+    }
+  }
 
   // Position all Pods cleanly at x = 6.65 without clipping the right rail
   const totalPods = allPods.length
@@ -1171,12 +1379,13 @@ export function reconcileCluster(
       metrics: p.metrics,
       summary: p.summary,
       yaml: p.yaml,
+      upstreams: p.upstreams?.length ? p.upstreams : undefined,
     })
 
-    if (p.ownerRsNodeId) {
+    if (p.ownerNodeId) {
       edges.push({
-        id: `e-rs-pod-${p.ownerRsNodeId}-${p.nodeId}`,
-        from: p.ownerRsNodeId,
+        id: `e-owner-${p.ownerNodeId}-${p.nodeId}`,
+        from: p.ownerNodeId,
         to: p.nodeId,
         kind: 'owns',
         active: p.ready,
@@ -1187,14 +1396,18 @@ export function reconcileCluster(
   // 5. Services -> match Ready Pods via spec.selector
   const svcCount = entriesByKind.service.length
   const serviceMapByKey = new Map<string, { entry: ParsedEntry; readyTargets: InternalPodRecord[] }>()
+  const podAddresses = new Map(allPods.map((pod, index) => {
+    const slot = index + 1
+    return [pod.nodeId, `10.${(slot >>> 16) & 255}.${(slot >>> 8) & 255}.${slot & 255}`]
+  }))
 
   entriesByKind.service.forEach((entry, idx) => {
     const spec = asRecord(entry.parsed.doc.spec)
+    const headless = spec.clusterIP === 'None'
     const selector = asStringLabels(spec.selector)
-    const matchedPods = allPods.filter(
-      (p) => p.namespace === entry.parsed.namespace && isLabelSubset(selector, p.labels),
-    )
-    const readyTargets = matchedPods.filter((p) => p.ready)
+    const matchedPods = matchService(entry)
+    const publishNotReady = spec.publishNotReadyAddresses === true
+    const readyTargets = matchedPods.filter((p) => p.ready || publishNotReady)
 
     serviceMapByKey.set(`${entry.parsed.namespace}/${entry.parsed.name}`, {
       entry,
@@ -1227,13 +1440,58 @@ export function reconcileCluster(
       namespace: entry.parsed.namespace,
       position: [svcX, 0.6, zPos],
       health,
-      metrics: `${readyTargets.length} Endpoints`,
+      metrics: `${readyTargets.length} Endpoints${headless ? ' · DNS' : ''}`,
       summary:
         readyTargets.length > 0
-          ? `selector와 일치하는 ${readyTargets.length}개 Ready Pod로 트래픽을 분산합니다.`
+          ? headless
+            ? `가상 IP 없이 DNS로 ${readyTargets.length}개 Ready Pod의 주소를 제공합니다.`
+            : `selector와 일치하는 ${readyTargets.length}개 Ready Pod로 트래픽을 분산합니다.`
           : '연결된 Ready Endpoint Pod가 없어 트래픽을 전달할 수 없습니다.',
       yaml: entry.manifest.yaml,
     })
+
+    if (Object.keys(selector).length > 0) {
+      const sliceId = `slice-${entry.manifest.id}`
+      const sliceName = `${entry.parsed.name}-slice`
+      const readyIds = new Set(readyTargets.map(({ nodeId }) => nodeId))
+      const endpoints = matchedPods.map((pod) => ({
+        addresses: [podAddresses.get(pod.nodeId)],
+        targetRef: { kind: 'Pod', name: pod.name, namespace: pod.namespace },
+        conditions: { ready: readyIds.has(pod.nodeId), serving: pod.ready, terminating: pod.health === 'terminating' },
+      }))
+      const containers = records(matchedPods[0]?.spec.containers)
+      const ports = records(spec.ports).map((port) => ({
+        name: port.name ?? '',
+        protocol: port.protocol ?? 'TCP',
+        port: typeof port.targetPort === 'string'
+          ? containers.flatMap((container) => records(container.ports)).find(({ name }) => name === port.targetPort)?.containerPort
+          : port.targetPort ?? port.port,
+      }))
+      nodes.push({
+        id: sliceId,
+        name: sliceName,
+        kind: 'endpointslice',
+        apiKind: 'EndpointSlice',
+        namespace: entry.parsed.namespace,
+        position: [svcX + 1.55, 0.4, zPos + 1.2],
+        health: readyTargets.length ? 'synced' : 'degraded',
+        metrics: `${readyTargets.length}/${matchedPods.length} Ready`,
+        summary: `${entry.parsed.name} Service의 Pod와 준비 상태를 담습니다. 아래 IP는 시뮬레이션용입니다.`,
+        yaml: yaml.dump({
+          apiVersion: 'discovery.k8s.io/v1',
+          kind: 'EndpointSlice',
+          metadata: { name: sliceName, namespace: entry.parsed.namespace, labels: { 'kubernetes.io/service-name': entry.parsed.name } },
+          addressType: 'IPv4',
+          ports,
+          endpoints,
+        }, { lineWidth: -1, noRefs: true }),
+      })
+      edges.push({ id: `e-slice-${entry.nodeId}`, from: entry.nodeId, to: sliceId, kind: 'reference', active: true, label: 'EndpointSlice' })
+      for (const [index, pod] of matchedPods.entries()) {
+        const { ready, terminating } = endpoints[index].conditions
+        edges.push({ id: `e-endpoint-${sliceId}-${pod.nodeId}`, from: sliceId, to: pod.nodeId, kind: 'reference', active: ready, label: terminating ? 'Terminating' : ready ? 'Ready' : 'NotReady' })
+      }
+    }
 
     for (const p of readyTargets) {
       edges.push({
@@ -1246,6 +1504,20 @@ export function reconcileCluster(
     }
   })
 
+  for (const pod of allPods) {
+    for (const [index, upstream] of (pod.upstreams ?? []).entries()) {
+      const target = serviceMapByKey.get(`${pod.namespace}/${upstream.service}`)
+      if (target) edges.push({
+        id: `e-upstream-${pod.nodeId}-${index}`,
+        from: pod.nodeId,
+        to: target.entry.nodeId,
+        kind: 'traffic',
+        active: pod.ready && target.readyTargets.length > 0,
+        label: upstream.pathPrefix ? `${upstream.pathPrefix} · HTTP :${upstream.port}` : `PostgreSQL :${upstream.port}`,
+      })
+    }
+  }
+
   // 6. Ingress and HTTPRoute reference Service backends
   const ingCount = entriesByKind.ingress.length
   entriesByKind.ingress.forEach((entry, idx) => {
@@ -1255,7 +1527,7 @@ export function reconcileCluster(
     const hostList: string[] = isHttpRoute && Array.isArray(spec.hostnames)
       ? spec.hostnames.filter((host): host is string => typeof host === 'string')
       : []
-    const backendTargets: Array<{ name: string; port?: number; weight?: number }> = []
+    const backendTargets: Array<{ name: string; port?: number; weight?: number; httpMatch?: ClusterEdge['httpMatch'] }> = []
 
     // shortcut: the HTTPRoute canary demo sends GET / through a single rule. Add a request matcher before simulating multiple rules.
     for (const r of isHttpRoute ? rules.slice(0, 1) : rules) {
@@ -1281,12 +1553,14 @@ export function reconcileCluster(
       if (typeof ruleObj.host === 'string') hostList.push(ruleObj.host)
       const paths = asRecord(ruleObj.http).paths
       for (const p of Array.isArray(paths) ? paths : []) {
-        const svc = asRecord(asRecord(asRecord(p).backend).service)
+        const rule = asRecord(p)
+        const svc = asRecord(asRecord(rule.backend).service)
         if (typeof svc.name === 'string' && svc.name.trim()) {
           const portNum = asRecord(svc.port).number
           backendTargets.push({
             name: svc.name.trim(),
             port: typeof portNum === 'number' ? portNum : undefined,
+            httpMatch: { host: typeof ruleObj.host === 'string' ? ruleObj.host : undefined, path: typeof rule.path === 'string' ? rule.path : '/', exact: rule.pathType === 'Exact' },
           })
         }
       }
@@ -1307,6 +1581,7 @@ export function reconcileCluster(
           active: svcMatch.readyTargets.length > 0 && target.weight !== 0,
           label: target.weight !== undefined ? `Weight ${target.weight}` : target.port ? `HTTP :${target.port}` : 'HTTP',
           weight: target.weight,
+          httpMatch: target.httpMatch,
         })
       } else {
         missingServices.push(target.name)
@@ -1353,14 +1628,7 @@ export function reconcileCluster(
   })
 
   // 7. Argo CD Application + Git Drift detection
-  const driftedEntries = [
-    ...entriesByKind.ingress,
-    ...entriesByKind.service,
-    ...entriesByKind.deployment,
-    ...entriesByKind.configmap,
-    ...entriesByKind.hpa,
-    ...entriesByKind.pod,
-  ].filter((e) => e.drifted)
+  const driftedEntries = Object.values(entriesByKind).flat().filter((entry) => entry.parsed.kind !== 'argocd' && entry.drifted)
 
   entriesByKind.argocd.forEach((entry, idx) => {
     const destNs = asRecord(asRecord(entry.parsed.doc.spec).destination).namespace
@@ -1426,7 +1694,8 @@ export function reconcileCluster(
         })
       }
     } else {
-      const topTarget = entriesByKind.deployment[0] ?? entriesByKind.ingress[0]
+      const topTarget = workloads.find((workload) => workload.parsed.namespace === targetNs)
+        ?? entriesByKind.ingress.find((ingress) => ingress.parsed.namespace === targetNs)
       if (topTarget) {
         edges.push({
           id: `e-argo-sync-${entry.nodeId}-${topTarget.nodeId}`,
@@ -1458,7 +1727,7 @@ export function reconcileCluster(
     diagnostics,
     gitOpsStatus,
     nodeToManifestId,
-    podToDeploymentManifestId,
+    podToControllerManifestId,
   }
 }
 
@@ -1492,9 +1761,10 @@ export function wireResourcesInYaml(
   const ing = pair.find((p) => p.kind === 'ingress')
   const svc = pair.find((p) => p.kind === 'service')
   const dep = pair.find((p) => p.kind === 'deployment')
+  const workload = dep ?? pair.find((p) => p.kind === 'statefulset')
   const pod = pair.find((p) => p.kind === 'pod')
   const hpa = pair.find((p) => p.kind === 'hpa')
-  const cfg = pair.find((p) => p.kind === 'configmap')
+  const cfg = pair.find((p) => p.kind === 'configmap' || p.kind === 'secret')
   const argo = pair.find((p) => p.kind === 'argocd')
 
   const manifestOf = (entry: Extract<ParsedManifestResult, { ok: true }>) =>
@@ -1554,16 +1824,16 @@ export function wireResourcesInYaml(
     }
   }
 
-  // 2. Service <-> Deployment or Standalone Pod
-  if (svc && (dep || pod)) {
+  // 2. Service <-> Workload or Standalone Pod
+  const backend = workload ?? pod
+  if (svc && backend) {
     const svcManifest = manifestOf(svc)
-    const workload = dep ?? pod!
-    const workloadLabels = dep
-      ? asStringLabels(asRecord(asRecord(asRecord(dep.doc.spec).template).metadata).labels)
-      : asStringLabels(workload.doc.metadata?.labels)
+    const workloadLabels = workload
+      ? asStringLabels(asRecord(asRecord(asRecord(workload.doc.spec).template).metadata).labels)
+      : asStringLabels(backend.doc.metadata?.labels)
 
     const nextSelector =
-      Object.keys(workloadLabels).length > 0 ? workloadLabels : { app: workload.name }
+      Object.keys(workloadLabels).length > 0 ? workloadLabels : { app: backend.name }
 
     const doc = structuredClone(svc.doc)
     const spec = asRecord(doc.spec)
@@ -1574,7 +1844,7 @@ export function wireResourcesInYaml(
       ok: true,
       updatedManifestId: svcManifest.id,
       updatedYaml: yaml.dump(doc, { lineWidth: -1, noRefs: true }),
-      summary: `Service ${svc.name}의 spec.selector를 ${JSON.stringify(nextSelector)}로 맞춰 ${workload.name}과 연결했습니다.`,
+      summary: `Service ${svc.name}의 spec.selector를 ${JSON.stringify(nextSelector)}로 맞춰 ${backend.name}과 연결했습니다.`,
     }
   }
 
@@ -1598,10 +1868,13 @@ export function wireResourcesInYaml(
     }
   }
 
-  // 4. ConfigMap <-> Deployment
-  if (cfg && dep) {
-    const depManifest = manifestOf(dep)
-    const doc = structuredClone(dep.doc)
+  // 4. ConfigMap or Secret <-> Workload
+  if (cfg && workload) {
+    if (cfg.namespace !== workload.namespace) {
+      return { ok: false, reason: `${cfg.rawKind}와 ${workload.rawKind}는 같은 네임스페이스에 있어야 연결할 수 있습니다.` }
+    }
+    const workloadManifest = manifestOf(workload)
+    const doc = structuredClone(workload.doc)
     const spec = asRecord(doc.spec)
     const tpl = asRecord(spec.template)
     const tplSpec = asRecord(tpl.spec)
@@ -1610,11 +1883,12 @@ export function wireResourcesInYaml(
       : [{ name: 'web', image: 'ghcr.io/demo/web-echo:v1.4.2' }]
     const c0 = asRecord(containers[0])
     const envFrom = Array.isArray(c0.envFrom) ? [...c0.envFrom] : []
+    const ref = cfg.kind === 'secret' ? 'secretRef' : 'configMapRef'
     const alreadyExists = envFrom.some(
-      (item) => asRecord(asRecord(item).configMapRef).name === cfg.name,
+      (item) => asRecord(asRecord(item)[ref]).name === cfg.name,
     )
     if (!alreadyExists) {
-      envFrom.push({ configMapRef: { name: cfg.name } })
+      envFrom.push({ [ref]: { name: cfg.name } })
     }
     c0.envFrom = envFrom
     containers[0] = c0
@@ -1625,9 +1899,9 @@ export function wireResourcesInYaml(
 
     return {
       ok: true,
-      updatedManifestId: depManifest.id,
+      updatedManifestId: workloadManifest.id,
       updatedYaml: yaml.dump(doc, { lineWidth: -1, noRefs: true }),
-      summary: `Deployment ${dep.name}의 envFrom에 ConfigMap "${cfg.name}"을 마운트했습니다.`,
+      summary: `${workload.rawKind} ${workload.name}의 envFrom에 ${cfg.rawKind} "${cfg.name}"을 연결했습니다.`,
     }
   }
 
@@ -1667,106 +1941,10 @@ export function wireResourcesInYaml(
 export function simulateCurlRequest(
   manifests: ManagedManifest[],
   reconciled: ReconciledTopology,
+  path = '/',
 ): CurlTraceResult {
-  const ts = new Date().toTimeString().slice(0, 8)
-  const ingNode = reconciled.nodes.find((n) => n.kind === 'ingress')
-  const svcNodes = reconciled.nodes.filter((n) => n.kind === 'service')
-
-  if (ingNode) {
-    const host = ingNode.metrics || 'prod.localhost'
-    const backends = reconciled.edges.filter((e) => e.kind === 'traffic' && e.from === ingNode.id)
-    let outSvcEdge: ClusterEdge | undefined = backends[0]
-    if (ingNode.apiKind === 'HTTPRoute') {
-      let pick = Math.random() * backends.reduce((total, edge) => total + (edge.weight ?? 1), 0)
-      outSvcEdge = backends.find((edge) => {
-        pick -= edge.weight ?? 1
-        return pick < 0
-      })
-    }
-    if (!outSvcEdge) {
-      return {
-        ok: false,
-        statusCode: 503,
-        host,
-        path: '/',
-        hops: [host, ingNode.name, 'No Backend Service'],
-        detail: `503 Service Unavailable — ${ingNode.apiKind ?? 'Ingress'} ${ingNode.name}에서 요청을 전달할 Service를 찾지 못했습니다.`,
-        timestamp: ts,
-      }
-    }
-    const targetSvc = reconciled.nodes.find((n) => n.id === outSvcEdge.to)
-    const podEdge = targetSvc
-      ? reconciled.edges.find((e) => e.kind === 'traffic' && e.from === targetSvc.id)
-      : undefined
-
-    if (!targetSvc || !podEdge) {
-      return {
-        ok: false,
-        statusCode: 503,
-        host,
-        path: '/',
-        hops: [host, ingNode.name, targetSvc?.name ?? 'service', '0 Endpoints'],
-        detail: `503 Service Unavailable — Service ${targetSvc?.name ?? ''}에 연결된 Ready Pod가 0개입니다.`,
-        timestamp: ts,
-      }
-    }
-
-    const podEdges = reconciled.edges.filter(
-      (e) => e.kind === 'traffic' && e.from === targetSvc.id,
-    )
-    const pickedEdge = podEdges[Math.floor(Math.random() * podEdges.length)] ?? podEdge
-    const targetPod = reconciled.nodes.find((n) => n.id === pickedEdge.to)
-
-    return {
-      ok: true,
-      statusCode: 200,
-      host,
-      path: '/',
-      hops: [host, ingNode.name, targetSvc.name, targetPod?.name ?? 'pod'],
-      detail: `200 OK — ${podEdges.length}개 Ready Pod 중 ${targetPod?.name ?? 'pod'}가 응답했습니다.`,
-      timestamp: ts,
-    }
-  }
-
-  if (svcNodes.length > 0) {
-    const svc = svcNodes[0]
-    const podEdges = reconciled.edges.filter((e) => e.kind === 'traffic' && e.from === svc.id)
-    if (podEdges.length === 0) {
-      return {
-        ok: false,
-        statusCode: 503,
-        host: `${svc.name}:80`,
-        path: '/',
-        hops: [svc.name, '0 Endpoints'],
-        detail: `503 — Service ${svc.name}에 Ready Pod가 없습니다.`,
-        timestamp: ts,
-      }
-    }
-    const targetPod = reconciled.nodes.find((n) => n.id === podEdges[0].to)
-    return {
-      ok: true,
-      statusCode: 200,
-      host: `${svc.name}:80`,
-      path: '/',
-      hops: [svc.name, targetPod?.name ?? 'pod'],
-      detail: `200 OK (ClusterIP) — ${targetPod?.name ?? 'pod'} 응답`,
-      timestamp: ts,
-    }
-  }
-
-  const parsedCount = manifests.length
-  return {
-    ok: false,
-    statusCode: 404,
-    host: 'prod.localhost',
-    path: '/',
-    hops: ['No Ingress / Service'],
-    detail:
-      parsedCount === 0
-        ? '클러스터가 비어 있습니다. Ingress, Service, Deployment를 추가해 보세요.'
-        : '트래픽을 받을 Ingress 또는 Service가 없습니다.',
-    timestamp: ts,
-  }
+  const trace = traceHttpRequest(reconciled.nodes, reconciled.edges, path)
+  return manifests.length ? trace : { ...trace, detail: '클러스터가 비어 있습니다. Ingress, Service, Deployment를 추가해 보세요.' }
 }
 
 export function exportMultiDocumentYaml(manifests: ManagedManifest[]): string {

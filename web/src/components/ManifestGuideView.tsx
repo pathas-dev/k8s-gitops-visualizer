@@ -11,6 +11,7 @@ import {
   Plus,
 } from 'lucide-react'
 import {
+  INFRASTRUCTURE_CHECKS,
   MANIFEST_GUIDE_ITEMS,
   UNIVERSAL_SECTIONS,
   type FieldCategory,
@@ -92,7 +93,11 @@ export function ManifestGuideView() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#b3a188]" />
-                소유 · 설정 (Deployment / RS / Config)
+                소유 · 설정 (Deployment / ReplicaSet / ConfigMap)
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#a996c1]" />
+                자격 증명 · 스토리지 (Secret / PVC)
               </span>
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#7ca4cc]" />
@@ -314,7 +319,7 @@ export function ManifestGuideView() {
 
             {/* CTA to Live Simulation & Guided Scenario */}
             <div className="mt-auto flex flex-col gap-2.5 border-t border-[var(--border-hairline)] p-4 sm:flex-row">
-              {item.id !== 'replicaset' && (
+              {item.id !== 'replicaset' && item.id !== 'endpointslice' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -498,6 +503,20 @@ export function ManifestGuideView() {
 
         <div id="network-flow" tabIndex={-1} className="scroll-mt-5"><NetworkFlowGuide /></div>
 
+        <section aria-labelledby="infra-checks" className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
+          <h2 id="infra-checks" className="font-display px-5 py-3.5 text-base font-semibold">클러스터에서 장애 원인 확인하기</h2>
+          <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+            {INFRASTRUCTURE_CHECKS.map(({ title, detail, command, source }) => (
+              <details key={title} className="px-5 py-3 text-[13px]">
+                <summary className="cursor-pointer font-medium text-[var(--ink-primary)]">{title}</summary>
+                <p className="mt-2 max-w-[72ch] leading-relaxed text-[var(--ink-secondary)]">{detail}</p>
+                <pre className="hud-scroll font-mono-tech mt-2 overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-[11px] text-[var(--ink-green-soft)]"><code>{command}</code></pre>
+                <a href={source} className="mt-2 inline-block text-xs text-[var(--ink-blue)] underline underline-offset-4">공식 문서</a>
+              </details>
+            ))}
+          </div>
+        </section>
+
         <section aria-labelledby="guide-sources" className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-5 py-4 sm:px-6">
           <h2 id="guide-sources" className="font-display text-base font-semibold">공식 문서</h2>
           <p className="mt-1 max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
@@ -512,11 +531,10 @@ export function ManifestGuideView() {
           </ul>
         </section>
 
-        {/* Section 3: 8 Core Resources Summary Matrix */}
         <section className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
           <div className="border-b border-[var(--border-hairline)] px-5 py-3.5">
             <h3 className="font-display text-[15px] font-semibold text-[var(--ink-primary)]">
-              8대 핵심 리소스 역할 &amp; 연결 키 한눈에 정리
+              리소스 역할과 연결 키
             </h3>
           </div>
           <div className="hud-scroll overflow-x-auto">

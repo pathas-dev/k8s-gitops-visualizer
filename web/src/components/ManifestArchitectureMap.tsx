@@ -22,7 +22,6 @@ interface ArchitectureEdgeSpec {
   labelY: number
   color: string
   dashed?: boolean
-  largeLabel?: boolean
 }
 
 const ARCH_NODES: ArchitectureNodeSpec[] = [
@@ -114,6 +113,10 @@ const ARCH_NODES: ArchitectureNodeSpec[] = [
     h: 60,
     accent: '#6ca88e',
   },
+  { id: 'secret', title: 'Secret', apiVersion: 'v1', role: '자격 증명 · 키 주입', x: 298, y: 402, w: 188, h: 60, accent: '#a996c1' },
+  { id: 'statefulset', title: 'StatefulSet', apiVersion: 'apps/v1', role: 'Pod 순번 · 고정 식별자', x: 599, y: 402, w: 188, h: 60, accent: '#b3a188' },
+  { id: 'pvc', title: 'PersistentVolumeClaim', apiVersion: 'v1', role: '영속 스토리지 요청', x: 914, y: 402, w: 236, h: 60, accent: '#a996c1' },
+  { id: 'endpointslice', title: 'EndpointSlice', apiVersion: 'discovery.k8s.io/v1', role: '백엔드 주소 · 준비 상태', x: 590, y: 306, w: 186, h: 60, accent: '#6ca88e' },
 ]
 
 const ARCH_EDGES: ArchitectureEdgeSpec[] = [
@@ -180,16 +183,17 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     color: '#6ca88e',
   },
   {
-    id: 'svc-pod',
+    id: 'svc-slice',
     from: 'service',
-    to: 'pod',
-    path: 'M 412 278 C 412 326, 1067 326, 1067 278',
-    label: 'label selector (app=demo-web) → Ready Pods',
-    labelX: 740,
-    labelY: 322,
+    to: 'endpointslice',
+    path: 'M 412 278 C 412 328, 512 336, 590 336',
+    label: 'selector',
+    labelX: 493,
+    labelY: 315,
     color: '#6ca88e',
-    largeLabel: true,
+    dashed: true,
   },
+  { id: 'slice-pod', from: 'endpointslice', to: 'pod', path: 'M 776 336 C 927 336, 1067 334, 1067 278', label: 'targetRef · Ready', labelX: 887, labelY: 320, color: '#6ca88e', dashed: true },
   {
     id: 'dep-rs',
     from: 'deployment',
@@ -210,6 +214,9 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     labelY: 236,
     color: '#b3a188',
   },
+  { id: 'db-secret', from: 'statefulset', to: 'secret', path: 'M 599 432 L 486 432', label: 'secretRef', labelX: 543, labelY: 420, color: '#a996c1', dashed: true },
+  { id: 'db-pvc', from: 'statefulset', to: 'pvc', path: 'M 787 432 L 914 432', label: 'claimName', labelX: 850, labelY: 420, color: '#a996c1', dashed: true },
+  { id: 'db-pod', from: 'statefulset', to: 'pod', path: 'M 693 402 C 693 353, 1117 384, 1117 278', label: 'owns', labelX: 963, labelY: 351, color: '#b3a188' },
 ]
 
 interface ManifestArchitectureMapProps {
@@ -224,13 +231,13 @@ export function ManifestArchitectureMap({
   return (
     <div className="hud-scroll overflow-x-auto">
       <svg
-        viewBox="0 0 1180 342"
+        viewBox="0 0 1180 485"
         className="h-auto w-full min-w-[820px] select-none"
         role="img"
         aria-label="Kubernetes 핵심 리소스 연결 구조도"
       >
         <defs>
-          {['#7ca4cc', '#6ca88e', '#b3a188', '#c89f5d'].map((col) => (
+          {['#7ca4cc', '#6ca88e', '#b3a188', '#c89f5d', '#a996c1'].map((col) => (
             <marker
               key={col}
               id={`arrow-${col.slice(1)}`}
@@ -316,6 +323,11 @@ export function ManifestArchitectureMap({
           WORKLOAD OWNERSHIP CHAIN
         </text>
 
+        <rect x="14" y="377" width="1152" height="98" rx="10" fill="rgba(169, 150, 193, 0.04)" stroke="var(--border-hairline)" />
+        <text x="28" y="401" fill="var(--ink-secondary)" fontSize="11" fontFamily="var(--font-mono)" fontWeight="600" letterSpacing="1.4">
+          STATEFUL WORKLOAD · STORAGE
+        </text>
+
         {/* External HTTP Client Pill */}
         <rect
           x="26"
@@ -355,33 +367,21 @@ export function ManifestArchitectureMap({
                 markerEnd={`url(#arrow-${edge.color.slice(1)})`}
               />
               {edge.label && (
-                <>
-                  {edge.largeLabel && (
-                    <rect
-                      x={edge.labelX - 154}
-                      y={edge.labelY - 11}
-                      width="308"
-                      height="18"
-                      rx="4"
-                      fill="var(--bg-void)"
-                    />
-                  )}
-                  <text
-                    x={edge.labelX}
-                    y={edge.labelY}
-                    textAnchor="middle"
-                    fill={isTouching ? `color-mix(in oklch, ${edge.color} var(--ink-mix), var(--ink-primary))` : 'var(--ink-secondary)'}
-                    fontSize={edge.largeLabel ? '11.5' : '11'}
-                    fontFamily="var(--font-mono)"
-                    fontWeight={isTouching ? '600' : '500'}
-                    stroke="var(--bg-void)"
-                    strokeWidth="5"
-                    strokeLinejoin="round"
-                    style={{ paintOrder: 'stroke' }}
-                  >
-                    {edge.label}
-                  </text>
-                </>
+                <text
+                  x={edge.labelX}
+                  y={edge.labelY}
+                  textAnchor="middle"
+                  fill={isTouching ? `color-mix(in oklch, ${edge.color} var(--ink-mix), var(--ink-primary))` : 'var(--ink-secondary)'}
+                  fontSize="11"
+                  fontFamily="var(--font-mono)"
+                  fontWeight={isTouching ? '600' : '500'}
+                  stroke="var(--bg-void)"
+                  strokeWidth="5"
+                  strokeLinejoin="round"
+                  style={{ paintOrder: 'stroke' }}
+                >
+                  {edge.label}
+                </text>
               )}
             </g>
           )

@@ -1,3 +1,4 @@
+import { WEB_SERVICE_SCENARIO } from './webServiceScenario.ts'
 import type { ClusterEdge, ClusterNode, ResourceHealth, Scenario } from '../types/topology'
 
 const YAML_GIT_COMMIT = `# gitops/overlays/prod/kustomization.yaml
@@ -2380,4 +2381,5 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  WEB_SERVICE_SCENARIO,
 ]

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -16,6 +16,8 @@ import {
   type CategoryFilter,
 } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
+import { traceHttpRequest } from '../engine/requestTrace'
+import { RequestTrace } from './RequestTrace'
 
 const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'All', label: '전체' },
@@ -28,6 +30,8 @@ const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
 
 export function ControlPanel() {
   const [cmdCopied, setCmdCopied] = useState(false)
+  const [requestPath, setRequestPath] = useState<string | null>(null)
+  const activeScenarioButton = useRef<HTMLButtonElement>(null)
 
   const {
     scenarios,
@@ -41,6 +45,7 @@ export function ControlPanel() {
     sandboxOverride,
     setActiveView,
     setScenario,
+    selectNode,
     setStep,
     nextStep,
     prevStep,
@@ -48,6 +53,7 @@ export function ControlPanel() {
     cyclePlaybackSpeed,
     setCategoryFilter,
     setLeftOpen,
+    setRightOpen,
     resetSandbox,
   } = useClusterStore()
 
@@ -56,6 +62,10 @@ export function ControlPanel() {
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
   const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
+  const requestPaths = currentStep.requestPaths
+  const trace = requestPath && requestPaths?.includes(requestPath)
+    ? traceHttpRequest(effectiveNodes, sandboxOverride?.edges ?? currentStep.edges, requestPath)
+    : null
 
   const hasLiveScenario = scenarios.some((s) => s.category === 'Live')
   const categoryItems = hasLiveScenario
@@ -66,6 +76,10 @@ export function ControlPanel() {
     categoryFilter === 'All'
       ? scenarios
       : scenarios.filter((s) => (s.category ?? 'GitOps') === categoryFilter)
+
+  useEffect(() => {
+    if (leftOpen) activeScenarioButton.current?.scrollIntoView({ block: 'nearest' })
+  }, [activeScenario.id, categoryFilter, leftOpen])
 
   const handleCopyCommand = async () => {
     if (!currentStep.command) return
@@ -143,6 +157,8 @@ export function ControlPanel() {
               <button
                 key={scenario.id}
                 type="button"
+                ref={active ? activeScenarioButton : null}
+                aria-current={active ? 'true' : undefined}
                 onClick={() => {
                   setScenario(scenario.id)
                   if (window.innerWidth < 1024) setLeftOpen(false)
@@ -196,6 +212,9 @@ export function ControlPanel() {
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-3 rounded-full bg-[#b3a188]" /> Owns
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-3 rounded-full bg-[#a996c1]" /> Refs
             </span>
           </div>
           <div className="font-mono-tech mt-1.5 text-[11px] text-[var(--ink-muted)]">
@@ -321,6 +340,29 @@ export function ControlPanel() {
             </button>
           </div>
         )}
+
+
+        {requestPaths && (
+          <div role="group" aria-label="요청 추적" className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {requestPaths.map((path) => (
+              <button
+                key={path}
+                type="button"
+                aria-pressed={requestPath === path}
+                onClick={() => setRequestPath(path)}
+                className={`font-mono-tech cursor-pointer rounded border px-2 py-1 text-xs ${requestPath === path
+                  ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/15 text-[var(--ink-primary)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'}`}
+              >
+                GET {path}
+              </button>
+            ))}
+          </div>
+        )}
+        {trace && <RequestTrace trace={trace} onSelectNode={(id) => {
+          selectNode(id)
+          setRightOpen(true)
+        }} />}
 
         <div className="mt-2.5 flex gap-1.5">
           {activeScenario.steps.map((s, idx) => (
