@@ -2,10 +2,13 @@ import { useEffect } from 'react'
 import { ClusterScene } from './components/ClusterScene'
 import { ControlPanel } from './components/ControlPanel'
 import { InspectorPanel } from './components/InspectorPanel'
+import { ManifestGuideView } from './components/ManifestGuideView'
+import { TopCommandBar } from './components/TopCommandBar'
 import { useClusterStore } from './store/useClusterStore'
 
 export function App() {
   const {
+    activeView,
     scenarios,
     scenarioId,
     stepIndex,
@@ -18,6 +21,7 @@ export function App() {
     leftOpen,
     rightOpen,
     sandboxOverride,
+    setActiveView,
     selectNode,
     nextStep,
     prevStep,
@@ -34,6 +38,15 @@ export function App() {
   const effectiveEdges = sandboxOverride?.edges ?? currentStep.edges
 
   useEffect(() => {
+    const onHashChange = () => {
+      const next = window.location.hash === '#guide' ? 'guide' : 'topology'
+      setActiveView(next)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [setActiveView])
+
+  useEffect(() => {
     const mql = window.matchMedia('(min-width: 1024px)')
     const syncRails = (matches: boolean) => {
       setLeftOpen(matches)
@@ -47,17 +60,22 @@ export function App() {
   }, [setLeftOpen, setRightOpen])
 
   useEffect(() => {
-    if (!isPlaying) return
+    if (!isPlaying || activeView !== 'topology') return
     const intervalMs = Math.round(3200 / playbackSpeed)
     const timer = window.setInterval(() => {
       nextStep()
     }, intervalMs)
     return () => window.clearInterval(timer)
-  }, [isPlaying, playbackSpeed, nextStep])
+  }, [isPlaying, playbackSpeed, activeView, nextStep])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.key === 'g' || e.key === 'G') {
+        setActiveView(activeView === 'topology' ? 'guide' : 'topology')
+        return
+      }
+      if (activeView !== 'topology') return
       if (e.key === 'ArrowRight') nextStep()
       else if (e.key === 'ArrowLeft') prevStep()
       else if (e.key === ' ') {
@@ -71,7 +89,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [nextStep, prevStep, togglePlaying, setCameraPreset, selectNode])
+  }, [activeView, setActiveView, nextStep, prevStep, togglePlaying, setCameraPreset, selectNode])
 
   const canvasViewportClass = `fixed inset-x-0 bottom-0 top-13 ${
     leftOpen ? 'lg:left-[18.5rem]' : 'lg:left-0'
@@ -79,19 +97,27 @@ export function App() {
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
-      <div className={canvasViewportClass}>
-        <ClusterScene
-          nodes={effectiveNodes}
-          edges={effectiveEdges}
-          selectedNodeId={selectedNodeId}
-          layers={layers}
-          cameraPreset={cameraPreset}
-          cameraNonce={cameraNonce}
-          onSelectNode={selectNode}
-        />
-      </div>
-      <ControlPanel />
-      <InspectorPanel />
+      <TopCommandBar />
+
+      {activeView === 'topology' ? (
+        <>
+          <div className={canvasViewportClass}>
+            <ClusterScene
+              nodes={effectiveNodes}
+              edges={effectiveEdges}
+              selectedNodeId={selectedNodeId}
+              layers={layers}
+              cameraPreset={cameraPreset}
+              cameraNonce={cameraNonce}
+              onSelectNode={selectNode}
+            />
+          </div>
+          <ControlPanel />
+          <InspectorPanel />
+        </>
+      ) : (
+        <ManifestGuideView />
+      )}
     </main>
   )
 }

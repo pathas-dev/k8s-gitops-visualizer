@@ -1,0 +1,325 @@
+import { useRef, type ChangeEvent } from 'react'
+import {
+  BookOpen,
+  Box,
+  GitBranch,
+  PanelLeft,
+  PanelRight,
+  Upload,
+  X,
+} from 'lucide-react'
+import {
+  useClusterStore,
+  type CameraPreset,
+  type SceneLayers,
+} from '../store/useClusterStore'
+import type { Scenario } from '../types/topology'
+
+const GITOPS_STATUS_STYLE: Record<
+  string,
+  { dot: string; text: string; border: string; bg: string }
+> = {
+  Synced: {
+    dot: 'bg-[#2ec28b]',
+    text: 'text-[#2ec28b]',
+    border: 'border-[#2ec28b]/35',
+    bg: 'bg-[#2ec28b]/10',
+  },
+  Progressing: {
+    dot: 'bg-[#49b3f2]',
+    text: 'text-[#49b3f2]',
+    border: 'border-[#49b3f2]/35',
+    bg: 'bg-[#49b3f2]/10',
+  },
+  OutOfSync: {
+    dot: 'bg-[#e8a838]',
+    text: 'text-[#e8a838]',
+    border: 'border-[#e8a838]/35',
+    bg: 'bg-[#e8a838]/10',
+  },
+  Degraded: {
+    dot: 'bg-[#ea5b65]',
+    text: 'text-[#ea5b65]',
+    border: 'border-[#ea5b65]/35',
+    bg: 'bg-[#ea5b65]/10',
+  },
+}
+
+const LAYER_OPTIONS: Array<{ key: keyof SceneLayers; label: string; swatch?: string }> = [
+  { key: 'gitops', label: 'GitOps', swatch: '#49b3f2' },
+  { key: 'traffic', label: 'Traffic', swatch: '#2ec28b' },
+  { key: 'owns', label: 'Owns', swatch: '#c5a880' },
+  { key: 'labels', label: 'Labels' },
+]
+
+const CAMERA_OPTIONS: Array<{ key: CameraPreset; label: string; shortcut: string }> = [
+  { key: 'iso', label: 'ISO', shortcut: '1' },
+  { key: 'top', label: 'TOP', shortcut: '2' },
+  { key: 'control', label: 'CTRL', shortcut: '3' },
+  { key: 'workloads', label: 'WORK', shortcut: '4' },
+]
+
+export function TopCommandBar() {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const {
+    activeView,
+    mode,
+    scenarios,
+    scenarioId,
+    stepIndex,
+    layers,
+    cameraPreset,
+    leftOpen,
+    rightOpen,
+    sandboxOverride,
+    importError,
+    setActiveView,
+    toggleLayer,
+    setCameraPreset,
+    setLeftOpen,
+    setRightOpen,
+    loadCustomScenario,
+    clearImportError,
+  } = useClusterStore()
+
+  const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
+  const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
+
+  const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
+  const effectiveStatus = sandboxOverride?.gitOpsStatus ?? currentStep.gitOpsStatus
+  const statusStyle = GITOPS_STATUS_STYLE[effectiveStatus] ?? GITOPS_STATUS_STYLE.Synced
+
+  const pods = effectiveNodes.filter((n) => n.kind === 'pod')
+  const readyPods = pods.filter((n) => n.health === 'synced' || n.health === 'out-of-sync').length
+
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text) as Scenario
+      loadCustomScenario(parsed)
+    } catch {
+      loadCustomScenario({} as Scenario)
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  return (
+    <>
+      <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3">
+        {/* Left: Rail Toggle + Brand + Segmented View Switcher */}
+        <div className="flex min-w-0 items-center gap-2">
+          {activeView === 'topology' && (
+            <button
+              type="button"
+              onClick={() => setLeftOpen(!leftOpen)}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
+                leftOpen
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+              }`}
+              title="시나리오 레일 토글"
+              aria-label="시나리오 레일 토글"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+          )}
+
+          <div className="flex items-center gap-2">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5 shrink-0 text-[#49b3f2]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <polygon points="12,2.5 20.5,7.2 20.5,16.8 12,21.5 3.5,16.8 3.5,7.2" />
+              <circle cx="12" cy="12" r="2.6" fill="currentColor" />
+              <line x1="12" y1="2.5" x2="12" y2="9.4" />
+              <line x1="20.5" y1="16.8" x2="14.3" y2="13.3" />
+              <line x1="3.5" y1="16.8" x2="9.7" y2="13.3" />
+            </svg>
+            <h1 className="font-display hidden truncate text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:block">
+              K8s · GitOps
+            </h1>
+          </div>
+
+          {/* View Switcher */}
+          <nav
+            aria-label="화면 모드 전환"
+            className="ml-1 flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveView('topology')}
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11.5px] font-medium transition cursor-pointer ${
+                activeView === 'topology'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+              }`}
+            >
+              <Box className="h-3.5 w-3.5 text-[#49b3f2]" />
+              <span>3D 시뮬레이터</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('guide')}
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11.5px] font-medium transition cursor-pointer ${
+                activeView === 'guide'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#2ec28b]" />
+              <span>리소스 해부</span>
+            </button>
+          </nav>
+
+          {activeView === 'topology' && (
+            <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)] md:inline-block">
+              {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : 'Simulation'}
+            </span>
+          )}
+        </div>
+
+        {/* Center Telemetry Strip */}
+        {activeView === 'topology' ? (
+          <div className="hidden items-center gap-2.5 xl:flex">
+            <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]">
+              <span>NODES {effectiveNodes.length}</span>
+              <span className="text-[var(--ink-muted)]">/</span>
+              <span>
+                PODS {readyPods}/{pods.length}
+              </span>
+            </div>
+
+            <div
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+              <GitBranch className="h-3 w-3" />
+              <span className="font-mono-tech">Argo CD: {effectiveStatus}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)] lg:flex">
+            <span>8 CORE MANIFESTS</span>
+            <span className="text-[var(--ink-muted)]">·</span>
+            <span>ARCHITECTURE & YAML ANATOMY</span>
+          </div>
+        )}
+
+        {/* Right Controls */}
+        {activeView === 'topology' ? (
+          <div className="flex items-center gap-1.5">
+            <div className="hidden items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5 md:flex">
+              {LAYER_OPTIONS.map((item) => {
+                const active = layers[item.key]
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => toggleLayer(item.key)}
+                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {item.swatch && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{
+                          backgroundColor: active ? item.swatch : 'oklch(0.42 0.015 245)',
+                        }}
+                      />
+                    )}
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="hidden items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5 sm:flex">
+              {CAMERA_OPTIONS.map((cam) => {
+                const active = cameraPreset === cam.key
+                return (
+                  <button
+                    key={cam.key}
+                    type="button"
+                    onClick={() => setCameraPreset(cam.key)}
+                    title={`카메라 ${cam.label} (단축키 ${cam.shortcut})`}
+                    className={`font-mono-tech rounded px-2 py-1 text-[10.5px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--bg-elevated)] text-[#49b3f2]'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {cam.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5 text-[#49b3f2]" />
+              <span className="hidden sm:inline">스냅샷 불러오기</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRightOpen(!rightOpen)}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
+                rightOpen
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+              }`}
+              title="리소스 인스펙터 토글"
+              aria-label="리소스 인스펙터 토글"
+            >
+              <PanelRight className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="font-mono-tech hidden text-[10.5px] text-[var(--ink-muted)] sm:inline">
+              단축키 G: 화면 전환
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveView('topology')}
+              className="flex h-8 items-center gap-1.5 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-2.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/22 cursor-pointer"
+            >
+              <Box className="h-3.5 w-3.5" />
+              <span>3D 시뮬레이터로</span>
+            </button>
+          </div>
+        )}
+      </header>
+
+      {importError && (
+        <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#ea5b65]/45 bg-[#1b1116]/95 px-3.5 py-2 text-xs text-[#f6b8bd] backdrop-blur-md shadow-xl">
+          <span>{importError}</span>
+          <button type="button" onClick={clearImportError} className="hover:text-white cursor-pointer">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}

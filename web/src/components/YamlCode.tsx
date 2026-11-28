@@ -35,7 +35,7 @@ function renderValueToken(raw: string) {
   )
 }
 
-function highlightLine(line: string) {
+export function highlightYamlLine(line: string) {
   if (/^\s*#/.test(line)) {
     return <span className="yaml-comment">{line}</span>
   }
@@ -97,7 +97,7 @@ export function YamlCode({ code }: { code: string }) {
               <span className="mr-3 w-6 shrink-0 select-none text-right text-[10px] text-[oklch(0.46_0.015_245)]">
                 {index + 1}
               </span>
-              <span className="whitespace-pre">{highlightLine(line)}</span>
+              <span className="whitespace-pre">{highlightYamlLine(line)}</span>
             </div>
           </Fragment>
         ))}
