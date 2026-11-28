@@ -6,6 +6,8 @@ export type ResourceKind =
   | 'deployment'
   | 'replicaset'
   | 'pod'
+  | 'hpa'
+  | 'configmap'
 
 export type ResourceHealth =
   | 'synced'
@@ -13,6 +15,14 @@ export type ResourceHealth =
   | 'out-of-sync'
   | 'degraded'
   | 'terminating'
+
+export type ScenarioCategory =
+  | 'GitOps'
+  | 'Resilience'
+  | 'Release'
+  | 'Scaling'
+  | 'Overlay'
+  | 'Live'
 
 export interface ClusterNode {
   id: string
@@ -24,6 +34,7 @@ export interface ClusterNode {
   summary: string
   replicas?: string
   imageTag?: string
+  metrics?: string
   yaml: string
 }
 
@@ -42,6 +53,7 @@ export interface ScenarioStep {
   command?: string
   description: string
   gitOpsStatus: 'Synced' | 'OutOfSync' | 'Progressing' | 'Degraded'
+  highlightNote?: string
   nodes: ClusterNode[]
   edges: ClusterEdge[]
   eventLog: string[]
@@ -52,5 +64,7 @@ export interface Scenario {
   title: string
   subtitle: string
   badge: string
+  category?: ScenarioCategory
+  difficulty?: 'Basic' | 'Intermediate' | 'Advanced'
   steps: ScenarioStep[]
 }

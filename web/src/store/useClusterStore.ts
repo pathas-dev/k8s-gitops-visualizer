@@ -1,8 +1,32 @@
 import { create } from 'zustand'
 import { SCENARIOS } from '../data/scenarios'
-import type { Scenario } from '../types/topology'
+import type {
+  ClusterEdge,
+  ClusterNode,
+  Scenario,
+  ScenarioCategory,
+  ScenarioStep,
+} from '../types/topology'
 
 export type VisualizerMode = 'simulation' | 'live'
+export type CategoryFilter = 'All' | ScenarioCategory
+export type CameraPreset = 'iso' | 'top' | 'control' | 'workloads'
+export type PlaybackSpeed = 0.75 | 1 | 1.5 | 2
+
+export interface SceneLayers {
+  gitops: boolean
+  traffic: boolean
+  owns: boolean
+  labels: boolean
+}
+
+export interface SandboxOverride {
+  nodes: ClusterNode[]
+  edges: ClusterEdge[]
+  eventLog: string[]
+  gitOpsStatus: ScenarioStep['gitOpsStatus']
+  note: string
+}
 
 interface ClusterStoreState {
   mode: VisualizerMode
@@ -11,7 +35,16 @@ interface ClusterStoreState {
   stepIndex: number
   selectedNodeId: string | null
   isPlaying: boolean
+  playbackSpeed: PlaybackSpeed
+  categoryFilter: CategoryFilter
+  layers: SceneLayers
+  cameraPreset: CameraPreset
+  cameraNonce: number
+  leftOpen: boolean
+  rightOpen: boolean
+  sandboxOverride: SandboxOverride | null
   importError: string | null
+
   setMode: (mode: VisualizerMode) => void
   setScenario: (id: string) => void
   setStep: (index: number) => void
@@ -20,11 +53,58 @@ interface ClusterStoreState {
   selectNode: (id: string | null) => void
   togglePlaying: () => void
   setPlaying: (playing: boolean) => void
+  cyclePlaybackSpeed: () => void
+  setCategoryFilter: (cat: CategoryFilter) => void
+  toggleLayer: (key: keyof SceneLayers) => void
+  setCameraPreset: (preset: CameraPreset) => void
+  setLeftOpen: (open: boolean) => void
+  setRightOpen: (open: boolean) => void
+  injectPodKill: (podId: string) => void
+  injectScaleDrift: (deploymentId: string) => void
+  triggerSelfHeal: () => void
+  resetSandbox: () => void
   loadCustomScenario: (scenario: Scenario) => void
   clearImportError: () => void
 }
 
+const SPEED_CYCLE: PlaybackSpeed[] = [1, 1.5, 2, 0.75]
 const initialScenario = SCENARIOS[0]
+
+function getActiveStep(state: Pick<ClusterStoreState, 'scenarios' | 'scenarioId' | 'stepIndex'>): ScenarioStep {
+  const active = state.scenarios.find((s) => s.id === state.scenarioId) ?? state.scenarios[0]
+  return active.steps[state.stepIndex] ?? active.steps[0]
+}
+
+function nowTimeStamp(): string {
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
+}
+
+function parseDesiredCount(replicas?: string): number {
+  if (!replicas) return 2
+  const parts = replicas.split('/').map((p) => Number.parseInt(p.replace(/[^0-9]/g, ''), 10))
+  const second = parts[1]
+  if (Number.isFinite(second) && second > 0) return second
+  const first = parts[0]
+  return Number.isFinite(first) && first > 0 ? first : 2
+}
+
+function findAvailablePodZ(nodes: ClusterNode[]): number {
+  const existingZs = nodes
+    .filter((n) => n.kind === 'pod' && n.position[0] >= 5.2)
+    .map((n) => n.position[2])
+  const candidates = [3.2, -3.9, 5.1, -5.5, 1.4, -1.8, 6.8, -7.2]
+  for (const z of candidates) {
+    if (existingZs.every((ez) => Math.abs(ez - z) >= 1.45)) {
+      return z
+    }
+  }
+  const maxZ = existingZs.length > 0 ? Math.max(...existingZs) : 2.0
+  return Number((maxZ + 1.9).toFixed(2))
+}
 
 export const useClusterStore = create<ClusterStoreState>((set, get) => ({
   mode: 'simulation',
@@ -33,6 +113,19 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
   stepIndex: 0,
   selectedNodeId: initialScenario.steps[0]?.nodes[0]?.id ?? null,
   isPlaying: false,
+  playbackSpeed: 1,
+  categoryFilter: 'All',
+  layers: {
+    gitops: true,
+    traffic: true,
+    owns: true,
+    labels: true,
+  },
+  cameraPreset: 'iso',
+  cameraNonce: 0,
+  leftOpen: true,
+  rightOpen: true,
+  sandboxOverride: null,
   importError: null,
 
   setMode: (mode) => set({ mode }),
@@ -45,6 +138,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       scenarioId: id,
       stepIndex: 0,
       isPlaying: false,
+      sandboxOverride: null,
       selectedNodeId: firstStep?.nodes[0]?.id ?? null,
     })
   },
@@ -58,6 +152,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     const stillExists = nextNodes.some((n) => n.id === currentSelected)
     set({
       stepIndex: clamped,
+      sandboxOverride: null,
       selectedNodeId: stillExists ? currentSelected : (nextNodes[0]?.id ?? null),
     })
   },
@@ -67,7 +162,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     if (!active) return
     const next = get().stepIndex + 1
     if (next >= active.steps.length) {
-      set({ stepIndex: 0, isPlaying: false })
+      set({ stepIndex: 0, isPlaying: false, sandboxOverride: null })
     } else {
       get().setStep(next)
     }
@@ -84,20 +179,279 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
 
   setPlaying: (playing) => set({ isPlaying: playing }),
 
+  cyclePlaybackSpeed: () =>
+    set((s) => {
+      const idx = SPEED_CYCLE.indexOf(s.playbackSpeed)
+      return { playbackSpeed: SPEED_CYCLE[(idx + 1) % SPEED_CYCLE.length] }
+    }),
+
+  setCategoryFilter: (categoryFilter) => set({ categoryFilter }),
+
+  toggleLayer: (key) =>
+    set((s) => ({
+      layers: {
+        ...s.layers,
+        [key]: !s.layers[key],
+      },
+    })),
+
+  setCameraPreset: (cameraPreset) =>
+    set((s) => ({
+      cameraPreset,
+      cameraNonce: s.cameraNonce + 1,
+    })),
+
+  setLeftOpen: (leftOpen) => set({ leftOpen }),
+  setRightOpen: (rightOpen) => set({ rightOpen }),
+
+  injectPodKill: (podId) => {
+    const state = get()
+    const baseStep = getActiveStep(state)
+    const sourceNodes = (state.sandboxOverride?.nodes ?? baseStep.nodes).map((n) => ({ ...n }))
+    const sourceEdges = (state.sandboxOverride?.edges ?? baseStep.edges).map((e) => ({ ...e }))
+    const sourceLog = [...(state.sandboxOverride?.eventLog ?? baseStep.eventLog)]
+
+    const targetPod = sourceNodes.find((n) => n.id === podId && n.kind === 'pod')
+    if (!targetPod || targetPod.health === 'terminating') return
+
+    const ownerRsEdge = sourceEdges.find((e) => e.kind === 'owns' && e.to === podId)
+    const ownerRsId = ownerRsEdge?.from
+    const ownerDepEdge = ownerRsId
+      ? sourceEdges.find((e) => e.kind === 'owns' && e.to === ownerRsId)
+      : undefined
+    const ownerDepId = ownerDepEdge?.from
+
+    const updatedNodes = sourceNodes.map((n) => {
+      if (n.id === podId) {
+        return {
+          ...n,
+          health: 'terminating' as const,
+          metrics: 'SIGTERM',
+          summary: '샌드박스에서 수동 강제 종료된 Pod입니다. Endpoint에서 트래픽이 즉시 차단되었습니다.',
+          yaml: n.yaml
+            .replace(/phase:\s*\w+/, 'phase: Terminating')
+            .replace(/status:\s*"True"/, 'status: "False"'),
+        }
+      }
+      return n
+    })
+
+    const activeNsPods = updatedNodes.filter(
+      (n) =>
+        n.kind === 'pod' &&
+        n.namespace === targetPod.namespace &&
+        n.health !== 'terminating' &&
+        n.health !== 'degraded',
+    ).length
+
+    const finalNodes = updatedNodes.map((n) => {
+      if (
+        (n.id === ownerDepId || (!ownerDepId && n.kind === 'deployment' && n.namespace === targetPod.namespace))
+      ) {
+        const desired = parseDesiredCount(n.replicas)
+        return {
+          ...n,
+          health: activeNsPods < desired ? ('degraded' as const) : n.health,
+          replicas: `${activeNsPods}/${desired}`,
+        }
+      }
+      if (
+        (n.id === ownerRsId || (!ownerRsId && n.kind === 'replicaset' && n.namespace === targetPod.namespace))
+      ) {
+        const desired = parseDesiredCount(n.replicas)
+        return {
+          ...n,
+          health: activeNsPods < desired ? ('syncing' as const) : n.health,
+          replicas: `${activeNsPods}/${desired}`,
+        }
+      }
+      return n
+    })
+
+    const updatedEdges = sourceEdges
+      .filter((e) => !(e.kind === 'traffic' && e.to === podId))
+      .map((e) => (e.kind === 'owns' && e.to === podId ? { ...e, active: false } : e))
+
+    const ts = nowTimeStamp()
+    set({
+      isPlaying: false,
+      sandboxOverride: {
+        nodes: finalNodes,
+        edges: updatedEdges,
+        gitOpsStatus: 'Degraded',
+        note: `${targetPod.name} 장애 주입됨`,
+        eventLog: [
+          ...sourceLog,
+          `${ts} kubelet: Killing container web in ${targetPod.name} (sandbox fault)`,
+          `${ts} endpoints/${targetPod.namespace}: removed ${targetPod.name} from active backend`,
+        ],
+      },
+    })
+  },
+
+  injectScaleDrift: (deploymentId) => {
+    const state = get()
+    const baseStep = getActiveStep(state)
+    const sourceNodes = (state.sandboxOverride?.nodes ?? baseStep.nodes).map((n) => ({ ...n }))
+    const sourceEdges = (state.sandboxOverride?.edges ?? baseStep.edges).map((e) => ({ ...e }))
+    const sourceLog = [...(state.sandboxOverride?.eventLog ?? baseStep.eventLog)]
+
+    const targetDep = sourceNodes.find((n) => n.id === deploymentId && n.kind === 'deployment')
+    if (!targetDep) return
+
+    const matchingRs =
+      sourceNodes.find(
+        (n) =>
+          n.kind === 'replicaset' &&
+          sourceEdges.some((e) => e.kind === 'owns' && e.from === targetDep.id && e.to === n.id),
+      ) ?? sourceNodes.find((n) => n.kind === 'replicaset' && n.namespace === targetDep.namespace)
+
+    const matchingSvc = sourceNodes.find(
+      (n) => n.kind === 'service' && n.namespace === targetDep.namespace,
+    )
+
+    const currentPodsInNs = sourceNodes.filter(
+      (n) => n.kind === 'pod' && n.namespace === targetDep.namespace && n.health !== 'terminating',
+    )
+    const nextCount = currentPodsInNs.length + 1
+    const baseDesired = parseDesiredCount(targetDep.replicas)
+    const driftIndex = sourceNodes.filter((n) => n.id.startsWith('pod-drift-')).length + 1
+    const driftId = `pod-drift-${driftIndex}`
+    const suffix = Math.random().toString(36).slice(2, 7)
+    const driftName = `${targetDep.name.replace(/\s+\(.*\)$/, '')}-drift-${suffix}`
+    const z = findAvailablePodZ(sourceNodes)
+    const tag = targetDep.imageTag ?? 'v1.4.2'
+
+    const driftPod: ClusterNode = {
+      id: driftId,
+      name: driftName,
+      kind: 'pod',
+      namespace: targetDep.namespace,
+      position: [6.5, 0.5, z],
+      health: 'out-of-sync',
+      imageTag: tag,
+      metrics: 'Drift +1',
+      summary: 'Git 선언 없이 샌드박스 수동 스케일로 추가된 Drift Pod입니다. Argo CD selfHeal 복구 대상입니다.',
+      yaml: `apiVersion: v1\nkind: Pod\nmetadata:\n  name: ${driftName}\n  namespace: ${targetDep.namespace}\nspec:\n  nodeName: k3d-agent-${driftIndex % 2}\n  containers:\n    - name: web\n      image: ghcr.io/demo/web-echo:${tag}\nstatus:\n  phase: Running\n  conditions:\n    - type: Ready\n      status: "True"`,
+    }
+
+    const updatedNodes = sourceNodes.map((n) => {
+      if (n.id === targetDep.id) {
+        return {
+          ...n,
+          health: 'out-of-sync' as const,
+          replicas: `${nextCount}/${baseDesired} (Drift)`,
+        }
+      }
+      if (matchingRs && n.id === matchingRs.id) {
+        return {
+          ...n,
+          health: 'out-of-sync' as const,
+          replicas: `${nextCount}/${nextCount}`,
+        }
+      }
+      if (n.id === 'argocd-ctrl') {
+        return {
+          ...n,
+          health: 'out-of-sync' as const,
+          metrics: `Diff ${baseDesired} != ${nextCount}`,
+        }
+      }
+      return n
+    })
+
+    updatedNodes.push(driftPod)
+
+    const updatedEdges = [...sourceEdges]
+    if (matchingRs) {
+      updatedEdges.push({
+        id: `e-${matchingRs.id}-${driftId}`,
+        from: matchingRs.id,
+        to: driftId,
+        kind: 'owns',
+        active: true,
+      })
+    }
+    if (matchingSvc) {
+      updatedEdges.push({
+        id: `e-${matchingSvc.id}-${driftId}`,
+        from: matchingSvc.id,
+        to: driftId,
+        kind: 'traffic',
+        active: true,
+      })
+    }
+
+    const ts = nowTimeStamp()
+    set({
+      isPlaying: false,
+      selectedNodeId: driftId,
+      sandboxOverride: {
+        nodes: updatedNodes,
+        edges: updatedEdges,
+        gitOpsStatus: 'OutOfSync',
+        note: `${targetDep.name} 수동 스케일 Drift (+1)`,
+        eventLog: [
+          ...sourceLog,
+          `${ts} kubectl: deployment/${targetDep.name} scaled to ${nextCount} (manual drift)`,
+          `${ts} argocd-controller: Diff detected (Git=${baseDesired}, Live=${nextCount}) -> OutOfSync`,
+        ],
+      },
+    })
+  },
+
+  triggerSelfHeal: () => {
+    const state = get()
+    const baseStep = getActiveStep(state)
+    const ts = nowTimeStamp()
+    const prevSelectedExists = baseStep.nodes.some((n) => n.id === state.selectedNodeId)
+
+    set({
+      selectedNodeId: prevSelectedExists ? state.selectedNodeId : (baseStep.nodes[0]?.id ?? null),
+      sandboxOverride: {
+        nodes: baseStep.nodes.map((n) => ({ ...n })),
+        edges: baseStep.edges.map((e) => ({ ...e })),
+        gitOpsStatus: baseStep.gitOpsStatus,
+        note: 'Argo CD Self-Heal 복구 완료',
+        eventLog: [
+          ...baseStep.eventLog,
+          `${ts} argocd-controller: selfHeal=true -> reconciled ${baseStep.nodes.length} resources to Git state`,
+        ],
+      },
+    })
+  },
+
+  resetSandbox: () => {
+    const baseStep = getActiveStep(get())
+    const currentSelected = get().selectedNodeId
+    const stillExists = baseStep.nodes.some((n) => n.id === currentSelected)
+    set({
+      sandboxOverride: null,
+      selectedNodeId: stillExists ? currentSelected : (baseStep.nodes[0]?.id ?? null),
+    })
+  },
+
   loadCustomScenario: (scenario) => {
     if (!scenario?.id || !Array.isArray(scenario.steps) || scenario.steps.length === 0) {
       set({ importError: '올바른 시나리오 JSON 형식이 아닙니다 (id, steps 배열 필요).' })
       return
     }
-    const existing = get().scenarios.filter((s) => s.id !== scenario.id)
+    const normalized: Scenario = {
+      ...scenario,
+      category: scenario.category ?? 'Live',
+      difficulty: scenario.difficulty ?? 'Intermediate',
+    }
+    const existing = get().scenarios.filter((s) => s.id !== normalized.id)
     set({
-      scenarios: [...existing, scenario],
-      scenarioId: scenario.id,
+      scenarios: [...existing, normalized],
+      scenarioId: normalized.id,
       stepIndex: 0,
+      categoryFilter: 'All',
       mode: 'live',
       isPlaying: false,
+      sandboxOverride: null,
       importError: null,
-      selectedNodeId: scenario.steps[0]?.nodes[0]?.id ?? null,
+      selectedNodeId: normalized.steps[0]?.nodes[0]?.id ?? null,
     })
   },
 

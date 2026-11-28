@@ -27,6 +27,8 @@ const KIND_LABEL: Record<ResourceKind, string> = {
   deployment: 'DEPLOY',
   replicaset: 'RS',
   pod: 'POD',
+  hpa: 'HPA',
+  configmap: 'CONFIG',
 }
 
 const EDGE_COLOR: Record<ClusterEdge['kind'], string> = {
