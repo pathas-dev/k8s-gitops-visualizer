@@ -720,7 +720,7 @@ export function reconcileCluster(
         name: `invalid-${manifest.id.slice(-5)}`,
         kind: 'configmap',
         namespace: 'error',
-        position: [-0.2, 0.6, -1.3 - parseErrorCount * 1.8],
+        position: [4.25, 0.6, -5.2 - parseErrorCount * 2.0],
         health: 'degraded',
         metrics: 'YAML Error',
         summary: `YAML 파싱 실패: ${parsed.error}`,
@@ -776,7 +776,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'configmap',
       namespace: entry.parsed.namespace,
-      position: [-1.85, 0.6, -0.55 - idx * 1.9],
+      position: [4.25, 0.6, -3.2 - idx * 2.0],
       health,
       metrics: brokenPort
         ? 'ParseError'
@@ -846,7 +846,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'hpa',
       namespace: entry.parsed.namespace,
-      position: [1.55, 0.8, -3.5 - idx * 2.0],
+      position: [1.25, 0.8, -3.4 - idx * 2.0],
       health,
       replicas: `${min}~${max}`,
       metrics: `CPU ${cpuNow}% / ${targetCpu}%`,
@@ -1066,7 +1066,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'deployment',
       namespace: entry.parsed.namespace,
-      position: [0.85, 0.9, zBase],
+      position: [1.25, 0.9, zBase],
       health: depHealth,
       replicas: `${readyPodsCount}/${effectiveReplicas}`,
       imageTag,
@@ -1084,7 +1084,7 @@ export function reconcileCluster(
         name: rsName,
         kind: 'replicaset',
         namespace: entry.parsed.namespace,
-        position: [4.15, 0.7, rsZ],
+        position: [4.25, 0.7, rsZ],
         health: depHealth,
         replicas: `${readyPodsCount}/${effectiveReplicas}`,
         imageTag,
@@ -1208,7 +1208,7 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = svcCount <= 1 ? 1.45 : 0.6 + idx * 2.5
+    const zPos = svcCount <= 1 ? 1.55 : 0.6 + idx * 2.4
     const health: ResourceHealth =
       readyTargets.length === 0
         ? 'degraded'
@@ -1222,7 +1222,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'service',
       namespace: entry.parsed.namespace,
-      position: [-0.95, 0.6, zPos],
+      position: [-1.55, 0.6, zPos],
       health,
       metrics: `${readyTargets.length} Endpoints`,
       summary:
@@ -1301,7 +1301,7 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = ingCount <= 1 ? 2.55 : 1.0 + idx * 2.4
+    const zPos = ingCount <= 1 ? 2.45 : 1.0 + idx * 2.4
     const health: ResourceHealth =
       missingServices.length > 0 || backendTargets.length === 0
         ? 'degraded'
@@ -1358,7 +1358,7 @@ export function reconcileCluster(
       name: 'gitops/prod',
       kind: 'git',
       namespace: 'github/main',
-      position: [-6.0, 0.8, -3.2 - idx * 2.0],
+      position: [-6.0, 0.8, -3.4 - idx * 2.0],
       health: 'synced',
       summary: '현재 시뮬레이터의 "Git 기준 저장" 스냅샷 상태를 나타냅니다.',
       yaml: entry.manifest.yaml,
@@ -1370,7 +1370,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'argocd',
       namespace: entry.parsed.namespace,
-      position: [-2.2, 0.8, -3.2 - idx * 2.0],
+      position: [-2.2, 0.8, -3.4 - idx * 2.0],
       health: hasDrift ? 'out-of-sync' : 'synced',
       metrics: hasDrift ? `Diff (${scopedDrifts.length})` : 'In Sync',
       summary: hasDrift

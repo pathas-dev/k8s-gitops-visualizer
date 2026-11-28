@@ -574,11 +574,13 @@ function EdgeConnection({
 function ZoneFloorCaption({
   text,
   color,
+  maxWidth = 4.2,
   position,
 }: {
   text: string
   color: string
-  position: [number, number, number]
+  maxWidth?: number
+  position?: [number, number, number]
 }) {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -601,88 +603,249 @@ function ZoneFloorCaption({
 
   useEffect(() => () => texture.dispose(), [texture])
 
+  const planeW = Math.min(4.2, Math.max(2.0, maxWidth))
+  const planeH = planeW * (64 / 640)
+
   return (
-    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[4.4, 0.44]} />
+    <mesh position={position ?? [0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[planeW, planeH]} />
       <meshBasicMaterial map={texture} transparent depthWrite={false} />
     </mesh>
   )
 }
 
-function ZonePlates({ hasPreview }: { hasPreview: boolean }) {
-  const zones = useMemo(() => {
-    const baseZones: Array<{
-      label: string
-      center: readonly [number, number, number]
-      size: readonly [number, number]
-      color: string
-    }> = [
-      {
-        label: 'GITOPS CONTROL PLANE',
-        center: [-4.1, -0.45, -3.2],
-        size: [6.4, 2.7],
-        color: '#49b3f2',
-      },
-      {
-        label: 'INGRESS & SERVICE',
-        center: [-3.1, -0.45, hasPreview ? 0.5 : 1.9],
-        size: [5.9, hasPreview ? 2.6 : 3.6],
-        color: '#2ec28b',
-      },
-      {
-        label: 'KUBERNETES WORKLOADS',
-        center: [4.0, -0.45, hasPreview ? -0.1 : 0.1],
-        size: [8.0, hasPreview ? 5.2 : 10.2],
-        color: '#c5a880',
-      },
-    ]
+type DynamicZoneId = 'gitops' | 'network' | 'workloads' | 'preview'
 
-    if (hasPreview) {
-      baseZones.push({
-        label: 'PREVIEW NAMESPACE',
-        center: [0.95, -0.45, 4.4],
-        size: [14.1, 2.4],
-        color: '#e8a838',
-      })
+interface DynamicZonePlate {
+  id: DynamicZoneId
+  label: string
+  color: string
+  cx: number
+  cz: number
+  width: number
+  depth: number
+}
+
+const UNIT_BORDER_POINTS: Array<[number, number, number]> = [
+  [-0.5, 0.005, -0.5],
+  [0.5, 0.005, -0.5],
+  [0.5, 0.005, 0.5],
+  [-0.5, 0.005, 0.5],
+  [-0.5, 0.005, -0.5],
+]
+
+function buildDynamicZones(nodes: ClusterNode[]): DynamicZonePlate[] {
+  if (nodes.length === 0) return []
+
+  const previewNodes: ClusterNode[] = []
+  const gitopsNodes: ClusterNode[] = []
+  const networkNodes: ClusterNode[] = []
+  const workloadNodes: ClusterNode[] = []
+
+  for (const n of nodes) {
+    if (n.namespace === 'demo-preview') {
+      previewNodes.push(n)
+    } else if (n.kind === 'git' || n.kind === 'argocd') {
+      gitopsNodes.push(n)
+    } else if (n.kind === 'ingress' || n.kind === 'service') {
+      networkNodes.push(n)
+    } else {
+      workloadNodes.push(n)
     }
+  }
 
-    return baseZones
-  }, [hasPreview])
+  const measureBox = (
+    id: DynamicZoneId,
+    label: string,
+    color: string,
+    groupNodes: ClusterNode[],
+  ): DynamicZonePlate => {
+    let minX = Infinity
+    let maxX = -Infinity
+    let minZ = Infinity
+    let maxZ = -Infinity
+    for (const n of groupNodes) {
+      if (n.position[0] < minX) minX = n.position[0]
+      if (n.position[0] > maxX) maxX = n.position[0]
+      if (n.position[2] < minZ) minZ = n.position[2]
+      if (n.position[2] > maxZ) maxZ = n.position[2]
+    }
+    const padX = 1.1
+    const padZTop = 1.3
+    const padZBottom = 1.05
+    const left = minX - padX
+    const right = maxX + padX
+    const top = minZ - padZTop
+    const bottom = maxZ + padZBottom
+
+    return {
+      id,
+      label,
+      color,
+      cx: (left + right) / 2,
+      cz: (top + bottom) / 2,
+      width: Math.max(2.6, right - left),
+      depth: Math.max(2.35, bottom - top),
+    }
+  }
+
+  const zones: DynamicZonePlate[] = []
+
+  if (gitopsNodes.length > 0) {
+    zones.push(measureBox('gitops', 'GITOPS CONTROL PLANE', '#49b3f2', gitopsNodes))
+  }
+
+  if (networkNodes.length > 0) {
+    const hasIng = networkNodes.some((n) => n.kind === 'ingress')
+    const hasSvc = networkNodes.some((n) => n.kind === 'service')
+    const netLabel =
+      hasIng && hasSvc
+        ? 'INGRESS & SERVICE'
+        : hasIng
+          ? 'INGRESS EDGE'
+          : 'SERVICE ROUTING'
+    zones.push(measureBox('network', netLabel, '#2ec28b', networkNodes))
+  }
+
+  if (workloadNodes.length > 0) {
+    const kinds = new Set(workloadNodes.map((n) => n.kind))
+    const hasCfg = kinds.has('configmap')
+    const hasHpa = kinds.has('hpa')
+    const hasDeploy = kinds.has('deployment') || kinds.has('replicaset')
+    const hasPod = kinds.has('pod')
+
+    let workLabel = 'KUBERNETES WORKLOADS'
+    if (kinds.size === 1 && hasCfg) workLabel = 'CONFIGMAP'
+    else if (kinds.size === 1 && hasHpa) workLabel = 'AUTOSCALING (HPA)'
+    else if (!hasDeploy && !hasPod && hasCfg && hasHpa) workLabel = 'CONFIG & HPA'
+    else if (!hasDeploy && !hasCfg && !hasHpa && hasPod) workLabel = 'STANDALONE PODS'
+    else if (hasCfg) workLabel = 'WORKLOADS & CONFIG'
+
+    zones.push(measureBox('workloads', workLabel, '#c5a880', workloadNodes))
+  }
+
+  if (previewNodes.length > 0) {
+    zones.push(measureBox('preview', 'PREVIEW NAMESPACE', '#e8a838', previewNodes))
+  }
+
+  return zones
+}
+
+function ZonePlateItem({ zone }: { zone: DynamicZonePlate }) {
+  const outerRef = useRef<THREE.Group>(null)
+  const fillRef = useRef<THREE.Mesh>(null)
+  const borderRef = useRef<THREE.Group>(null)
+  const captionGroupRef = useRef<THREE.Group>(null)
+
+  const curRef = useRef({
+    cx: zone.cx,
+    cz: zone.cz,
+    width: zone.width,
+    depth: zone.depth,
+  })
+
+  const captionMaxW = Math.min(4.2, Math.max(2.0, zone.width - 0.28))
+
+  useFrame((_, delta) => {
+    const alpha = Math.min(1, delta * 9)
+    const cur = curRef.current
+    cur.cx = THREE.MathUtils.lerp(cur.cx, zone.cx, alpha)
+    cur.cz = THREE.MathUtils.lerp(cur.cz, zone.cz, alpha)
+    cur.width = THREE.MathUtils.lerp(cur.width, zone.width, alpha)
+    cur.depth = THREE.MathUtils.lerp(cur.depth, zone.depth, alpha)
+
+    if (outerRef.current) {
+      outerRef.current.position.set(cur.cx, -0.45, cur.cz)
+    }
+    if (fillRef.current) {
+      fillRef.current.scale.set(cur.width, cur.depth, 1)
+    }
+    if (borderRef.current) {
+      borderRef.current.scale.set(cur.width, 1, cur.depth)
+    }
+    if (captionGroupRef.current) {
+      const capW = Math.min(4.2, Math.max(2.0, cur.width - 0.28))
+      captionGroupRef.current.position.set(
+        -cur.width / 2 + capW / 2 + 0.16,
+        0.015,
+        -cur.depth / 2 + 0.3,
+      )
+    }
+  })
+
+  return (
+    <group ref={outerRef} position={[zone.cx, -0.45, zone.cz]}>
+      <mesh
+        ref={fillRef}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[zone.width, zone.depth, 1]}
+      >
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color={zone.color} transparent opacity={0.035} />
+      </mesh>
+      <group ref={borderRef} scale={[zone.width, 1, zone.depth]}>
+        <Line
+          points={UNIT_BORDER_POINTS}
+          color={zone.color}
+          lineWidth={1}
+          transparent
+          opacity={0.3}
+        />
+      </group>
+      <group
+        ref={captionGroupRef}
+        position={[
+          -zone.width / 2 + captionMaxW / 2 + 0.16,
+          0.015,
+          -zone.depth / 2 + 0.3,
+        ]}
+      >
+        <ZoneFloorCaption text={zone.label} color={zone.color} maxWidth={captionMaxW} />
+      </group>
+    </group>
+  )
+}
+
+function ZonePlates({ nodes }: { nodes: ClusterNode[] }) {
+  const zones = useMemo(() => buildDynamicZones(nodes), [nodes])
+
+  if (zones.length === 0) {
+    return (
+      <group position={[0.5, -0.45, 0.2]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[7.4, 4.4]} />
+          <meshBasicMaterial color="#475569" transparent opacity={0.02} />
+        </mesh>
+        <Line
+          points={[
+            [-3.7, 0.005, -2.2],
+            [3.7, 0.005, -2.2],
+            [3.7, 0.005, 2.2],
+            [-3.7, 0.005, 2.2],
+            [-3.7, 0.005, -2.2],
+          ]}
+          color="#475569"
+          lineWidth={1}
+          transparent
+          opacity={0.32}
+          dashed
+          dashScale={3}
+        />
+        <ZoneFloorCaption
+          text="EMPTY CLUSTER · ADD RESOURCES"
+          color="#64748b"
+          maxWidth={4.2}
+          position={[-3.7 + 2.1 + 0.18, 0.015, -2.2 + 0.32]}
+        />
+      </group>
+    )
+  }
 
   return (
     <group>
-      {zones.map((z) => {
-        const halfW = z.size[0] / 2
-        const halfD = z.size[1] / 2
-        const borderPoints: Array<[number, number, number]> = [
-          [-halfW, 0.005, -halfD],
-          [halfW, 0.005, -halfD],
-          [halfW, 0.005, halfD],
-          [-halfW, 0.005, halfD],
-          [-halfW, 0.005, -halfD],
-        ]
-
-        return (
-          <group key={z.label} position={[z.center[0], z.center[1], z.center[2]]}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[z.size[0], z.size[1]]} />
-              <meshBasicMaterial color={z.color} transparent opacity={0.03} />
-            </mesh>
-            <Line
-              points={borderPoints}
-              color={z.color}
-              lineWidth={1}
-              transparent
-              opacity={0.28}
-            />
-            <ZoneFloorCaption
-              text={z.label}
-              color={z.color}
-              position={[-halfW + 2.35, 0.015, -halfD + 0.34]}
-            />
-          </group>
-        )
-      })}
+      {zones.map((z) => (
+        <ZonePlateItem key={z.id} zone={z} />
+      ))}
     </group>
   )
 }
@@ -768,7 +931,7 @@ function CameraRig({
       enableDamping
       dampingFactor={0.06}
       minDistance={5.5}
-      maxDistance={32}
+      maxDistance={42}
       minPolarAngle={0.02}
       maxPolarAngle={Math.PI / 2.12}
       target={CAMERA_PRESETS.iso.target}
@@ -806,11 +969,6 @@ export function ClusterScene({
     return map
   }, [nodes])
 
-  const hasPreview = useMemo(
-    () => nodes.some((n) => n.namespace === 'demo-preview'),
-    [nodes],
-  )
-
   const visibleEdges = useMemo(
     () => edges.filter((e) => layers[e.kind]),
     [edges, layers],
@@ -819,38 +977,38 @@ export function ClusterScene({
   return (
     <div className="relative h-full w-full overflow-hidden">
       <Canvas
-        camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 120 }}
+        camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 140 }}
         dpr={[1, 2]}
         onPointerMissed={() => onSelectNode(null)}
       >
         <color attach="background" args={[BG_VOID]} />
-        <fog attach="fog" args={[BG_VOID, 22, 50]} />
+        <fog attach="fog" args={[BG_VOID, 28, 62]} />
 
         <StudioLighting />
 
         <Grid
           position={[0, -0.47, 0]}
-          args={[44, 44]}
+          args={[64, 64]}
           cellSize={1}
           cellThickness={0.45}
           cellColor="#17202d"
           sectionSize={4}
           sectionThickness={0.95}
           sectionColor="#243144"
-          fadeDistance={32}
+          fadeDistance={44}
           fadeStrength={1.6}
         />
 
         <ContactShadows
           position={[0, -0.46, 0]}
           opacity={0.5}
-          scale={28}
+          scale={42}
           blur={2.4}
           far={5}
           color="#030508"
         />
 
-        <ZonePlates hasPreview={hasPreview} />
+        <ZonePlates nodes={nodes} />
 
         {visibleEdges.map((edge, index) => {
           const fromNode = nodeMap.get(edge.from)

@@ -245,7 +245,7 @@ const POS = {
   git: [-6.0, 0.8, -3.2] as [number, number, number],
   argocd: [-2.2, 0.8, -3.2] as [number, number, number],
   hpa: [1.25, 0.8, -3.2] as [number, number, number],
-  configmap: [-0.2, 0.6, -1.3] as [number, number, number],
+  configmap: [4.35, 0.6, -3.2] as [number, number, number],
   ingress: [-4.6, 0.7, 2.0] as [number, number, number],
   service: [-1.4, 0.6, 2.0] as [number, number, number],
   deployment: [1.25, 0.9, -0.4] as [number, number, number],
