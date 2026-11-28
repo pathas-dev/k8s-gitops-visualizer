@@ -133,8 +133,8 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     to: 'deployment',
     path: 'M 230 56 C 340 56, 390 112, 504 152',
     label: 'reconciles',
-    labelX: 355,
-    labelY: 96,
+    labelX: 356,
+    labelY: 106,
     color: '#49b3f2',
     dashed: true,
   },
@@ -145,7 +145,7 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     path: 'M 586 74 L 586 138',
     label: 'scaleTargetRef',
     labelX: 586,
-    labelY: 108,
+    labelY: 106,
     color: '#e8a838',
   },
   {
@@ -155,7 +155,7 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     path: 'M 827 74 C 827 104, 646 100, 646 138',
     label: 'envFrom',
     labelX: 744,
-    labelY: 103,
+    labelY: 106,
     color: '#c5a880',
   },
   {
@@ -222,7 +222,7 @@ export function ManifestArchitectureMap({
   return (
     <div className="hud-scroll overflow-x-auto">
       <svg
-        viewBox="0 0 1120 238"
+        viewBox="0 0 1120 242"
         className="h-auto w-full min-w-[760px] select-none"
         role="img"
         aria-label="Kubernetes 핵심 리소스 연결 구조도"
@@ -298,9 +298,10 @@ export function ManifestArchitectureMap({
           strokeWidth="1"
         />
         <text
-          x="500"
+          x="1096"
           y="134"
-          fill="rgba(197, 168, 128, 0.62)"
+          textAnchor="end"
+          fill="rgba(197, 168, 128, 0.7)"
           fontSize="9"
           fontFamily="var(--font-mono)"
           letterSpacing="1.6"
@@ -333,7 +334,7 @@ export function ManifestArchitectureMap({
         {/* Edges */}
         {ARCH_EDGES.map((edge) => {
           const isTouching = edge.from === selectedId || edge.to === selectedId
-          const opacity = isTouching ? 0.95 : 0.26
+          const opacity = isTouching ? 1 : 0.48
           const strokeWidth = isTouching ? 1.85 : 1.15
           return (
             <g key={edge.id} style={{ opacity, transition: 'opacity 160ms ease' }}>
@@ -350,9 +351,13 @@ export function ManifestArchitectureMap({
                   x={edge.labelX}
                   y={edge.labelY}
                   textAnchor="middle"
-                  fill={isTouching ? edge.color : '#8b99ac'}
+                  fill={isTouching ? edge.color : '#a4b2c4'}
                   fontSize="9.5"
                   fontFamily="var(--font-mono)"
+                  stroke="#0d131c"
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                  style={{ paintOrder: 'stroke' }}
                 >
                   {edge.label}
                 </text>
