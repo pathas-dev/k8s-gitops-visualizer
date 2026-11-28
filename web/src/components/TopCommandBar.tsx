@@ -204,13 +204,9 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
             </button>
           </nav>
 
-          {activeView === 'scenarios' && (
-            <span
-              className={`font-mono-tech ml-1 hidden shrink-0 whitespace-nowrap rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)] ${
-                sandboxOverride || mode === 'live' ? 'md:inline-block' : '2xl:inline-block'
-              }`}
-            >
-              {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : '8 Scenarios'}
+          {activeView === 'scenarios' && (sandboxOverride || mode === 'live') && (
+            <span className="font-mono-tech ml-1 hidden shrink-0 whitespace-nowrap rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)] md:inline-block">
+              {sandboxOverride ? 'Sandbox' : 'Live Replay'}
             </span>
           )}
         </div>
