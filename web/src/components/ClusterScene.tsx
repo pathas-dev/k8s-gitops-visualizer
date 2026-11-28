@@ -1,22 +1,28 @@
-import { useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   ContactShadows,
+  Environment,
   Grid,
   Html,
+  Lightformer,
+  Line,
   OrbitControls,
   QuadraticBezierLine,
   RoundedBox,
 } from '@react-three/drei'
 import * as THREE from 'three'
+import type { CameraPreset, SceneLayers } from '../store/useClusterStore'
 import type { ClusterEdge, ClusterNode, ResourceHealth, ResourceKind } from '../types/topology'
 
+const BG_VOID = '#0a0e14'
+
 const HEALTH_COLOR: Record<ResourceHealth, string> = {
-  synced: '#10b981',
-  syncing: '#06b6d4',
-  'out-of-sync': '#f59e0b',
-  degraded: '#f43f5e',
-  terminating: '#fb7185',
+  synced: '#2ec28b',
+  syncing: '#49b3f2',
+  'out-of-sync': '#e8a838',
+  degraded: '#ea5b65',
+  terminating: '#c46872',
 }
 
 const KIND_LABEL: Record<ResourceKind, string> = {
@@ -32,14 +38,32 @@ const KIND_LABEL: Record<ResourceKind, string> = {
 }
 
 const EDGE_COLOR: Record<ClusterEdge['kind'], string> = {
-  gitops: '#38bdf8',
-  traffic: '#10b981',
-  owns: '#818cf8',
+  gitops: '#49b3f2',
+  traffic: '#2ec28b',
+  owns: '#c5a880',
+}
+
+const DEFAULT_LAYERS: SceneLayers = {
+  gitops: true,
+  traffic: true,
+  owns: true,
+  labels: true,
+}
+
+const CAMERA_PRESETS: Record<
+  CameraPreset,
+  { position: [number, number, number]; target: [number, number, number] }
+> = {
+  iso: { position: [0.6, 10.2, 13.4], target: [0.6, 0.2, 0.0] },
+  top: { position: [0.6, 18.8, 0.01], target: [0.6, 0.0, 0.0] },
+  control: { position: [-3.8, 6.2, 5.4], target: [-3.4, 0.4, -1.6] },
+  workloads: { position: [5.8, 7.6, 9.6], target: [4.2, 0.4, 0.2] },
 }
 
 interface NodeMeshProps {
   node: ClusterNode
   selected: boolean
+  showLabel: boolean
   onSelect: (id: string) => void
 }
 
@@ -47,24 +71,41 @@ function ResourceShape({
   kind,
   accent,
   isTerminating,
+  isSyncing,
 }: {
   kind: ResourceKind
   accent: string
   isTerminating: boolean
+  isSyncing: boolean
 }) {
   const rotorRef = useRef<THREE.Mesh>(null)
+  const counterRingRef = useRef<THREE.Mesh>(null)
 
   useFrame((_, delta) => {
+    const speed = isSyncing ? 1.35 : 0.55
     if (rotorRef.current) {
-      rotorRef.current.rotation.y += delta * 0.65
+      rotorRef.current.rotation.y += delta * speed
+    }
+    if (counterRingRef.current) {
+      counterRingRef.current.rotation.z -= delta * (speed * 0.7)
     }
   })
 
-  const bodyOpacity = isTerminating ? 0.45 : 0.96
-  const baseMetalProps = {
-    color: '#141c2c',
-    metalness: 0.55,
-    roughness: 0.28,
+  const bodyOpacity = isTerminating ? 0.42 : 0.97
+  const chassisProps = {
+    color: '#17202e',
+    metalness: 0.62,
+    roughness: 0.32,
+    envMapIntensity: 1.15,
+    transparent: isTerminating,
+    opacity: bodyOpacity,
+  } as const
+
+  const trimProps = {
+    color: '#222e42',
+    metalness: 0.72,
+    roughness: 0.24,
+    envMapIntensity: 1.2,
     transparent: isTerminating,
     opacity: bodyOpacity,
   } as const
@@ -73,16 +114,19 @@ function ResourceShape({
     case 'git':
       return (
         <group>
-          <RoundedBox args={[1.25, 0.35, 1.25]} radius={0.08} smoothness={4} position={[0, -0.22, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[1.28, 0.3, 1.28]} radius={0.07} smoothness={4} position={[0, -0.24, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <mesh ref={rotorRef} position={[0, 0.32, 0]}>
-            <octahedronGeometry args={[0.42, 0]} />
+          <RoundedBox args={[1.1, 0.06, 1.1]} radius={0.02} smoothness={2} position={[0, -0.07, 0]}>
+            <meshStandardMaterial color="#1e293b" emissive={accent} emissiveIntensity={0.35} metalness={0.5} roughness={0.25} />
+          </RoundedBox>
+          <mesh ref={rotorRef} position={[0, 0.34, 0]}>
+            <octahedronGeometry args={[0.4, 0]} />
             <meshStandardMaterial
-              color="#1e293b"
+              color="#1c2738"
               emissive={accent}
-              emissiveIntensity={0.45}
-              metalness={0.4}
+              emissiveIntensity={0.5}
+              metalness={0.55}
               roughness={0.2}
             />
           </mesh>
@@ -92,24 +136,28 @@ function ResourceShape({
     case 'argocd':
       return (
         <group>
-          <mesh position={[0, -0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.62, 0.075, 16, 40]} />
+          <mesh position={[0, -0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.64, 0.065, 16, 48]} />
             <meshStandardMaterial
-              color="#1e293b"
+              color="#1c2738"
               emissive={accent}
               emissiveIntensity={0.65}
-              metalness={0.6}
-              roughness={0.2}
+              metalness={0.68}
+              roughness={0.22}
             />
           </mesh>
-          <mesh ref={rotorRef} position={[0, 0.2, 0]}>
-            <octahedronGeometry args={[0.36, 0]} />
+          <mesh ref={counterRingRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2.25, 0.22, 0]}>
+            <torusGeometry args={[0.47, 0.04, 14, 40]} />
+            <meshStandardMaterial {...trimProps} emissive={accent} emissiveIntensity={0.35} />
+          </mesh>
+          <mesh ref={rotorRef} position={[0, 0.24, 0]}>
+            <octahedronGeometry args={[0.32, 0]} />
             <meshStandardMaterial
-              color="#0f172a"
+              color="#111927"
               emissive={accent}
-              emissiveIntensity={0.5}
-              metalness={0.5}
-              roughness={0.2}
+              emissiveIntensity={0.58}
+              metalness={0.55}
+              roughness={0.18}
             />
           </mesh>
         </group>
@@ -118,23 +166,26 @@ function ResourceShape({
     case 'ingress':
       return (
         <group>
-          <RoundedBox args={[1.45, 0.22, 0.9]} radius={0.06} smoothness={4} position={[0, -0.25, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[1.48, 0.18, 0.92]} radius={0.05} smoothness={4} position={[0, -0.28, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <RoundedBox args={[0.2, 0.72, 0.72]} radius={0.05} smoothness={4} position={[-0.48, 0.14, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[0.2, 0.72, 0.68]} radius={0.05} smoothness={4} position={[-0.49, 0.12, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <RoundedBox args={[0.2, 0.72, 0.72]} radius={0.05} smoothness={4} position={[0.48, 0.14, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[0.2, 0.72, 0.68]} radius={0.05} smoothness={4} position={[0.49, 0.12, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <RoundedBox args={[1.18, 0.16, 0.72]} radius={0.05} smoothness={4} position={[0, 0.52, 0]}>
+          <RoundedBox args={[1.2, 0.15, 0.7]} radius={0.04} smoothness={4} position={[0, 0.51, 0]}>
             <meshStandardMaterial
-              color="#162032"
+              color="#1b2638"
               emissive={accent}
-              emissiveIntensity={0.35}
-              metalness={0.5}
-              roughness={0.25}
+              emissiveIntensity={0.42}
+              metalness={0.6}
+              roughness={0.22}
             />
+          </RoundedBox>
+          <RoundedBox args={[0.74, 0.05, 0.12]} radius={0.02} smoothness={2} position={[0, -0.17, 0.36]}>
+            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.85} />
           </RoundedBox>
         </group>
       )
@@ -142,18 +193,22 @@ function ResourceShape({
     case 'service':
       return (
         <group>
-          <mesh position={[0, -0.12, 0]}>
-            <cylinderGeometry args={[0.68, 0.76, 0.3, 6]} />
-            <meshStandardMaterial {...baseMetalProps} />
+          <mesh position={[0, -0.16, 0]}>
+            <cylinderGeometry args={[0.68, 0.78, 0.28, 6]} />
+            <meshStandardMaterial {...chassisProps} />
           </mesh>
-          <mesh position={[0, 0.16, 0]}>
-            <cylinderGeometry args={[0.34, 0.34, 0.24, 6]} />
+          <mesh position={[0, 0.04, 0]}>
+            <cylinderGeometry args={[0.5, 0.55, 0.12, 6]} />
+            <meshStandardMaterial {...trimProps} />
+          </mesh>
+          <mesh position={[0, 0.21, 0]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.2, 6]} />
             <meshStandardMaterial
-              color="#0f172a"
+              color="#111a28"
               emissive={accent}
-              emissiveIntensity={0.55}
-              metalness={0.5}
-              roughness={0.2}
+              emissiveIntensity={0.65}
+              metalness={0.55}
+              roughness={0.18}
             />
           </mesh>
         </group>
@@ -162,16 +217,19 @@ function ResourceShape({
     case 'deployment':
       return (
         <group>
-          <RoundedBox args={[1.35, 0.92, 1.1]} radius={0.1} smoothness={4} position={[0, 0.05, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[1.38, 0.88, 1.12]} radius={0.09} smoothness={4} position={[0, 0.02, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <RoundedBox args={[1.15, 0.12, 0.9]} radius={0.04} smoothness={4} position={[0, 0.56, 0]}>
+          <RoundedBox args={[1.42, 0.08, 0.92]} radius={0.02} smoothness={2} position={[0, -0.18, 0]}>
+            <meshStandardMaterial {...trimProps} />
+          </RoundedBox>
+          <RoundedBox args={[1.16, 0.11, 0.9]} radius={0.04} smoothness={4} position={[0, 0.52, 0]}>
             <meshStandardMaterial
-              color="#0f172a"
+              color="#121b2b"
               emissive={accent}
-              emissiveIntensity={0.45}
-              metalness={0.5}
-              roughness={0.25}
+              emissiveIntensity={0.55}
+              metalness={0.55}
+              roughness={0.2}
             />
           </RoundedBox>
         </group>
@@ -180,17 +238,70 @@ function ResourceShape({
     case 'replicaset':
       return (
         <group>
-          <RoundedBox args={[1.05, 0.72, 0.95]} radius={0.09} smoothness={4} position={[0, 0, 0]}>
-            <meshStandardMaterial {...baseMetalProps} />
+          <RoundedBox args={[1.08, 0.68, 0.96]} radius={0.08} smoothness={4} position={[0, 0, 0]}>
+            <meshStandardMaterial {...chassisProps} />
           </RoundedBox>
-          <RoundedBox args={[1.08, 0.1, 0.98]} radius={0.03} smoothness={4} position={[0, 0.12, 0]}>
+          <RoundedBox args={[1.12, 0.07, 1.0]} radius={0.02} smoothness={2} position={[0, 0.14, 0]}>
             <meshStandardMaterial
-              color="#111827"
+              color="#141e2e"
               emissive={accent}
-              emissiveIntensity={0.45}
-              metalness={0.5}
+              emissiveIntensity={0.5}
+              metalness={0.55}
               roughness={0.2}
             />
+          </RoundedBox>
+          <RoundedBox args={[1.12, 0.06, 1.0]} radius={0.02} smoothness={2} position={[0, -0.12, 0]}>
+            <meshStandardMaterial
+              color="#141e2e"
+              emissive={accent}
+              emissiveIntensity={0.3}
+              metalness={0.55}
+              roughness={0.22}
+            />
+          </RoundedBox>
+        </group>
+      )
+
+    case 'hpa':
+      return (
+        <group>
+          <RoundedBox args={[1.22, 0.16, 0.88]} radius={0.05} smoothness={4} position={[0, -0.28, 0]}>
+            <meshStandardMaterial {...chassisProps} />
+          </RoundedBox>
+          <RoundedBox args={[0.24, 0.42, 0.34]} radius={0.04} smoothness={3} position={[-0.36, -0.02, 0]}>
+            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.35} metalness={0.5} roughness={0.25} />
+          </RoundedBox>
+          <RoundedBox args={[0.24, 0.66, 0.34]} radius={0.04} smoothness={3} position={[0, 0.1, 0]}>
+            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.58} metalness={0.5} roughness={0.22} />
+          </RoundedBox>
+          <RoundedBox args={[0.24, 0.9, 0.34]} radius={0.04} smoothness={3} position={[0.36, 0.22, 0]}>
+            <meshStandardMaterial color="#142032" emissive={accent} emissiveIntensity={0.8} metalness={0.5} roughness={0.2} />
+          </RoundedBox>
+        </group>
+      )
+
+    case 'configmap':
+      return (
+        <group>
+          {[-0.2, 0.04, 0.28].map((y, idx) => (
+            <RoundedBox
+              key={y}
+              args={[1.14, 0.13, 0.86]}
+              radius={0.04}
+              smoothness={3}
+              position={[0, y, 0]}
+            >
+              <meshStandardMaterial
+                color="#172030"
+                emissive={idx === 2 ? accent : '#000000'}
+                emissiveIntensity={idx === 2 ? 0.38 : 0}
+                metalness={0.6}
+                roughness={0.28}
+              />
+            </RoundedBox>
+          ))}
+          <RoundedBox args={[0.88, 0.04, 0.08]} radius={0.015} smoothness={2} position={[0, 0.37, 0.34]}>
+            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.85} />
           </RoundedBox>
         </group>
       )
@@ -200,34 +311,36 @@ function ResourceShape({
       return (
         <group>
           <RoundedBox
-            args={[0.78, 0.78, 0.78]}
+            args={[0.82, 0.82, 0.82]}
             radius={0.14}
             smoothness={4}
             position={[0, 0.02, 0]}
           >
-            <meshStandardMaterial
-              color={isTerminating ? '#2b131d' : '#131d2e'}
-              metalness={0.45}
-              roughness={0.25}
-              transparent={isTerminating}
-              opacity={bodyOpacity}
+            <meshPhysicalMaterial
+              color={isTerminating ? '#2c151c' : '#1b2638'}
+              metalness={0.12}
+              roughness={0.18}
+              clearcoat={0.65}
+              clearcoatRoughness={0.15}
+              transparent
+              opacity={isTerminating ? 0.28 : 0.44}
             />
           </RoundedBox>
-          <mesh position={[0, 0.02, 0]}>
-            <sphereGeometry args={[0.2, 20, 20]} />
+          <RoundedBox args={[0.36, 0.36, 0.36]} radius={0.07} smoothness={3} position={[0, 0.02, 0]}>
             <meshStandardMaterial
               color={accent}
               emissive={accent}
-              emissiveIntensity={isTerminating ? 0.35 : 0.9}
-              roughness={0.15}
+              emissiveIntensity={isTerminating ? 0.32 : 0.95}
+              roughness={0.18}
+              metalness={0.2}
             />
-          </mesh>
+          </RoundedBox>
         </group>
       )
   }
 }
 
-function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
+function ResourceNodeMesh({ node, selected, showLabel, onSelect }: NodeMeshProps) {
   const groupRef = useRef<THREE.Group>(null)
   const ringRef = useRef<THREE.Mesh>(null)
   const [hovered, setHovered] = useState(false)
@@ -235,11 +348,12 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
   const accent = HEALTH_COLOR[node.health]
   const isTerminating = node.health === 'terminating'
   const isSyncing = node.health === 'syncing'
+  const badgeText = node.replicas ?? node.metrics
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
-    const targetY = node.position[1] + (selected ? 0.24 : hovered ? 0.12 : 0)
-    const bob = isSyncing ? Math.sin(state.clock.elapsedTime * 3.2) * 0.06 : 0
+    const targetY = node.position[1] + (selected ? 0.24 : hovered ? 0.11 : 0)
+    const bob = isSyncing ? Math.sin(state.clock.elapsedTime * 3.0) * 0.055 : 0
     groupRef.current.position.y = THREE.MathUtils.lerp(
       groupRef.current.position.y,
       targetY + bob,
@@ -248,10 +362,12 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
     if (ringRef.current) {
       const mat = ringRef.current.material as THREE.MeshStandardMaterial
       mat.emissiveIntensity = isSyncing
-        ? 0.55 + Math.sin(state.clock.elapsedTime * 4.5) * 0.35
+        ? 0.55 + Math.sin(state.clock.elapsedTime * 4.2) * 0.32
         : selected
           ? 0.95
-          : 0.4
+          : hovered
+            ? 0.65
+            : 0.38
     }
   })
 
@@ -273,49 +389,62 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
         document.body.style.cursor = 'auto'
       }}
     >
-      {/* Status base ring */}
       <mesh ref={ringRef} position={[0, -0.44, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.72, selected ? 0.86 : 0.81, 36]} />
+        <ringGeometry args={[0.72, selected ? 0.86 : 0.8, 40]} />
         <meshStandardMaterial
           color={accent}
           emissive={accent}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.4}
           side={THREE.DoubleSide}
           transparent
-          opacity={isTerminating ? 0.45 : 0.9}
+          opacity={isTerminating ? 0.42 : 0.88}
         />
       </mesh>
 
-      <ResourceShape kind={node.kind} accent={accent} isTerminating={isTerminating} />
+      <ResourceShape
+        kind={node.kind}
+        accent={accent}
+        isTerminating={isTerminating}
+        isSyncing={isSyncing}
+      />
 
-      <Html position={[0, 1.02, 0]} center distanceFactor={13} zIndexRange={[10, 0]}>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onSelect(node.id)
-          }}
-          className={`group flex items-center gap-1.5 rounded-lg border px-2 py-1 text-left backdrop-blur-md transition-all whitespace-nowrap cursor-pointer ${
-            selected
-              ? 'border-cyan-400/80 bg-slate-900/95 shadow-[0_0_16px_rgba(6,182,212,0.35)]'
-              : 'border-slate-700/80 bg-slate-950/85 hover:border-slate-500'
-          }`}
-        >
-          <span
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }}
-          />
-          <span className="text-[10px] font-semibold tracking-wider text-slate-400">
-            {KIND_LABEL[node.kind]}
-          </span>
-          <span className="text-[11px] font-medium text-slate-100">{node.name}</span>
-          {node.replicas && (
-            <span className="rounded bg-slate-800/90 px-1 py-0.5 font-mono text-[10px] text-cyan-300">
-              {node.replicas}
+      {showLabel && (
+        <Html position={[0, 1.04, 0]} center distanceFactor={13.5} zIndexRange={[10, 0]}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSelect(node.id)
+            }}
+            style={{
+              borderColor: selected ? accent : 'rgba(98, 114, 138, 0.42)',
+              boxShadow: selected ? `0 0 18px ${accent}40` : '0 4px 16px rgba(4, 8, 14, 0.55)',
+            }}
+            className={`group flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-left backdrop-blur-md transition-all whitespace-nowrap cursor-pointer ${
+              selected ? 'bg-[#121a26]/95' : 'bg-[#0b1018]/88 hover:bg-[#121a26]/95'
+            }`}
+          >
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: accent, boxShadow: `0 0 6px ${accent}` }}
+            />
+            <span className="font-mono-tech text-[9px] font-semibold tracking-wider text-[oklch(0.62_0.015_245)]">
+              {KIND_LABEL[node.kind]}
             </span>
-          )}
-        </button>
-      </Html>
+            <span className="text-[11px] font-medium text-[oklch(0.93_0.008_245)]">
+              {node.name}
+            </span>
+            {badgeText && (
+              <span
+                className="font-mono-tech rounded bg-[oklch(0.22_0.016_248)] px-1.5 py-0.2 text-[9.5px] font-medium"
+                style={{ color: accent }}
+              >
+                {badgeText}
+              </span>
+            )}
+          </button>
+        </Html>
+      )}
     </group>
   )
 }
@@ -325,13 +454,19 @@ function EdgeConnection({
   fromNode,
   toNode,
   index,
+  isFocused,
+  hasSelection,
 }: {
   edge: ClusterEdge
   fromNode: ClusterNode
   toNode: ClusterNode
   index: number
+  isFocused: boolean
+  hasSelection: boolean
 }) {
-  const pulseRef = useRef<THREE.Mesh>(null)
+  const pulseA = useRef<THREE.Mesh>(null)
+  const pulseB = useRef<THREE.Mesh>(null)
+
   const start = useMemo<[number, number, number]>(
     () => [fromNode.position[0], fromNode.position[1] - 0.1, fromNode.position[2]],
     [fromNode.position],
@@ -343,21 +478,44 @@ function EdgeConnection({
   const mid = useMemo<[number, number, number]>(() => {
     const mx = (start[0] + end[0]) / 2
     const mz = (start[2] + end[2]) / 2
-    const lift = edge.kind === 'gitops' ? 1.45 : edge.kind === 'traffic' ? 0.95 : 0.6
+    const lift = edge.kind === 'gitops' ? 1.45 : edge.kind === 'traffic' ? 0.92 : 0.56
     return [mx, Math.max(start[1], end[1]) + lift, mz]
   }, [start, end, edge.kind])
 
   const color = EDGE_COLOR[edge.kind]
+  const showDualPulses = edge.active && edge.kind !== 'owns'
+
+  const opacity = hasSelection
+    ? isFocused
+      ? edge.active
+        ? 0.92
+        : 0.48
+      : edge.active
+        ? 0.24
+        : 0.1
+    : edge.active
+      ? 0.72
+      : 0.25
+
+  const lineWidth = isFocused ? (edge.active ? 2.2 : 1.4) : edge.active ? 1.7 : 1.05
 
   useFrame((state) => {
-    if (!pulseRef.current || !edge.active) return
-    const speed = edge.kind === 'traffic' ? 0.65 : 0.45
-    const t = (state.clock.elapsedTime * speed + index * 0.23) % 1
-    const oneMinusT = 1 - t
-    const x = oneMinusT * oneMinusT * start[0] + 2 * oneMinusT * t * mid[0] + t * t * end[0]
-    const y = oneMinusT * oneMinusT * start[1] + 2 * oneMinusT * t * mid[1] + t * t * end[1]
-    const z = oneMinusT * oneMinusT * start[2] + 2 * oneMinusT * t * mid[2] + t * t * end[2]
-    pulseRef.current.position.set(x, y, z)
+    if (!edge.active) return
+    const speed = edge.kind === 'traffic' ? 0.62 : 0.42
+    const setPos = (mesh: THREE.Mesh | null, phase: number) => {
+      if (!mesh) return
+      const t = (state.clock.elapsedTime * speed + index * 0.21 + phase) % 1
+      const omt = 1 - t
+      mesh.position.set(
+        omt * omt * start[0] + 2 * omt * t * mid[0] + t * t * end[0],
+        omt * omt * start[1] + 2 * omt * t * mid[1] + t * t * end[1],
+        omt * omt * start[2] + 2 * omt * t * mid[2] + t * t * end[2],
+      )
+    }
+    setPos(pulseA.current, 0)
+    if (showDualPulses) {
+      setPos(pulseB.current, 0.5)
+    }
   })
 
   return (
@@ -367,50 +525,199 @@ function EdgeConnection({
         end={end}
         mid={mid}
         color={color}
-        lineWidth={edge.active ? 1.8 : 1.1}
+        lineWidth={lineWidth}
         transparent
-        opacity={edge.active ? 0.72 : 0.24}
+        opacity={opacity}
         dashed={!edge.active}
         dashScale={4}
       />
       {edge.active && (
-        <mesh ref={pulseRef}>
-          <sphereGeometry args={[0.075, 12, 12]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} />
+        <mesh ref={pulseA}>
+          <sphereGeometry args={[isFocused ? 0.085 : 0.068, 12, 12]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.55} />
+        </mesh>
+      )}
+      {showDualPulses && (
+        <mesh ref={pulseB}>
+          <sphereGeometry args={[isFocused ? 0.075 : 0.058, 12, 12]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.25} />
         </mesh>
       )}
     </group>
   )
 }
 
-function ZonePlates() {
-  const zones = [
-    { label: 'GITOPS CONTROL PLANE', center: [-4.1, -0.45, -3.2] as const, size: [6.4, 2.7] as const, color: '#38bdf8' },
-    { label: 'INGRESS & SERVICE', center: [-3.0, -0.45, 2.2] as const, size: [5.8, 2.5] as const, color: '#10b981' },
-    { label: 'KUBERNETES WORKLOADS', center: [4.2, -0.45, -0.3] as const, size: [7.2, 8.8] as const, color: '#818cf8' },
-  ]
+function ZonePlates({ hasPreview }: { hasPreview: boolean }) {
+  const zones = useMemo(() => {
+    const baseZones: Array<{
+      label: string
+      center: readonly [number, number, number]
+      size: readonly [number, number]
+      color: string
+    }> = [
+      {
+        label: 'GITOPS CONTROL PLANE',
+        center: [-4.1, -0.45, -3.2],
+        size: [6.4, 2.7],
+        color: '#49b3f2',
+      },
+      {
+        label: 'INGRESS & SERVICE',
+        center: [-3.1, -0.45, hasPreview ? 0.5 : 1.9],
+        size: [5.9, hasPreview ? 2.6 : 3.6],
+        color: '#2ec28b',
+      },
+      {
+        label: 'KUBERNETES WORKLOADS',
+        center: [4.2, -0.45, hasPreview ? -0.1 : 0.1],
+        size: [7.4, hasPreview ? 5.2 : 10.2],
+        color: '#c5a880',
+      },
+    ]
+
+    if (hasPreview) {
+      baseZones.push({
+        label: 'PREVIEW NAMESPACE (demo-preview)',
+        center: [0.95, -0.45, 4.4],
+        size: [13.9, 2.4],
+        color: '#e8a838',
+      })
+    }
+
+    return baseZones
+  }, [hasPreview])
 
   return (
     <group>
-      {zones.map((z) => (
-        <group key={z.label} position={[z.center[0], z.center[1], z.center[2]]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[z.size[0], z.size[1]]} />
-            <meshBasicMaterial color={z.color} transparent opacity={0.035} />
-          </mesh>
-          <Html
-            position={[-z.size[0] / 2 + 0.2, 0.02, -z.size[1] / 2 + 0.2]}
-            transform
-            rotation={[-Math.PI / 2, 0, 0]}
-            zIndexRange={[1, 0]}
-          >
-            <div className="pointer-events-none select-none font-mono text-[10px] font-semibold tracking-[0.18em] text-slate-500/80 whitespace-nowrap">
-              {z.label}
-            </div>
-          </Html>
-        </group>
-      ))}
+      {zones.map((z) => {
+        const halfW = z.size[0] / 2
+        const halfD = z.size[1] / 2
+        const borderPoints: Array<[number, number, number]> = [
+          [-halfW, 0.005, -halfD],
+          [halfW, 0.005, -halfD],
+          [halfW, 0.005, halfD],
+          [-halfW, 0.005, halfD],
+          [-halfW, 0.005, -halfD],
+        ]
+
+        return (
+          <group key={z.label} position={[z.center[0], z.center[1], z.center[2]]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[z.size[0], z.size[1]]} />
+              <meshBasicMaterial color={z.color} transparent opacity={0.03} />
+            </mesh>
+            <Line
+              points={borderPoints}
+              color={z.color}
+              lineWidth={1}
+              transparent
+              opacity={0.28}
+            />
+            <Html
+              position={[-halfW + 0.22, 0.02, -halfD + 0.22]}
+              transform
+              rotation={[-Math.PI / 2, 0, 0]}
+              zIndexRange={[1, 0]}
+            >
+              <div className="font-mono-tech pointer-events-none select-none text-[9.5px] font-semibold tracking-[0.2em] text-[oklch(0.58_0.02_245/0.85)] whitespace-nowrap">
+                {z.label}
+              </div>
+            </Html>
+          </group>
+        )
+      })}
     </group>
+  )
+}
+
+function StudioLighting() {
+  return (
+    <>
+      <Environment resolution={256} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={1.9}
+          color="#e2edf8"
+          scale={[18, 12, 1]}
+          position={[0, 12, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.35}
+          color="#7cc4f5"
+          scale={[10, 6, 1]}
+          position={[-14, 5, -6]}
+          rotation={[0, Math.PI / 2.2, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.9}
+          color="#ecd8bf"
+          scale={[10, 6, 1]}
+          position={[14, 4, 6]}
+          rotation={[0, -Math.PI / 2.2, 0]}
+        />
+      </Environment>
+
+      <ambientLight intensity={0.38} />
+      <hemisphereLight args={['#b8d4f0', BG_VOID, 0.55]} />
+      <directionalLight position={[10, 16, 10]} intensity={1.15} color="#f8fafc" />
+      <directionalLight position={[-12, 8, -10]} intensity={0.55} color="#49b3f2" />
+    </>
+  )
+}
+
+function CameraRig({
+  preset,
+  nonce,
+}: {
+  preset: CameraPreset
+  nonce: number
+}) {
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
+  const { camera } = useThree()
+  const animatingRef = useRef(false)
+  const goalPos = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.position))
+  const goalTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.target))
+
+  useEffect(() => {
+    if (nonce === 0) return
+    const cfg = CAMERA_PRESETS[preset]
+    goalPos.current.set(...cfg.position)
+    goalTarget.current.set(...cfg.target)
+    animatingRef.current = true
+  }, [preset, nonce])
+
+  useFrame((_, delta) => {
+    if (!animatingRef.current || !controlsRef.current) return
+    const alpha = Math.min(1, delta * 5.2)
+    camera.position.lerp(goalPos.current, alpha)
+    controlsRef.current.target.lerp(goalTarget.current, alpha)
+    controlsRef.current.update()
+
+    if (
+      camera.position.distanceTo(goalPos.current) < 0.04 &&
+      controlsRef.current.target.distanceTo(goalTarget.current) < 0.04
+    ) {
+      animatingRef.current = false
+    }
+  })
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.06}
+      minDistance={5.5}
+      maxDistance={28}
+      maxPolarAngle={Math.PI / 2.12}
+      target={CAMERA_PRESETS.iso.target}
+      onStart={() => {
+        animatingRef.current = false
+      }}
+    />
   )
 }
 
@@ -418,6 +725,9 @@ interface ClusterSceneProps {
   nodes: ClusterNode[]
   edges: ClusterEdge[]
   selectedNodeId: string | null
+  layers?: SceneLayers
+  cameraPreset?: CameraPreset
+  cameraNonce?: number
   onSelectNode: (id: string | null) => void
 }
 
@@ -425,6 +735,9 @@ export function ClusterScene({
   nodes,
   edges,
   selectedNodeId,
+  layers = DEFAULT_LAYERS,
+  cameraPreset = 'iso',
+  cameraNonce = 0,
   onSelectNode,
 }: ClusterSceneProps) {
   const nodeMap = useMemo(() => {
@@ -433,48 +746,57 @@ export function ClusterScene({
     return map
   }, [nodes])
 
+  const hasPreview = useMemo(
+    () => nodes.some((n) => n.namespace === 'demo-preview'),
+    [nodes],
+  )
+
+  const visibleEdges = useMemo(
+    () => edges.filter((e) => layers[e.kind]),
+    [edges, layers],
+  )
+
   return (
     <Canvas
-      camera={{ position: [0.5, 9.8, 12.8], fov: 42, near: 0.1, far: 120 }}
+      camera={{ position: CAMERA_PRESETS.iso.position, fov: 42, near: 0.1, far: 120 }}
       dpr={[1, 2]}
       onPointerMissed={() => onSelectNode(null)}
     >
-      <color attach="background" args={['#080c14']} />
-      <fog attach="fog" args={['#080c14', 18, 42]} />
+      <color attach="background" args={[BG_VOID]} />
+      <fog attach="fog" args={[BG_VOID, 20, 46]} />
 
-      <ambientLight intensity={0.45} />
-      <hemisphereLight args={['#bae6fd', '#0f172a', 0.65]} />
-      <directionalLight position={[10, 16, 10]} intensity={1.3} color="#f8fafc" />
-      <directionalLight position={[-12, 8, -10]} intensity={0.75} color="#38bdf8" />
+      <StudioLighting />
 
       <Grid
         position={[0, -0.47, 0]}
-        args={[40, 40]}
+        args={[44, 44]}
         cellSize={1}
-        cellThickness={0.5}
-        cellColor="#1e293b"
+        cellThickness={0.45}
+        cellColor="#17202d"
         sectionSize={4}
-        sectionThickness={1}
-        sectionColor="#334155"
-        fadeDistance={28}
-        fadeStrength={1.5}
+        sectionThickness={0.95}
+        sectionColor="#243144"
+        fadeDistance={30}
+        fadeStrength={1.6}
       />
 
       <ContactShadows
         position={[0, -0.46, 0]}
-        opacity={0.45}
-        scale={26}
+        opacity={0.5}
+        scale={28}
         blur={2.4}
         far={5}
-        color="#020617"
+        color="#030508"
       />
 
-      <ZonePlates />
+      <ZonePlates hasPreview={hasPreview} />
 
-      {edges.map((edge, index) => {
+      {visibleEdges.map((edge, index) => {
         const fromNode = nodeMap.get(edge.from)
         const toNode = nodeMap.get(edge.to)
         if (!fromNode || !toNode) return null
+        const isFocused =
+          selectedNodeId !== null && (edge.from === selectedNodeId || edge.to === selectedNodeId)
         return (
           <EdgeConnection
             key={edge.id}
@@ -482,6 +804,8 @@ export function ClusterScene({
             fromNode={fromNode}
             toNode={toNode}
             index={index}
+            isFocused={isFocused}
+            hasSelection={selectedNodeId !== null}
           />
         )
       })}
@@ -491,19 +815,12 @@ export function ClusterScene({
           key={node.id}
           node={node}
           selected={node.id === selectedNodeId}
+          showLabel={layers.labels}
           onSelect={(id) => onSelectNode(id)}
         />
       ))}
 
-      <OrbitControls
-        makeDefault
-        enableDamping
-        dampingFactor={0.06}
-        minDistance={6}
-        maxDistance={26}
-        maxPolarAngle={Math.PI / 2.15}
-        target={[0.6, 0.2, -0.2]}
-      />
+      <CameraRig preset={cameraPreset} nonce={cameraNonce} />
     </Canvas>
   )
 }
