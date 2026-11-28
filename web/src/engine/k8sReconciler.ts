@@ -776,7 +776,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'configmap',
       namespace: entry.parsed.namespace,
-      position: [4.55, 0.6, -2.55 - idx * 2.0],
+      position: [5.15, 0.6, -3.45 - idx * 2.0],
       health,
       metrics: brokenPort
         ? 'ParseError'
@@ -846,7 +846,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'hpa',
       namespace: entry.parsed.namespace,
-      position: [1.25, 0.8, -3.4 - idx * 2.0],
+      position: [1.45, 0.8, -4.85 - idx * 2.0],
       health,
       replicas: `${min}~${max}`,
       metrics: `CPU ${cpuNow}% / ${targetCpu}%`,
@@ -971,8 +971,8 @@ export function reconcileCluster(
       })
     }
 
-    const zBase = depCount <= 1 ? -0.55 : idx === 0 ? -1.0 : 2.7 + (idx - 1) * 2.5
-    const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -0.75 : 3.6 + (idx - 1) * 2.5
+    const zBase = depCount <= 1 ? -0.95 : idx === 0 ? -1.25 : 2.15 + (idx - 1) * 2.5
+    const rsZ = depCount <= 1 ? -0.15 : idx === 0 ? -1.05 : 3.65 + (idx - 1) * 2.5
     const rsHash = hashShort(`${imageFull}|${JSON.stringify(templateLabels)}`)
     const rsNodeId = `rs-${entry.manifest.id}`
     const rsName = `${entry.parsed.name}-${rsHash}`
@@ -1060,13 +1060,16 @@ export function reconcileCluster(
             ? 'syncing'
             : 'synced'
 
+    const depX = depCount <= 1 ? -0.05 : idx === 0 ? 0.15 : 0.45
+    const rsX = depCount <= 1 ? 2.95 : idx === 0 ? 2.85 : 3.35
+
     nodeToManifestId[entry.nodeId] = entry.manifest.id
     nodes.push({
       id: entry.nodeId,
       name: entry.parsed.name,
       kind: 'deployment',
       namespace: entry.parsed.namespace,
-      position: [1.25, 0.9, zBase],
+      position: [depX, 0.9, zBase],
       health: depHealth,
       replicas: `${readyPodsCount}/${effectiveReplicas}`,
       imageTag,
@@ -1084,7 +1087,7 @@ export function reconcileCluster(
         name: rsName,
         kind: 'replicaset',
         namespace: entry.parsed.namespace,
-        position: [3.95, 0.7, rsZ],
+        position: [rsX, 0.7, rsZ],
         health: depHealth,
         replicas: `${readyPodsCount}/${effectiveReplicas}`,
         imageTag,
@@ -1153,9 +1156,9 @@ export function reconcileCluster(
     })
   })
 
-  // Position all Pods cleanly at x = 6.75 without overlapping
+  // Position all Pods cleanly at x = 6.65 without clipping the right rail
   const totalPods = allPods.length
-  const podSpacing = totalPods > 4 ? 1.85 : 2.5
+  const podSpacing = totalPods === 2 ? 3.2 : totalPods > 4 ? 1.9 : 2.65
   allPods.forEach((p, i) => {
     const zPos = Number(((i - (totalPods - 1) / 2) * podSpacing + 0.15).toFixed(2))
     nodes.push({
@@ -1163,7 +1166,7 @@ export function reconcileCluster(
       name: p.name,
       kind: 'pod',
       namespace: p.namespace,
-      position: [6.75, 0.5, zPos],
+      position: [6.65, 0.5, zPos],
       health: p.health,
       imageTag: p.imageTag,
       metrics: p.metrics,
@@ -1208,7 +1211,8 @@ export function reconcileCluster(
       })
     }
 
-    const zPos = svcCount <= 1 ? 1.55 : Number((0.45 + idx * 2.75).toFixed(2))
+    const svcX = svcCount <= 1 ? -1.55 : -2.35
+    const zPos = svcCount <= 1 ? 1.55 : Number((0.15 + idx * 3.35).toFixed(2))
     const health: ResourceHealth =
       readyTargets.length === 0
         ? 'degraded'
@@ -1222,7 +1226,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'service',
       namespace: entry.parsed.namespace,
-      position: [-1.55, 0.6, zPos],
+      position: [svcX, 0.6, zPos],
       health,
       metrics: `${readyTargets.length} Endpoints`,
       summary:
@@ -1301,8 +1305,8 @@ export function reconcileCluster(
       })
     }
 
-    const xPos = ingCount <= 1 ? -4.55 : Number(Math.min(-3.4, -4.35 + idx * 0.35).toFixed(2))
-    const zPos = ingCount <= 1 ? 2.45 : Number((1.75 + idx * 2.25).toFixed(2))
+    const xPos = ingCount <= 1 ? (entriesByKind.service.length > 1 ? -4.75 : -4.45) : Number(Math.min(-3.4, -4.35 + idx * 0.35).toFixed(2))
+    const zPos = ingCount <= 1 ? (entriesByKind.service.length > 1 ? 1.75 : 3.25) : Number((1.75 + idx * 2.25).toFixed(2))
     const health: ResourceHealth =
       missingServices.length > 0 || backendTargets.length === 0
         ? 'degraded'
@@ -1359,7 +1363,7 @@ export function reconcileCluster(
       name: 'gitops/prod',
       kind: 'git',
       namespace: 'github/main',
-      position: [-6.0, 0.8, -3.4 - idx * 2.0],
+      position: [-6.35, 0.8, -4.65 - idx * 2.0],
       health: 'synced',
       summary: '현재 시뮬레이터의 "Git 기준 저장" 스냅샷 상태를 나타냅니다.',
       yaml: entry.manifest.yaml,
@@ -1371,7 +1375,7 @@ export function reconcileCluster(
       name: entry.parsed.name,
       kind: 'argocd',
       namespace: entry.parsed.namespace,
-      position: [-2.2, 0.8, -3.4 - idx * 2.0],
+      position: [-2.15, 0.8, -3.55 - idx * 2.0],
       health: hasDrift ? 'out-of-sync' : 'synced',
       metrics: hasDrift ? `Diff (${scopedDrifts.length})` : 'In Sync',
       summary: hasDrift

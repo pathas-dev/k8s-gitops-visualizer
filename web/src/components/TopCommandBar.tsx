@@ -211,7 +211,11 @@ export function TopCommandBar() {
           </nav>
 
           {activeView === 'scenarios' && (
-            <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)] md:inline-block">
+            <span
+              className={`font-mono-tech ml-1 hidden shrink-0 whitespace-nowrap rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)] ${
+                sandboxOverride || mode === 'live' ? 'md:inline-block' : '2xl:inline-block'
+              }`}
+            >
               {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : '8 Scenarios'}
             </span>
           )}
@@ -219,8 +223,8 @@ export function TopCommandBar() {
 
         {/* Center Telemetry Strip */}
         {is3DView ? (
-          <div className="hidden items-center gap-2.5 xl:flex">
-            <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)]">
+          <div className="hidden shrink-0 items-center gap-2 xl:flex">
+            <div className="font-mono-tech flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)]">
               <span>NODES {effectiveNodes.length}</span>
               <span className="text-[var(--ink-muted)]">/</span>
               <span>
@@ -229,10 +233,10 @@ export function TopCommandBar() {
             </div>
 
             <div
-              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-              <GitBranch className="h-3.5 w-3.5" />
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusStyle.dot}`} />
+              <GitBranch className="h-3.5 w-3.5 shrink-0" />
               <span className="font-mono-tech">
                 {activeView === 'simulation' ? `Cluster: ${effectiveStatus}` : `Argo CD: ${effectiveStatus}`}
               </span>

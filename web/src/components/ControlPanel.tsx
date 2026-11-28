@@ -115,7 +115,7 @@ export function ControlPanel() {
         </div>
 
         {/* Category Filter Strip */}
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border-hairline)] px-2.5 py-2">
+        <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-hairline)] px-2.5 py-2">
           {categoryItems.map((cat) => {
             const active = categoryFilter === cat.value
             return (
@@ -123,7 +123,7 @@ export function ControlPanel() {
                 key={cat.value}
                 type="button"
                 onClick={() => setCategoryFilter(cat.value)}
-                className={`shrink-0 rounded px-2 py-1 text-[11.5px] font-medium transition cursor-pointer ${
+                className={`shrink-0 rounded px-1.5 py-1 text-[11px] font-medium transition cursor-pointer ${
                   active
                     ? 'border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 text-[#b8cfe6]'
                     : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-secondary)]'

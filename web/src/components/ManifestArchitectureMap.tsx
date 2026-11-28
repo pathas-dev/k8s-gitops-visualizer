@@ -355,21 +355,33 @@ export function ManifestArchitectureMap({
                 markerEnd={`url(#arrow-${edge.color.slice(1)})`}
               />
               {edge.label && (
-                <text
-                  x={edge.labelX}
-                  y={edge.labelY}
-                  textAnchor="middle"
-                  fill={isTouching ? edge.color : '#adb5c2'}
-                  fontSize={edge.largeLabel ? '11.5' : '11'}
-                  fontFamily="var(--font-mono)"
-                  fontWeight={isTouching ? '600' : '500'}
-                  stroke="#111317"
-                  strokeWidth="5"
-                  strokeLinejoin="round"
-                  style={{ paintOrder: 'stroke' }}
-                >
-                  {edge.label}
-                </text>
+                <>
+                  {edge.largeLabel && (
+                    <rect
+                      x={edge.labelX - 154}
+                      y={edge.labelY - 11}
+                      width="308"
+                      height="18"
+                      rx="4"
+                      fill="#111317"
+                    />
+                  )}
+                  <text
+                    x={edge.labelX}
+                    y={edge.labelY}
+                    textAnchor="middle"
+                    fill={isTouching ? edge.color : '#adb5c2'}
+                    fontSize={edge.largeLabel ? '11.5' : '11'}
+                    fontFamily="var(--font-mono)"
+                    fontWeight={isTouching ? '600' : '500'}
+                    stroke="#111317"
+                    strokeWidth="5"
+                    strokeLinejoin="round"
+                    style={{ paintOrder: 'stroke' }}
+                  >
+                    {edge.label}
+                  </text>
+                </>
               )}
             </g>
           )

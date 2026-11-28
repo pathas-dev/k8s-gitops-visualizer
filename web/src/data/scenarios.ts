@@ -242,18 +242,18 @@ data:
 
 // Shared spatial coordinates keep the 3D topology uncluttered across steps and scenarios.
 const POS = {
-  git: [-6.0, 0.8, -3.2] as [number, number, number],
-  argocd: [-2.2, 0.8, -3.2] as [number, number, number],
-  hpa: [1.25, 0.8, -3.2] as [number, number, number],
-  configmap: [4.35, 0.6, -3.2] as [number, number, number],
-  ingress: [-4.6, 0.7, 2.0] as [number, number, number],
-  service: [-1.4, 0.6, 2.0] as [number, number, number],
-  deployment: [1.25, 0.9, -0.4] as [number, number, number],
-  replicaset: [4.35, 0.7, -0.4] as [number, number, number],
-  pod1: [6.5, 0.5, -2.0] as [number, number, number],
-  pod2: [6.5, 0.5, 1.3] as [number, number, number],
-  pod3: [6.5, 0.5, -4.0] as [number, number, number],
-  pod4: [6.5, 0.5, 3.2] as [number, number, number],
+  git: [-6.35, 0.8, -4.65] as [number, number, number],
+  argocd: [-2.15, 0.8, -3.55] as [number, number, number],
+  hpa: [1.45, 0.8, -4.85] as [number, number, number],
+  configmap: [5.15, 0.6, -3.45] as [number, number, number],
+  ingress: [-4.45, 0.7, 3.25] as [number, number, number],
+  service: [-1.55, 0.6, 1.55] as [number, number, number],
+  deployment: [0.05, 0.9, -0.95] as [number, number, number],
+  replicaset: [2.95, 0.7, -0.15] as [number, number, number],
+  pod1: [6.65, 0.5, -1.55] as [number, number, number],
+  pod2: [6.65, 0.5, 1.75] as [number, number, number],
+  pod3: [6.65, 0.5, -3.8] as [number, number, number],
+  pod4: [6.65, 0.5, 3.4] as [number, number, number],
 }
 
 function baseControlNodes(

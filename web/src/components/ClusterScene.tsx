@@ -60,8 +60,8 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { position: [number, number, number]; target: [number, number, number] }
 > = {
-  iso: { position: [0.85, 16.2, 22.4], target: [0.85, -0.65, 0.55] },
-  top: { position: [0.7, 26.5, 0.85], target: [0.7, 0.0, 0.35] },
+  iso: { position: [0.65, 16.6, 23.2], target: [0.65, -0.55, 0.45] },
+  top: { position: [0.65, 28.0, 0.85], target: [0.65, 0.0, 0.35] },
   control: { position: [-3.6, 8.2, 7.6], target: [-3.2, 0.1, -1.0] },
   workloads: { position: [5.4, 10.2, 12.6], target: [3.9, -0.2, 0.5] },
 }
@@ -457,7 +457,7 @@ function LabelProjector({
       const px = (projectedVec.x * 0.5 + 0.5) * size.width
       const py = (-projectedVec.y * 0.5 + 0.5) * size.height
       const dist = camera.position.distanceTo(worldVec)
-      const scale = THREE.MathUtils.clamp(21.5 / Math.max(dist, 1), 0.88, 1.04)
+      const scale = THREE.MathUtils.clamp(20.2 / Math.max(dist, 1), 0.84, 0.96)
 
       btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
       btn.style.opacity = '1'
@@ -1079,7 +1079,7 @@ export function ClusterScene({
                     ? '0 6px 18px rgba(0, 0, 0, 0.55)'
                     : '0 4px 12px rgba(0, 0, 0, 0.45)',
                 }}
-                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-left backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
                   selected
                     ? 'border-[#7ca4cc]/80 bg-[#1f2530]/98'
                     : 'border-white/[0.15] bg-[#151820]/94 hover:border-white/[0.28] hover:bg-[#1a1e28]/96'
