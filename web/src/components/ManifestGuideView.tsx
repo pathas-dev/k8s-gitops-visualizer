@@ -22,13 +22,13 @@ import { ManifestArchitectureMap } from './ManifestArchitectureMap'
 import { highlightYamlLine } from './YamlCode'
 
 const CATEGORY_STYLE: Record<FieldCategory, string> = {
-  식별: 'border-[#49b3f2]/35 bg-[#49b3f2]/12 text-[#7cc4f5]',
-  '연결 고리': 'border-[#2ec28b]/35 bg-[#2ec28b]/12 text-[#2ec28b]',
-  '배포 전략': 'border-[#c5a880]/40 bg-[#c5a880]/12 text-[#dec7a4]',
-  안정성: 'border-[#2ec28b]/35 bg-[#2ec28b]/12 text-[#5cd6a9]',
-  스케일링: 'border-[#e8a838]/40 bg-[#e8a838]/12 text-[#f0be67]',
-  '설정 주입': 'border-[#c5a880]/40 bg-[#c5a880]/12 text-[#dec7a4]',
-  'GitOps 정책': 'border-[#49b3f2]/35 bg-[#49b3f2]/12 text-[#7cc4f5]',
+  식별: 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
+  '연결 고리': 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
+  '배포 전략': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[#d3c6b3]',
+  안정성: 'border-[#6ca88e]/35 bg-[#6ca88e]/10 text-[#a8d0be]',
+  스케일링: 'border-[#c89f5d]/35 bg-[#c89f5d]/10 text-[#dfc292]',
+  '설정 주입': 'border-[#b3a188]/35 bg-[#b3a188]/10 text-[#d3c6b3]',
+  'GitOps 정책': 'border-[#7ca4cc]/35 bg-[#7ca4cc]/10 text-[#b8cfe6]',
 }
 
 export function ManifestGuideView() {
@@ -65,39 +65,37 @@ export function ManifestGuideView() {
 
   return (
     <div className="hud-scroll fixed inset-0 top-13 overflow-y-auto bg-[var(--bg-void)]">
-      <div className="mx-auto max-w-[1380px] space-y-5 px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-[1380px] space-y-6 px-5 py-6 sm:px-8">
         {/* Section 1: Big-Picture Architecture + Universal 4+1 Manifest Structure */}
         <section className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3">
-            <div>
-              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink-primary)]">
-                Kubernetes 리소스 전체 그림 & 설정 파일(YAML) 해부
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                아래 아키텍처 맵에서 리소스를 클릭하면, 왜 존재하고 어떤 설정 항목들이 서로 연결되는지 바로 해부해 줍니다.
-              </p>
-            </div>
-            <div className="font-mono-tech flex flex-wrap items-center gap-3 text-[10.5px] text-[var(--ink-muted)]">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#2ec28b]" />
+          <div className="border-b border-[var(--border-hairline)] px-6 py-5">
+            <h2 className="font-display text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-[19px]">
+              Kubernetes 리소스 전체 그림 &amp; 설정 파일(YAML) 해부
+            </h2>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
+              아래 아키텍처 맵에서 리소스를 클릭하면, 왜 존재하고 어떤 설정 항목들이 서로 연결되는지 바로 해부해 줍니다.
+            </p>
+            <div className="font-mono-tech mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ink-secondary)]">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#6ca88e]" />
                 트래픽 · 실행 (Ingress / Service / Pod)
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#c5a880]" />
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#b3a188]" />
                 소유 · 설정 (Deployment / RS / Config)
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#49b3f2]" />
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#7ca4cc]" />
                 GitOps (Argo CD)
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#e8a838]" />
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#c89f5d]" />
                 오토스케일 (HPA)
               </span>
             </div>
           </div>
 
-          <div className="px-3 py-3 sm:px-4">
+          <div className="px-5 py-6 sm:px-6">
             <ManifestArchitectureMap
               selectedId={item.id}
               onSelect={handleSelectResource}
@@ -105,8 +103,8 @@ export function ManifestGuideView() {
           </div>
 
           {/* Quick-select pills (useful on touch/narrow viewports or rapid switching) */}
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] px-4 py-2.5">
-            <span className="font-mono-tech mr-1 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] px-6 py-3.5">
+            <span className="font-mono-tech mr-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
               리소스 선택:
             </span>
             {MANIFEST_GUIDE_ITEMS.map((entry) => {
@@ -116,14 +114,14 @@ export function ManifestGuideView() {
                   key={entry.id}
                   type="button"
                   onClick={() => handleSelectResource(entry.id)}
-                  className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition cursor-pointer ${
                     active
                       ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   <span
-                    className="h-1.5 w-1.5 rounded-full"
+                    className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: entry.accent }}
                   />
                   <span>{entry.kind}</span>
@@ -135,23 +133,23 @@ export function ManifestGuideView() {
           {/* Universal K8s YAML 4+1 Anatomy Strip */}
           <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] md:grid-cols-5 md:divide-x md:divide-y-0">
             {UNIVERSAL_SECTIONS.map((sec) => (
-              <div key={sec.key} className="px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5">
+              <div key={sec.key} className="px-4 py-3.5">
+                <div className="flex items-center gap-2">
                   <span
-                    className="h-1.5 w-1.5 rounded-full"
+                    className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: sec.accent }}
                   />
                   <code
-                    className="font-mono-tech text-[11px] font-semibold"
+                    className="font-mono-tech text-xs font-semibold"
                     style={{ color: sec.accent }}
                   >
                     {sec.key}
                   </code>
                 </div>
-                <div className="mt-0.5 text-[11.5px] font-medium text-[var(--ink-primary)]">
+                <div className="mt-1 text-[13px] font-semibold text-[var(--ink-primary)]">
                   {sec.role}
                 </div>
-                <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)]">
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
                   {sec.description}
                 </p>
               </div>
@@ -160,48 +158,48 @@ export function ManifestGuideView() {
         </section>
 
         {/* Section 2: Split Interactive Blueprint (Left) + Annotated YAML Explorer (Right) */}
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Structural Wrapping & Design Rationale */}
           <div className="flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] lg:col-span-5">
             {/* Resource Header */}
-            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5">
+            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className="font-mono-tech rounded border px-2 py-0.5 text-[10.5px] font-semibold"
+                  className="font-mono-tech rounded border px-2 py-0.5 text-[11px] font-semibold"
                   style={{
                     color: item.accent,
-                    borderColor: `${item.accent}55`,
-                    backgroundColor: `${item.accent}18`,
+                    borderColor: `${item.accent}45`,
+                    backgroundColor: `${item.accent}14`,
                   }}
                 >
                   {item.apiVersion}
                 </span>
-                <span className="font-mono-tech text-[10.5px] text-[var(--ink-muted)]">
+                <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
                   {item.controlledBy.length > 0 ? `상위: ${item.controlledBy.join(', ')}` : 'Root Spec'}
                 </span>
               </div>
-              <div className="mt-2 flex items-baseline gap-2.5">
-                <h3 className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+              <div className="mt-2.5 flex items-baseline gap-2.5">
+                <h3 className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
                   {item.kind}
                 </h3>
-                <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                <span className="text-[13.5px] font-medium text-[var(--ink-secondary)]">
                   {item.koreanTitle}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
                 {item.tagline}
               </p>
             </div>
 
             {/* Interactive Nesting / Layering Visualizer */}
-            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5">
-              <div className="mb-2.5 flex items-center justify-between">
-                <span className="font-mono-tech flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                  <Layers className="h-3.5 w-3.5 text-[#49b3f2]" />
+            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="font-mono-tech flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                  <Layers className="h-3.5 w-3.5 text-[#7ca4cc]" />
                   계층 감싸기 구조 (클릭 시 우측 YAML 연동)
                 </span>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {item.nestingLayers.map((ring, idx) => {
                   const isActive = activeAnn?.id === ring.annotationId
                   return (
@@ -214,10 +212,10 @@ export function ManifestGuideView() {
                         width: `calc(100% - ${idx * 14}px)`,
                         borderColor: isActive ? ring.accent : 'var(--border-hairline)',
                       }}
-                      className={`flex items-center justify-between gap-2 rounded border px-3 py-2 text-left transition cursor-pointer ${
+                      className={`flex items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-left transition cursor-pointer ${
                         isActive
                           ? 'bg-[var(--bg-elevated)]'
-                          : 'bg-[var(--bg-well)] hover:bg-[var(--bg-elevated)]/60'
+                          : 'bg-[var(--bg-well)] hover:bg-[var(--bg-elevated)]/65'
                       }`}
                     >
                       <div className="min-w-0">
@@ -226,16 +224,16 @@ export function ManifestGuideView() {
                             className="h-2 w-2 shrink-0 rounded-full"
                             style={{ backgroundColor: ring.accent }}
                           />
-                          <span className="font-mono-tech truncate text-xs font-semibold text-[var(--ink-primary)]">
+                          <span className="font-mono-tech truncate text-[13px] font-semibold text-[var(--ink-primary)]">
                             {ring.label}
                           </span>
                         </div>
-                        <p className="mt-0.5 pl-4 text-[11px] text-[var(--ink-muted)]">
+                        <p className="mt-0.5 pl-4 text-xs leading-relaxed text-[var(--ink-secondary)]">
                           {ring.sublabel}
                         </p>
                       </div>
                       <ArrowRight
-                        className="h-3.5 w-3.5 shrink-0"
+                        className="h-4 w-4 shrink-0"
                         style={{ color: isActive ? ring.accent : 'var(--ink-muted)' }}
                       />
                     </button>
@@ -245,18 +243,18 @@ export function ManifestGuideView() {
             </div>
 
             {/* Field-to-Resource Wiring Chips */}
-            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5">
-              <div className="font-mono-tech mb-2.5 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                <GitMerge className="h-3.5 w-3.5 text-[#2ec28b]" />
+            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
+              <div className="font-mono-tech mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                <GitMerge className="h-3.5 w-3.5 text-[#6ca88e]" />
                 다른 리소스와의 핵심 연결 고리
               </div>
               <div className="space-y-2">
                 {item.wiring.map((wire) => (
                   <div
                     key={wire.fromField}
-                    className="well-surface rounded border border-[var(--border-hairline)] px-3 py-2"
+                    className="well-surface rounded-md border border-[var(--border-hairline)] px-3.5 py-2.5"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <code
                         className="font-mono-tech font-medium"
                         style={{ color: wire.accent }}
@@ -268,7 +266,7 @@ export function ManifestGuideView() {
                         {wire.toTarget}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+                    <div className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                       {wire.mechanism}
                     </div>
                   </div>
@@ -277,56 +275,56 @@ export function ManifestGuideView() {
             </div>
 
             {/* Design Rationale (Why it exists / Without it / Key takeaway) */}
-            <div className="divide-y divide-[var(--border-hairline)] text-xs">
-              <div className="px-4 py-3">
-                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[#2ec28b]">
+            <div className="divide-y divide-[var(--border-hairline)] text-[13px]">
+              <div className="px-5 py-3.5">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#6ca88e]">
                   왜 이 리소스가 따로 존재할까?
                 </div>
-                <p className="mt-1 leading-relaxed text-[var(--ink-secondary)]">
+                <p className="mt-1.5 leading-relaxed text-[var(--ink-secondary)]">
                   {item.whyItExists}
                 </p>
               </div>
-              <div className="px-4 py-3">
-                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[#e8a838]">
+              <div className="px-5 py-3.5">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#c89f5d]">
                   만약 이게 없다면?
                 </div>
-                <p className="mt-1 leading-relaxed text-[var(--ink-secondary)]">
+                <p className="mt-1.5 leading-relaxed text-[var(--ink-secondary)]">
                   {item.withoutIt}
                 </p>
               </div>
-              <div className="px-4 py-3">
-                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[#49b3f2]">
+              <div className="px-5 py-3.5">
+                <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#7ca4cc]">
                   실무 설계 핵심 포인트
                 </div>
-                <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+                <p className="mt-1.5 leading-relaxed text-[var(--ink-primary)]">
                   {item.keyTakeaway}
                 </p>
               </div>
             </div>
 
             {/* CTA to Live Simulation & Guided Scenario */}
-            <div className="mt-auto flex flex-col gap-2 border-t border-[var(--border-hairline)] p-3.5 sm:flex-row">
+            <div className="mt-auto flex flex-col gap-2.5 border-t border-[var(--border-hairline)] p-4 sm:flex-row">
               <button
                 type="button"
                 onClick={() => {
                   addRawManifest(item.yaml, item.kind)
                   setActiveView('simulation')
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#2ec28b]/45 bg-[#2ec28b]/12 px-3 py-2 text-xs font-medium text-[#5be0af] transition hover:bg-[#2ec28b]/22 cursor-pointer"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3.5 py-2 text-[12.5px] font-medium text-[#a8d0be] transition hover:bg-[#6ca88e]/22 cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <Plus className="h-4 w-4 shrink-0" />
                 <span>시뮬레이션에 추가</span>
               </button>
               <button
                 type="button"
                 onClick={() => openScenarioInTopology(item.relatedScenarioId)}
-                className="flex flex-1 items-center justify-between gap-2 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-3 py-2 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/20 cursor-pointer"
+                className="flex flex-1 items-center justify-between gap-2 rounded-md border border-[#7ca4cc]/40 bg-[#7ca4cc]/12 px-3.5 py-2 text-[12.5px] font-medium text-[#b8cfe6] transition hover:bg-[#7ca4cc]/22 cursor-pointer"
               >
                 <span className="flex items-center gap-1.5 truncate">
-                  <Box className="h-3.5 w-3.5 shrink-0" />
+                  <Box className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.relatedScenarioLabel}</span>
                 </span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
             </div>
           </div>
@@ -334,37 +332,37 @@ export function ManifestGuideView() {
           {/* Right Column: Interactive Annotated YAML & Field Anatomy */}
           <div className="flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] lg:col-span-7">
             {/* YAML Header + Section Quick-Jump Chips */}
-            <div className="border-b border-[var(--border-hairline)] px-4 py-3">
+            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileCode2 className="h-4 w-4 text-[#49b3f2]" />
-                  <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
+                  <FileCode2 className="h-4 w-4 text-[#7ca4cc]" />
+                  <span className="font-display text-[15px] font-semibold text-[var(--ink-primary)]">
                     설정 파일(YAML) 라인별 해부
                   </span>
-                  <span className="font-mono-tech text-[10.5px] text-[var(--ink-muted)]">
+                  <span className="font-mono-tech text-xs text-[var(--ink-muted)]">
                     ({yamlLines.length} lines)
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleCopyYaml}
-                  className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  className="flex items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3 w-3 text-[#2ec28b]" />
-                      <span className="text-[#2ec28b]">복사됨</span>
+                      <Check className="h-3.5 w-3.5 text-[#6ca88e]" />
+                      <span className="text-[#a8d0be]">복사됨</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3 w-3" />
+                      <Copy className="h-3.5 w-3.5" />
                       <span>YAML 복사</span>
                     </>
                   )}
                 </button>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {item.annotations.map((ann) => {
                   const active = ann.id === activeAnn?.id
                   return (
@@ -372,9 +370,9 @@ export function ManifestGuideView() {
                       key={ann.id}
                       type="button"
                       onClick={() => setSelectedAnnId(ann.id)}
-                      className={`font-mono-tech rounded border px-2 py-0.5 text-[10.5px] transition cursor-pointer ${
+                      className={`font-mono-tech rounded border px-2.5 py-1 text-[11.5px] transition cursor-pointer ${
                         active
-                          ? 'border-[#49b3f2]/55 bg-[#49b3f2]/15 text-[#7cc4f5]'
+                          ? 'border-[#7ca4cc]/55 bg-[#7ca4cc]/14 text-[#b8cfe6]'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
@@ -386,7 +384,7 @@ export function ManifestGuideView() {
             </div>
 
             {/* Interactive Clickable YAML Code Well */}
-            <div className="well-surface hud-scroll overflow-x-auto border-b border-[var(--border-hairline)] py-2.5 font-mono-tech text-[11.5px] leading-[1.65]">
+            <div className="well-surface hud-scroll overflow-x-auto border-b border-[var(--border-hairline)] py-3 font-mono-tech text-[13px] leading-[1.7]">
               {yamlLines.map((line, index) => {
                 const lineNum = index + 1
                 const matchingAnn = item.annotations.find(
@@ -401,22 +399,22 @@ export function ManifestGuideView() {
                     onClick={() => {
                       if (matchingAnn) setSelectedAnnId(matchingAnn.id)
                     }}
-                    className={`relative flex min-w-max px-4 transition-colors ${
+                    className={`relative flex min-w-max px-5 transition-colors ${
                       matchingAnn ? 'cursor-pointer' : ''
                     } ${
                       isHighlighted
-                        ? 'bg-[#49b3f2]/12'
+                        ? 'bg-[#7ca4cc]/10'
                         : matchingAnn
                           ? 'hover:bg-[var(--bg-elevated)]/45'
                           : ''
                     }`}
                   >
                     {isHighlighted && (
-                      <span className="absolute inset-y-0 left-0 w-0.5 bg-[#49b3f2]" />
+                      <span className="absolute inset-y-0 left-0 w-0.5 bg-[#7ca4cc]" />
                     )}
                     <span
-                      className={`mr-4 w-6 shrink-0 select-none text-right text-[10.5px] ${
-                        isHighlighted ? 'text-[#49b3f2]' : 'text-[oklch(0.46_0.015_245)]'
+                      className={`mr-4 w-7 shrink-0 select-none text-right text-xs ${
+                        isHighlighted ? 'text-[#7ca4cc]' : 'text-[oklch(0.50_0.008_255)]'
                       }`}
                     >
                       {lineNum}
@@ -429,51 +427,51 @@ export function ManifestGuideView() {
 
             {/* Synchronized Field Anatomy Panel */}
             {activeAnn && (
-              <div className="space-y-3 px-4 py-4">
+              <div className="space-y-3.5 px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="font-mono-tech rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-xs font-semibold text-[#49b3f2]">
+                    <code className="font-mono-tech rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-0.5 text-[13px] font-semibold text-[#b8cfe6]">
                       {activeAnn.fieldPath}
                     </code>
                     <span
-                      className={`rounded border px-2 py-0.5 text-[10.5px] font-medium ${
+                      className={`rounded border px-2 py-0.5 text-[11.5px] font-medium ${
                         CATEGORY_STYLE[activeAnn.category]
                       }`}
                     >
                       {activeAnn.category}
                     </span>
-                    <span className="font-mono-tech rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] text-[var(--ink-secondary)]">
+                    <span className="font-mono-tech rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
                       {activeAnn.required ? '필수 항목' : '선택/권장'}
                     </span>
                   </div>
-                  <span className="font-mono-tech text-[10.5px] text-[var(--ink-muted)]">
+                  <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
                     LINES {activeAnn.startLine}–{activeAnn.endLine}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="well-surface rounded border border-[var(--border-hairline)] p-3">
-                    <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div className="well-surface rounded-md border border-[var(--border-hairline)] p-3.5">
+                    <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                       무엇을 설정하나요?
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--ink-primary)]">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-primary)]">
                       {activeAnn.what}
                     </p>
                   </div>
-                  <div className="well-surface rounded border border-[var(--border-hairline)] p-3">
-                    <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[#2ec28b]">
+                  <div className="well-surface rounded-md border border-[var(--border-hairline)] p-3.5">
+                    <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#6ca88e]">
                       왜 이렇게 구성하나요?
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
                       {activeAnn.why}
                     </p>
                   </div>
                 </div>
 
                 {activeAnn.pitfall && (
-                  <div className="flex items-start gap-2 rounded border border-[#e8a838]/35 bg-[#e8a838]/8 px-3 py-2 text-xs text-[#f0be67]">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <div>
+                  <div className="flex items-start gap-2 rounded-md border border-[#c89f5d]/35 bg-[#c89f5d]/8 px-3.5 py-2.5 text-[13px] text-[#dfc292]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div className="leading-relaxed">
                       <span className="font-semibold">실무 주의점: </span>
                       <span className="text-[var(--ink-secondary)]">{activeAnn.pitfall}</span>
                     </div>
@@ -486,20 +484,20 @@ export function ManifestGuideView() {
 
         {/* Section 3: 8 Core Resources Summary Matrix */}
         <section className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
-          <div className="border-b border-[var(--border-hairline)] px-4 py-3">
-            <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-              8대 핵심 리소스 역할 & 연결 키 한눈에 정리
+          <div className="border-b border-[var(--border-hairline)] px-5 py-3.5">
+            <h3 className="font-display text-[15px] font-semibold text-[var(--ink-primary)]">
+              8대 핵심 리소스 역할 &amp; 연결 키 한눈에 정리
             </h3>
           </div>
           <div className="hud-scroll overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-xs">
-              <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-well)] font-mono-tech text-[10.5px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <table className="w-full min-w-[720px] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-well)] font-mono-tech text-[11.5px] uppercase tracking-wider text-[var(--ink-muted)]">
                 <tr>
-                  <th className="px-4 py-2.5">리소스</th>
-                  <th className="px-4 py-2.5">apiVersion</th>
-                  <th className="px-4 py-2.5">핵심 존재 이유</th>
-                  <th className="px-4 py-2.5">대표 연결 키</th>
-                  <th className="px-4 py-2.5 text-right">3D 시뮬레이션</th>
+                  <th className="px-5 py-3">리소스</th>
+                  <th className="px-5 py-3">apiVersion</th>
+                  <th className="px-5 py-3">핵심 존재 이유</th>
+                  <th className="px-5 py-3">대표 연결 키</th>
+                  <th className="px-5 py-3 text-right">3D 시뮬레이션</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -515,7 +513,7 @@ export function ManifestGuideView() {
                           : 'hover:bg-[var(--bg-elevated)]/40'
                       }`}
                     >
-                      <td className="px-4 py-2.5 font-medium text-[var(--ink-primary)]">
+                      <td className="px-5 py-3 font-medium text-[var(--ink-primary)]">
                         <div className="flex items-center gap-2">
                           <span
                             className="h-2 w-2 rounded-full"
@@ -524,26 +522,26 @@ export function ManifestGuideView() {
                           <span className="font-display font-semibold">{entry.kind}</span>
                         </div>
                       </td>
-                      <td className="font-mono-tech px-4 py-2.5 text-[11px] text-[var(--ink-secondary)]">
+                      <td className="font-mono-tech px-5 py-3 text-xs text-[var(--ink-secondary)]">
                         {entry.apiVersion}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--ink-secondary)]">
+                      <td className="px-5 py-3 text-[var(--ink-secondary)]">
                         {entry.koreanTitle}
                       </td>
-                      <td className="font-mono-tech px-4 py-2.5 text-[11px] text-[#49b3f2]">
+                      <td className="font-mono-tech px-5 py-3 text-xs text-[#7ca4cc]">
                         {entry.wiring[0]?.fromField ?? '-'}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-5 py-3 text-right">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
                             openScenarioInTopology(entry.relatedScenarioId)
                           }}
-                          className="font-mono-tech inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 text-[10.5px] text-[var(--ink-secondary)] transition hover:border-[#49b3f2]/45 hover:text-[#7cc4f5] cursor-pointer"
+                          className="font-mono-tech inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] transition hover:border-[#7ca4cc]/50 hover:text-[#b8cfe6] cursor-pointer"
                         >
                           <span>실습</span>
-                          <ArrowRight className="h-3 w-3" />
+                          <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </td>
                     </tr>

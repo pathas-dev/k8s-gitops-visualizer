@@ -22,6 +22,7 @@ interface ArchitectureEdgeSpec {
   labelY: number
   color: string
   dashed?: boolean
+  largeLabel?: boolean
 }
 
 const ARCH_NODES: ArchitectureNodeSpec[] = [
@@ -30,88 +31,88 @@ const ARCH_NODES: ArchitectureNodeSpec[] = [
     title: 'Argo CD Application',
     apiVersion: 'argoproj.io/v1alpha1',
     role: 'Git → 클러스터 자동 동기화',
-    x: 34,
-    y: 22,
-    w: 196,
-    h: 52,
-    accent: '#49b3f2',
+    x: 36,
+    y: 46,
+    w: 214,
+    h: 60,
+    accent: '#7ca4cc',
   },
   {
     id: 'hpa',
     title: 'HPA',
     apiVersion: 'autoscaling/v2',
     role: 'CPU 기준 replicas 조절',
-    x: 504,
-    y: 22,
-    w: 164,
-    h: 52,
-    accent: '#e8a838',
+    x: 524,
+    y: 46,
+    w: 180,
+    h: 60,
+    accent: '#c89f5d',
   },
   {
     id: 'configmap',
     title: 'ConfigMap',
     apiVersion: 'v1',
     role: '환경변수 · 설정 분리',
-    x: 742,
-    y: 22,
-    w: 170,
-    h: 52,
-    accent: '#c5a880',
+    x: 770,
+    y: 46,
+    w: 188,
+    h: 60,
+    accent: '#b3a188',
   },
   {
     id: 'ingress',
     title: 'Ingress',
     apiVersion: 'networking.k8s.io/v1',
     role: '도메인 · URL 라우팅',
-    x: 146,
-    y: 138,
-    w: 142,
-    h: 54,
-    accent: '#2ec28b',
+    x: 150,
+    y: 218,
+    w: 150,
+    h: 60,
+    accent: '#6ca88e',
   },
   {
     id: 'service',
     title: 'Service',
     apiVersion: 'v1',
     role: '고정 VIP · 로드밸런서',
-    x: 326,
-    y: 138,
-    w: 140,
-    h: 54,
-    accent: '#2ec28b',
+    x: 338,
+    y: 218,
+    w: 148,
+    h: 60,
+    accent: '#6ca88e',
   },
   {
     id: 'deployment',
     title: 'Deployment',
     apiVersion: 'apps/v1',
     role: '롤링 배포 · 롤백 총괄',
-    x: 504,
-    y: 138,
-    w: 164,
-    h: 54,
-    accent: '#c5a880',
+    x: 528,
+    y: 218,
+    w: 178,
+    h: 60,
+    accent: '#b3a188',
   },
   {
     id: 'replicaset',
     title: 'ReplicaSet',
     apiVersion: 'apps/v1',
     role: 'Pod 수 유지 · 자가치유',
-    x: 722,
-    y: 138,
-    w: 164,
-    h: 54,
-    accent: '#c5a880',
+    x: 756,
+    y: 218,
+    w: 178,
+    h: 60,
+    accent: '#b3a188',
   },
   {
     id: 'pod',
     title: 'Pod',
     apiVersion: 'v1',
     role: '컨테이너 실행 최소 단위',
-    x: 940,
-    y: 138,
-    w: 152,
-    h: 54,
-    accent: '#2ec28b',
+    x: 984,
+    y: 218,
+    w: 166,
+    h: 60,
+    accent: '#6ca88e',
   },
 ]
 
@@ -120,93 +121,94 @@ const ARCH_EDGES: ArchitectureEdgeSpec[] = [
     id: 'argo-ing',
     from: 'argocd',
     to: 'ingress',
-    path: 'M 132 74 C 132 106, 217 104, 217 138',
+    path: 'M 143 106 C 143 150, 224 148, 224 218',
     label: 'sync',
-    labelX: 174,
-    labelY: 102,
-    color: '#49b3f2',
+    labelX: 180,
+    labelY: 152,
+    color: '#7ca4cc',
     dashed: true,
   },
   {
     id: 'argo-dep',
     from: 'argocd',
     to: 'deployment',
-    path: 'M 230 56 C 340 56, 390 112, 504 152',
+    path: 'M 250 82 C 370 82, 412 162, 528 232',
     label: 'reconciles',
-    labelX: 356,
-    labelY: 106,
-    color: '#49b3f2',
+    labelX: 386,
+    labelY: 152,
+    color: '#7ca4cc',
     dashed: true,
   },
   {
     id: 'hpa-dep',
     from: 'hpa',
     to: 'deployment',
-    path: 'M 586 74 L 586 138',
+    path: 'M 614 106 L 614 218',
     label: 'scaleTargetRef',
-    labelX: 586,
-    labelY: 106,
-    color: '#e8a838',
+    labelX: 614,
+    labelY: 152,
+    color: '#c89f5d',
   },
   {
     id: 'cfg-dep',
     from: 'configmap',
     to: 'deployment',
-    path: 'M 827 74 C 827 104, 646 100, 646 138',
+    path: 'M 864 106 C 864 150, 676 146, 676 218',
     label: 'envFrom',
-    labelX: 744,
-    labelY: 106,
-    color: '#c5a880',
+    labelX: 776,
+    labelY: 152,
+    color: '#b3a188',
   },
   {
     id: 'ext-ing',
     from: 'external',
     to: 'ingress',
-    path: 'M 110 165 L 146 165',
+    path: 'M 114 248 L 150 248',
     label: '',
-    labelX: 128,
-    labelY: 155,
-    color: '#2ec28b',
+    labelX: 132,
+    labelY: 236,
+    color: '#6ca88e',
   },
   {
     id: 'ing-svc',
     from: 'ingress',
     to: 'service',
-    path: 'M 288 165 L 326 165',
+    path: 'M 300 248 L 338 248',
     label: ':80',
-    labelX: 307,
-    labelY: 154,
-    color: '#2ec28b',
+    labelX: 319,
+    labelY: 236,
+    color: '#6ca88e',
   },
   {
     id: 'svc-pod',
     from: 'service',
     to: 'pod',
-    path: 'M 396 192 C 396 226, 1016 226, 1016 192',
+    path: 'M 412 278 C 412 326, 1067 326, 1067 278',
     label: 'label selector (app=demo-web) → Ready Pods',
-    labelX: 706,
-    labelY: 222,
-    color: '#2ec28b',
+    labelX: 740,
+    labelY: 322,
+    color: '#6ca88e',
+    largeLabel: true,
   },
   {
     id: 'dep-rs',
     from: 'deployment',
     to: 'replicaset',
-    path: 'M 668 165 L 722 165',
+    path: 'M 706 248 L 756 248',
     label: 'owns',
-    labelX: 695,
-    labelY: 154,
-    color: '#c5a880',
+    labelX: 731,
+    labelY: 236,
+    color: '#b3a188',
   },
   {
     id: 'rs-pod',
     from: 'replicaset',
     to: 'pod',
-    path: 'M 886 165 L 940 165',
+    path: 'M 934 248 L 984 248',
     label: 'owns',
-    labelX: 913,
-    labelY: 154,
-    color: '#c5a880',
+    labelX: 959,
+    labelY: 236,
+    color: '#b3a188',
   },
 ]
 
@@ -222,13 +224,13 @@ export function ManifestArchitectureMap({
   return (
     <div className="hud-scroll overflow-x-auto">
       <svg
-        viewBox="0 0 1120 242"
-        className="h-auto w-full min-w-[760px] select-none"
+        viewBox="0 0 1180 342"
+        className="h-auto w-full min-w-[820px] select-none"
         role="img"
         aria-label="Kubernetes 핵심 리소스 연결 구조도"
       >
         <defs>
-          {['#49b3f2', '#2ec28b', '#c5a880', '#e8a838'].map((col) => (
+          {['#7ca4cc', '#6ca88e', '#b3a188', '#c89f5d'].map((col) => (
             <marker
               key={col}
               id={`arrow-${col.slice(1)}`}
@@ -244,89 +246,95 @@ export function ManifestArchitectureMap({
           ))}
         </defs>
 
-        {/* Subtle Architectural Band Frames */}
+        {/* Architectural Band 1: Control, Autoscale & Config */}
         <rect
-          x="12"
-          y="8"
-          width="1096"
-          height="78"
-          rx="6"
-          fill="rgba(73, 179, 242, 0.025)"
-          stroke="rgba(104, 117, 136, 0.24)"
+          x="14"
+          y="10"
+          width="1152"
+          height="108"
+          rx="10"
+          fill="rgba(124, 164, 204, 0.03)"
+          stroke="rgba(255, 255, 255, 0.1)"
           strokeWidth="1"
         />
         <text
-          x="22"
-          y="20"
-          fill="rgba(154, 167, 184, 0.55)"
-          fontSize="9"
+          x="28"
+          y="32"
+          fill="#95a0b2"
+          fontSize="11"
           fontFamily="var(--font-mono)"
-          letterSpacing="1.6"
+          fontWeight="600"
+          letterSpacing="1.4"
         >
           GITOPS · AUTOSCALE · CONFIG PLANE
         </text>
 
+        {/* Architectural Band 2: Traffic Routing */}
         <rect
-          x="12"
-          y="122"
-          width="468"
-          height="92"
-          rx="6"
-          fill="rgba(46, 194, 139, 0.025)"
-          stroke="rgba(46, 194, 139, 0.22)"
+          x="14"
+          y="184"
+          width="486"
+          height="108"
+          rx="10"
+          fill="rgba(108, 168, 142, 0.03)"
+          stroke="rgba(108, 168, 142, 0.22)"
           strokeWidth="1"
         />
         <text
-          x="22"
-          y="134"
-          fill="rgba(46, 194, 139, 0.6)"
-          fontSize="9"
+          x="28"
+          y="206"
+          fill="#89b8a3"
+          fontSize="11"
           fontFamily="var(--font-mono)"
-          letterSpacing="1.6"
+          fontWeight="600"
+          letterSpacing="1.4"
         >
           TRAFFIC ROUTING
         </text>
 
+        {/* Architectural Band 3: Workload Ownership Chain */}
         <rect
-          x="490"
-          y="122"
-          width="618"
-          height="92"
-          rx="6"
-          fill="rgba(197, 168, 128, 0.025)"
-          stroke="rgba(197, 168, 128, 0.22)"
+          x="514"
+          y="184"
+          width="652"
+          height="108"
+          rx="10"
+          fill="rgba(179, 161, 136, 0.03)"
+          stroke="rgba(179, 161, 136, 0.22)"
           strokeWidth="1"
         />
         <text
-          x="1096"
-          y="134"
+          x="1152"
+          y="206"
           textAnchor="end"
-          fill="rgba(197, 168, 128, 0.7)"
-          fontSize="9"
+          fill="#bfb09a"
+          fontSize="11"
           fontFamily="var(--font-mono)"
-          letterSpacing="1.6"
+          fontWeight="600"
+          letterSpacing="1.4"
         >
           WORKLOAD OWNERSHIP CHAIN
         </text>
 
         {/* External HTTP Client Pill */}
         <rect
-          x="22"
-          y="149"
+          x="26"
+          y="231"
           width="88"
-          height="32"
-          rx="16"
-          fill="#0d131c"
-          stroke="rgba(46, 194, 139, 0.4)"
+          height="34"
+          rx="17"
+          fill="#14171e"
+          stroke="rgba(108, 168, 142, 0.38)"
           strokeWidth="1"
         />
         <text
-          x="66"
-          y="168.5"
+          x="70"
+          y="252"
           textAnchor="middle"
-          fill="#9aa7b8"
-          fontSize="10.5"
+          fill="#adb5c2"
+          fontSize="11.5"
           fontFamily="var(--font-mono)"
+          fontWeight="500"
         >
           HTTP :80
         </text>
@@ -334,8 +342,8 @@ export function ManifestArchitectureMap({
         {/* Edges */}
         {ARCH_EDGES.map((edge) => {
           const isTouching = edge.from === selectedId || edge.to === selectedId
-          const opacity = isTouching ? 1 : 0.48
-          const strokeWidth = isTouching ? 1.85 : 1.15
+          const opacity = isTouching ? 1 : 0.56
+          const strokeWidth = isTouching ? 1.85 : 1.2
           return (
             <g key={edge.id} style={{ opacity, transition: 'opacity 160ms ease' }}>
               <path
@@ -351,11 +359,12 @@ export function ManifestArchitectureMap({
                   x={edge.labelX}
                   y={edge.labelY}
                   textAnchor="middle"
-                  fill={isTouching ? edge.color : '#a4b2c4'}
-                  fontSize="9.5"
+                  fill={isTouching ? edge.color : '#adb5c2'}
+                  fontSize={edge.largeLabel ? '11.5' : '11'}
                   fontFamily="var(--font-mono)"
-                  stroke="#0d131c"
-                  strokeWidth="4"
+                  fontWeight={isTouching ? '600' : '500'}
+                  stroke="#111317"
+                  strokeWidth="5"
                   strokeLinejoin="round"
                   style={{ paintOrder: 'stroke' }}
                 >
@@ -389,46 +398,46 @@ export function ManifestArchitectureMap({
                 y={node.y}
                 width={node.w}
                 height={node.h}
-                rx="6"
-                fill={selected ? '#172231' : '#0f1621'}
-                stroke={selected ? node.accent : 'rgba(104, 117, 136, 0.45)'}
-                strokeWidth={selected ? 1.8 : 1}
+                rx="8"
+                fill={selected ? '#1f2530' : '#14171e'}
+                stroke={selected ? node.accent : 'rgba(255, 255, 255, 0.13)'}
+                strokeWidth={selected ? 1.6 : 1}
               />
               {/* Left color indicator bar */}
               <rect
                 x={node.x}
-                y={node.y + 6}
+                y={node.y + 8}
                 width="3"
-                height={node.h - 12}
+                height={node.h - 16}
                 rx="1.5"
                 fill={node.accent}
-                opacity={selected ? 1 : 0.65}
+                opacity={selected ? 0.95 : 0.55}
               />
               <text
-                x={node.x + 12}
-                y={node.y + 16}
+                x={node.x + 13}
+                y={node.y + 18}
                 fill={node.accent}
-                fontSize="9"
+                fontSize="10.5"
                 fontFamily="var(--font-mono)"
                 fontWeight="600"
               >
                 {node.apiVersion}
               </text>
               <text
-                x={node.x + 12}
-                y={node.y + 31}
-                fill="#e6ebf2"
-                fontSize="12.5"
+                x={node.x + 13}
+                y={node.y + 37}
+                fill="#f0f2f6"
+                fontSize="14"
                 fontFamily="var(--font-display)"
                 fontWeight="600"
               >
                 {node.title}
               </text>
               <text
-                x={node.x + 12}
-                y={node.y + 44}
-                fill="#8e9cad"
-                fontSize="10"
+                x={node.x + 13}
+                y={node.y + 52}
+                fill="#9ea8b8"
+                fontSize="11.5"
                 fontFamily="var(--font-sans)"
               >
                 {node.role}
