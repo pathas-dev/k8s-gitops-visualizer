@@ -63,5 +63,5 @@
 ## 5. 3D PBR & Motion Rules
 
 - **Procedural Studio Lighting**: 외부 네트워크 HDR 요청 없이 `<Environment resolution={256} frames={1}>` 내 `<Lightformer>` 소프트박스 3개(천정 쿨 화이트, 좌측 스카이 림, 우측 웜 샌드 반사)로 무광 아노다이징 금속과 반투명 Pod 외피 질감을 표현합니다.
-- **Distinct Silhouettes across 9 Resource Kinds**: `git`, `argocd`, `ingress`, `service`, `deployment`, `replicaset`, `pod`(반투명 큐브 인클로저 내부 발광 컨테이너 코어), `hpa`(트윈 메트릭 파일런), `configmap`(적층 슬레이트 웨이퍼).
+- **Resource Silhouettes**: Git은 커밋 분기, Argo CD는 순환 화살표, Ingress는 진입 관문, HTTPRoute는 분기 통로, Service는 중앙 포트를 가진 분배 허브로 표현합니다. Deployment는 리비전 랙, ReplicaSet은 동일 모듈 묶음, Pod는 컨테이너를 감싼 반투명 외피, HPA는 임계선과 증감 표시가 있는 게이지, ConfigMap은 키-값이 새겨진 설정 판으로 표현합니다.
 - **Motion Discipline**: 바운스/탄성 이징(elastic/bounce)을 금지하고, 부드러운 감속 큐빅 보간(`cubic-bezier(0.22, 1, 0.36, 1)`)과 절제된 상태 펄스만 사용합니다.

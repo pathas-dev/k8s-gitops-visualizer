@@ -15,11 +15,11 @@ import {
   Line,
   OrbitControls,
   QuadraticBezierLine,
-  RoundedBox,
 } from '@react-three/drei'
 import * as THREE from 'three'
 import type { CameraPreset, SceneLayers } from '../store/useClusterStore'
 import type { ClusterEdge, ClusterNode, ResourceHealth, ResourceKind } from '../types/topology'
+import { ResourceModel } from './ResourceModel'
 
 const HEALTH_COLOR: Record<ResourceHealth, string> = {
   synced: '#6ca88e',
@@ -68,279 +68,6 @@ interface NodeMeshProps {
   node: ClusterNode
   selected: boolean
   onSelect: (id: string) => void
-}
-
-function ResourceShape({
-  kind,
-  accent,
-  isTerminating,
-  isSyncing,
-}: {
-  kind: ResourceKind
-  accent: string
-  isTerminating: boolean
-  isSyncing: boolean
-}) {
-  const rotorRef = useRef<THREE.Mesh>(null)
-  const counterRingRef = useRef<THREE.Mesh>(null)
-
-  useFrame((_, delta) => {
-    const speed = isSyncing ? 1.35 : 0.55
-    if (rotorRef.current) {
-      rotorRef.current.rotation.y += delta * speed
-    }
-    if (counterRingRef.current) {
-      counterRingRef.current.rotation.z -= delta * (speed * 0.7)
-    }
-  })
-
-  const bodyOpacity = isTerminating ? 0.42 : 0.97
-  const chassisProps = {
-    color: '#232832',
-    metalness: 0.42,
-    roughness: 0.48,
-    envMapIntensity: 1.0,
-    transparent: isTerminating,
-    opacity: bodyOpacity,
-  } as const
-
-  const trimProps = {
-    color: '#313846',
-    metalness: 0.5,
-    roughness: 0.36,
-    envMapIntensity: 1.05,
-    transparent: isTerminating,
-    opacity: bodyOpacity,
-  } as const
-
-  switch (kind) {
-    case 'git':
-      return (
-        <group>
-          <RoundedBox args={[1.28, 0.3, 1.28]} radius={0.07} smoothness={4} position={[0, -0.24, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[1.1, 0.06, 1.1]} radius={0.02} smoothness={2} position={[0, -0.07, 0]}>
-            <meshStandardMaterial color="#272e3a" emissive={accent} emissiveIntensity={0.2} metalness={0.44} roughness={0.38} />
-          </RoundedBox>
-          <mesh ref={rotorRef} position={[0, 0.34, 0]}>
-            <octahedronGeometry args={[0.4, 0]} />
-            <meshStandardMaterial
-              color="#252c38"
-              emissive={accent}
-              emissiveIntensity={0.26}
-              metalness={0.46}
-              roughness={0.32}
-            />
-          </mesh>
-        </group>
-      )
-
-    case 'argocd':
-      return (
-        <group>
-          <mesh position={[0, -0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.64, 0.065, 16, 48]} />
-            <meshStandardMaterial
-              color="#252c38"
-              emissive={accent}
-              emissiveIntensity={0.28}
-              metalness={0.52}
-              roughness={0.34}
-            />
-          </mesh>
-          <mesh ref={counterRingRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2.25, 0.22, 0]}>
-            <torusGeometry args={[0.47, 0.04, 14, 40]} />
-            <meshStandardMaterial {...trimProps} emissive={accent} emissiveIntensity={0.18} />
-          </mesh>
-          <mesh ref={rotorRef} position={[0, 0.24, 0]}>
-            <octahedronGeometry args={[0.32, 0]} />
-            <meshStandardMaterial
-              color="#1e242e"
-              emissive={accent}
-              emissiveIntensity={0.26}
-              metalness={0.46}
-              roughness={0.3}
-            />
-          </mesh>
-        </group>
-      )
-
-    case 'ingress':
-      return (
-        <group>
-          <RoundedBox args={[1.48, 0.18, 0.92]} radius={0.05} smoothness={4} position={[0, -0.28, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[0.2, 0.72, 0.68]} radius={0.05} smoothness={4} position={[-0.49, 0.12, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[0.2, 0.72, 0.68]} radius={0.05} smoothness={4} position={[0.49, 0.12, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[1.2, 0.15, 0.7]} radius={0.04} smoothness={4} position={[0, 0.51, 0]}>
-            <meshStandardMaterial
-              color="#262d39"
-              emissive={accent}
-              emissiveIntensity={0.22}
-              metalness={0.48}
-              roughness={0.34}
-            />
-          </RoundedBox>
-          <RoundedBox args={[0.74, 0.05, 0.12]} radius={0.02} smoothness={2} position={[0, -0.17, 0.36]}>
-            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.38} />
-          </RoundedBox>
-        </group>
-      )
-
-    case 'service':
-      return (
-        <group>
-          <mesh position={[0, -0.16, 0]}>
-            <cylinderGeometry args={[0.68, 0.78, 0.28, 6]} />
-            <meshStandardMaterial {...chassisProps} />
-          </mesh>
-          <mesh position={[0, 0.04, 0]}>
-            <cylinderGeometry args={[0.5, 0.55, 0.12, 6]} />
-            <meshStandardMaterial {...trimProps} />
-          </mesh>
-          <mesh position={[0, 0.21, 0]}>
-            <cylinderGeometry args={[0.3, 0.3, 0.2, 6]} />
-            <meshStandardMaterial
-              color="#1e242e"
-              emissive={accent}
-              emissiveIntensity={0.28}
-              metalness={0.46}
-              roughness={0.3}
-            />
-          </mesh>
-        </group>
-      )
-
-    case 'deployment':
-      return (
-        <group>
-          <RoundedBox args={[1.38, 0.88, 1.12]} radius={0.09} smoothness={4} position={[0, 0.02, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[1.42, 0.08, 0.92]} radius={0.02} smoothness={2} position={[0, -0.18, 0]}>
-            <meshStandardMaterial {...trimProps} />
-          </RoundedBox>
-          <RoundedBox args={[1.16, 0.11, 0.9]} radius={0.04} smoothness={4} position={[0, 0.52, 0]}>
-            <meshStandardMaterial
-              color="#1f2530"
-              emissive={accent}
-              emissiveIntensity={0.24}
-              metalness={0.46}
-              roughness={0.32}
-            />
-          </RoundedBox>
-        </group>
-      )
-
-    case 'replicaset':
-      return (
-        <group>
-          <RoundedBox args={[1.08, 0.68, 0.96]} radius={0.08} smoothness={4} position={[0, 0, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[1.12, 0.07, 1.0]} radius={0.02} smoothness={2} position={[0, 0.14, 0]}>
-            <meshStandardMaterial
-              color="#222834"
-              emissive={accent}
-              emissiveIntensity={0.22}
-              metalness={0.46}
-              roughness={0.32}
-            />
-          </RoundedBox>
-          <RoundedBox args={[1.12, 0.06, 1.0]} radius={0.02} smoothness={2} position={[0, -0.12, 0]}>
-            <meshStandardMaterial
-              color="#222834"
-              emissive={accent}
-              emissiveIntensity={0.14}
-              metalness={0.46}
-              roughness={0.34}
-            />
-          </RoundedBox>
-        </group>
-      )
-
-    case 'hpa':
-      return (
-        <group>
-          <RoundedBox args={[1.22, 0.16, 0.88]} radius={0.05} smoothness={4} position={[0, -0.28, 0]}>
-            <meshStandardMaterial {...chassisProps} />
-          </RoundedBox>
-          <RoundedBox args={[0.24, 0.42, 0.34]} radius={0.04} smoothness={3} position={[-0.36, -0.02, 0]}>
-            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.16} metalness={0.44} roughness={0.36} />
-          </RoundedBox>
-          <RoundedBox args={[0.24, 0.66, 0.34]} radius={0.04} smoothness={3} position={[0, 0.1, 0]}>
-            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.24} metalness={0.44} roughness={0.34} />
-          </RoundedBox>
-          <RoundedBox args={[0.24, 0.9, 0.34]} radius={0.04} smoothness={3} position={[0.36, 0.22, 0]}>
-            <meshStandardMaterial color="#232a36" emissive={accent} emissiveIntensity={0.32} metalness={0.44} roughness={0.32} />
-          </RoundedBox>
-        </group>
-      )
-
-    case 'configmap':
-      return (
-        <group>
-          {[-0.2, 0.04, 0.28].map((y, idx) => (
-            <RoundedBox
-              key={y}
-              args={[1.14, 0.13, 0.86]}
-              radius={0.04}
-              smoothness={3}
-              position={[0, y, 0]}
-            >
-              <meshStandardMaterial
-                color="#232934"
-                emissive={idx === 2 ? accent : '#000000'}
-                emissiveIntensity={idx === 2 ? 0.2 : 0}
-                metalness={0.45}
-                roughness={0.38}
-              />
-            </RoundedBox>
-          ))}
-          <RoundedBox args={[0.88, 0.04, 0.08]} radius={0.015} smoothness={2} position={[0, 0.37, 0.34]}>
-            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.36} />
-          </RoundedBox>
-        </group>
-      )
-
-    case 'pod':
-    default:
-      return (
-        <group>
-          <RoundedBox
-            args={[0.82, 0.82, 0.82]}
-            radius={0.14}
-            smoothness={4}
-            position={[0, 0.02, 0]}
-          >
-            <meshPhysicalMaterial
-              color={isTerminating ? '#332026' : '#2b3342'}
-              metalness={0.12}
-              roughness={0.22}
-              clearcoat={0.55}
-              clearcoatRoughness={0.2}
-              transparent
-              opacity={isTerminating ? 0.26 : 0.38}
-            />
-          </RoundedBox>
-          <RoundedBox args={[0.36, 0.36, 0.36]} radius={0.07} smoothness={3} position={[0, 0.02, 0]}>
-            <meshStandardMaterial
-              color={accent}
-              emissive={accent}
-              emissiveIntensity={isTerminating ? 0.18 : 0.34}
-              roughness={0.26}
-              metalness={0.25}
-            />
-          </RoundedBox>
-        </group>
-      )
-  }
 }
 
 function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
@@ -407,8 +134,9 @@ function ResourceNodeMesh({ node, selected, onSelect }: NodeMeshProps) {
         />
       </mesh>
 
-      <ResourceShape
+      <ResourceModel
         kind={node.kind}
+        apiKind={node.apiKind}
         accent={accent}
         isTerminating={isTerminating}
         isSyncing={isSyncing}
@@ -435,6 +163,9 @@ function LabelProjector({
   const projectAll = () => {
     if (!enabled) return
     camera.updateMatrixWorld()
+    const cameraUpY = camera.matrixWorld.elements[5]
+    const overhead = 1 - THREE.MathUtils.smoothstep(cameraUpY, 0.15, 0.65)
+    const pixelScale = size.height * camera.projectionMatrix.elements[5] * 0.5
 
     for (const node of nodes) {
       const btn = labelRefs.current.get(node.id)
@@ -442,7 +173,7 @@ function LabelProjector({
 
       const yLift = node.id === selectedNodeId ? 0.24 : 0
       const labelOffset =
-        node.kind === 'deployment' ? 1.24 : node.kind === 'replicaset' ? 0.88 : 1.08
+        node.kind === 'deployment' ? 1.35 : node.kind === 'replicaset' ? 0.9 : 1.12
       worldVec.set(node.position[0], node.position[1] + yLift + labelOffset, node.position[2])
       projectedVec.copy(worldVec).project(camera)
 
@@ -453,8 +184,10 @@ function LabelProjector({
       }
 
       const px = (projectedVec.x * 0.5 + 0.5) * size.width
-      const py = (-projectedVec.y * 0.5 + 0.5) * size.height
       const dist = camera.position.distanceTo(worldVec)
+      // At overhead angles, lifting a label in world Y barely moves it on screen.
+      const clearance = overhead * (12 + (0.82 * pixelScale) / Math.max(dist, 1))
+      const py = (-projectedVec.y * 0.5 + 0.5) * size.height - clearance
       const scale = THREE.MathUtils.clamp(20.2 / Math.max(dist, 1), 0.84, 0.96)
 
       btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
