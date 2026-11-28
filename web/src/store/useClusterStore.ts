@@ -3,11 +3,13 @@ import { SCENARIOS } from '../data/scenarios'
 import type {
   ClusterEdge,
   ClusterNode,
+  ResourceKind,
   Scenario,
   ScenarioCategory,
   ScenarioStep,
 } from '../types/topology'
 
+export type AppView = 'topology' | 'guide'
 export type VisualizerMode = 'simulation' | 'live'
 export type CategoryFilter = 'All' | ScenarioCategory
 export type CameraPreset = 'iso' | 'top' | 'control' | 'workloads'
@@ -29,6 +31,8 @@ export interface SandboxOverride {
 }
 
 interface ClusterStoreState {
+  activeView: AppView
+  guideResourceId: ResourceKind
   mode: VisualizerMode
   scenarios: Scenario[]
   scenarioId: string
@@ -45,6 +49,9 @@ interface ClusterStoreState {
   sandboxOverride: SandboxOverride | null
   importError: string | null
 
+  setActiveView: (view: AppView) => void
+  setGuideResourceId: (id: ResourceKind) => void
+  openScenarioInTopology: (scenarioId: string) => void
   setMode: (mode: VisualizerMode) => void
   setScenario: (id: string) => void
   setStep: (index: number) => void
@@ -69,6 +76,21 @@ interface ClusterStoreState {
 
 const SPEED_CYCLE: PlaybackSpeed[] = [1, 1.5, 2, 0.75]
 const initialScenario = SCENARIOS[0]
+
+function readInitialViewFromHash(): AppView {
+  if (typeof window !== 'undefined' && window.location.hash === '#guide') {
+    return 'guide'
+  }
+  return 'topology'
+}
+
+function syncHashForView(view: AppView) {
+  if (typeof window === 'undefined') return
+  const nextHash = view === 'guide' ? '#guide' : '#topology'
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(null, '', nextHash)
+  }
+}
 
 function getActiveStep(state: Pick<ClusterStoreState, 'scenarios' | 'scenarioId' | 'stepIndex'>): ScenarioStep {
   const active = state.scenarios.find((s) => s.id === state.scenarioId) ?? state.scenarios[0]
@@ -107,6 +129,8 @@ function findAvailablePodZ(nodes: ClusterNode[]): number {
 }
 
 export const useClusterStore = create<ClusterStoreState>((set, get) => ({
+  activeView: readInitialViewFromHash(),
+  guideResourceId: 'deployment',
   mode: 'simulation',
   scenarios: SCENARIOS,
   scenarioId: initialScenario.id,
@@ -127,6 +151,35 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
   rightOpen: true,
   sandboxOverride: null,
   importError: null,
+
+  setActiveView: (activeView) => {
+    syncHashForView(activeView)
+    set((s) => ({
+      activeView,
+      isPlaying: activeView === 'guide' ? false : s.isPlaying,
+    }))
+  },
+
+  setGuideResourceId: (guideResourceId) => set({ guideResourceId }),
+
+  openScenarioInTopology: (scenarioId) => {
+    const found = get().scenarios.find((s) => s.id === scenarioId)
+    syncHashForView('topology')
+    if (!found) {
+      set({ activeView: 'topology' })
+      return
+    }
+    const firstStep = found.steps[0]
+    set({
+      activeView: 'topology',
+      categoryFilter: 'All',
+      scenarioId: found.id,
+      stepIndex: 0,
+      isPlaying: false,
+      sandboxOverride: null,
+      selectedNodeId: firstStep?.nodes[0]?.id ?? null,
+    })
+  },
 
   setMode: (mode) => set({ mode }),
 
@@ -261,7 +314,8 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
 
     const finalNodes = updatedNodes.map((n) => {
       if (
-        (n.id === ownerDepId || (!ownerDepId && n.kind === 'deployment' && n.namespace === targetPod.namespace))
+        n.id === ownerDepId ||
+        (!ownerDepId && n.kind === 'deployment' && n.namespace === targetPod.namespace)
       ) {
         const desired = parseDesiredCount(n.replicas)
         return {
@@ -271,7 +325,8 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
         }
       }
       if (
-        (n.id === ownerRsId || (!ownerRsId && n.kind === 'replicaset' && n.namespace === targetPod.namespace))
+        n.id === ownerRsId ||
+        (!ownerRsId && n.kind === 'replicaset' && n.namespace === targetPod.namespace)
       ) {
         const desired = parseDesiredCount(n.replicas)
         return {
@@ -457,7 +512,9 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       difficulty: scenario.difficulty ?? 'Intermediate',
     }
     const existing = get().scenarios.filter((s) => s.id !== normalized.id)
+    syncHashForView('topology')
     set({
+      activeView: 'topology',
       scenarios: [...existing, normalized],
       scenarioId: normalized.id,
       stepIndex: 0,
