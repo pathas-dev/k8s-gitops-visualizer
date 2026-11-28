@@ -1,18 +1,22 @@
-import { useRef, type ChangeEvent } from 'react'
+import { useMemo, useRef, type ChangeEvent } from 'react'
 import {
   BookOpen,
   Box,
   GitBranch,
   PanelLeft,
   PanelRight,
+  PlayCircle,
+  Sliders,
   Upload,
   X,
 } from 'lucide-react'
+import { reconcileCluster } from '../engine/k8sReconciler'
 import {
   useClusterStore,
   type CameraPreset,
   type SceneLayers,
 } from '../store/useClusterStore'
+import { useSimulationStore } from '../store/useSimulationStore'
 import type { Scenario } from '../types/topology'
 
 const GITOPS_STATUS_STYLE: Record<
@@ -83,11 +87,25 @@ export function TopCommandBar() {
     clearImportError,
   } = useClusterStore()
 
+  const { manifests, runtime } = useSimulationStore()
+  const simReconciled = useMemo(
+    () => reconcileCluster(manifests, runtime),
+    [manifests, runtime],
+  )
+
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
 
-  const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
-  const effectiveStatus = sandboxOverride?.gitOpsStatus ?? currentStep.gitOpsStatus
+  const is3DView = activeView === 'simulation' || activeView === 'scenarios'
+  const effectiveNodes =
+    activeView === 'simulation'
+      ? simReconciled.nodes
+      : sandboxOverride?.nodes ?? currentStep.nodes
+  const effectiveStatus =
+    activeView === 'simulation'
+      ? simReconciled.gitOpsStatus
+      : sandboxOverride?.gitOpsStatus ?? currentStep.gitOpsStatus
+
   const statusStyle = GITOPS_STATUS_STYLE[effectiveStatus] ?? GITOPS_STATUS_STYLE.Synced
 
   const pods = effectiveNodes.filter((n) => n.kind === 'pod')
@@ -110,9 +128,9 @@ export function TopCommandBar() {
   return (
     <>
       <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3">
-        {/* Left: Rail Toggle + Brand + Segmented View Switcher */}
+        {/* Left: Rail Toggle + Brand + 3-Section Switcher */}
         <div className="flex min-w-0 items-center gap-2">
-          {activeView === 'scenarios' && (
+          {is3DView && (
             <button
               type="button"
               onClick={() => setLeftOpen(!leftOpen)}
@@ -121,8 +139,8 @@ export function TopCommandBar() {
                   ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                   : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
-              title="시나리오 레일 토글"
-              aria-label="시나리오 레일 토글"
+              title="좌측 패널 토글"
+              aria-label="좌측 패널 토글"
             >
               <PanelLeft className="h-4 w-4" />
             </button>
@@ -148,11 +166,23 @@ export function TopCommandBar() {
             </h1>
           </div>
 
-          {/* View Switcher */}
+          {/* 3-Tab View Switcher */}
           <nav
             aria-label="화면 모드 전환"
             className="ml-1 flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5"
           >
+            <button
+              type="button"
+              onClick={() => setActiveView('simulation')}
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11.5px] font-medium transition cursor-pointer ${
+                activeView === 'simulation'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5 text-[#49b3f2]" />
+              <span>시뮬레이션</span>
+            </button>
             <button
               type="button"
               onClick={() => setActiveView('scenarios')}
@@ -162,8 +192,8 @@ export function TopCommandBar() {
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
               }`}
             >
-              <Box className="h-3.5 w-3.5 text-[#49b3f2]" />
-              <span>3D 시뮬레이터</span>
+              <PlayCircle className="h-3.5 w-3.5 text-[#c5a880]" />
+              <span>시나리오</span>
             </button>
             <button
               type="button"
@@ -175,19 +205,19 @@ export function TopCommandBar() {
               }`}
             >
               <BookOpen className="h-3.5 w-3.5 text-[#2ec28b]" />
-              <span>리소스 해부</span>
+              <span>리소스 가이드</span>
             </button>
           </nav>
 
           {activeView === 'scenarios' && (
             <span className="font-mono-tech hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)] md:inline-block">
-              {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : 'Simulation'}
+              {sandboxOverride ? 'Sandbox' : mode === 'live' ? 'Live Replay' : '8 Scenarios'}
             </span>
           )}
         </div>
 
         {/* Center Telemetry Strip */}
-        {activeView === 'scenarios' ? (
+        {is3DView ? (
           <div className="hidden items-center gap-2.5 xl:flex">
             <div className="font-mono-tech flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]">
               <span>NODES {effectiveNodes.length}</span>
@@ -202,7 +232,9 @@ export function TopCommandBar() {
             >
               <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
               <GitBranch className="h-3 w-3" />
-              <span className="font-mono-tech">Argo CD: {effectiveStatus}</span>
+              <span className="font-mono-tech">
+                {activeView === 'simulation' ? `Cluster: ${effectiveStatus}` : `Argo CD: ${effectiveStatus}`}
+              </span>
             </div>
           </div>
         ) : (
@@ -214,7 +246,7 @@ export function TopCommandBar() {
         )}
 
         {/* Right Controls */}
-        {activeView === 'scenarios' ? (
+        {is3DView ? (
           <div className="flex items-center gap-1.5">
             <div className="hidden items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5 md:flex">
               {LAYER_OPTIONS.map((item) => {
@@ -265,21 +297,25 @@ export function TopCommandBar() {
               })}
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5 text-[#49b3f2]" />
-              <span className="hidden sm:inline">스냅샷 불러오기</span>
-            </button>
+            {activeView === 'scenarios' && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5 text-[#49b3f2]" />
+                  <span className="hidden sm:inline">스냅샷 불러오기</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -289,24 +325,21 @@ export function TopCommandBar() {
                   ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                   : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
-              title="리소스 인스펙터 토글"
-              aria-label="리소스 인스펙터 토글"
+              title="우측 패널 토글"
+              aria-label="우측 패널 토글"
             >
               <PanelRight className="h-4 w-4" />
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="font-mono-tech hidden text-[10.5px] text-[var(--ink-muted)] sm:inline">
-              단축키 G: 화면 전환
-            </span>
             <button
               type="button"
-              onClick={() => setActiveView('scenarios')}
+              onClick={() => setActiveView('simulation')}
               className="flex h-8 items-center gap-1.5 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-2.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/22 cursor-pointer"
             >
               <Box className="h-3.5 w-3.5" />
-              <span>3D 시뮬레이터로</span>
+              <span>시뮬레이션으로</span>
             </button>
           </div>
         )}

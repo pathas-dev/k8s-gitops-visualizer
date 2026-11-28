@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Sliders,
   Terminal,
   X,
 } from 'lucide-react'
@@ -14,6 +15,7 @@ import {
   useClusterStore,
   type CategoryFilter,
 } from '../store/useClusterStore'
+import { useSimulationStore } from '../store/useSimulationStore'
 
 const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'All', label: '전체' },
@@ -37,6 +39,7 @@ export function ControlPanel() {
     leftOpen,
     rightOpen,
     sandboxOverride,
+    setActiveView,
     setScenario,
     setStep,
     nextStep,
@@ -48,8 +51,11 @@ export function ControlPanel() {
     resetSandbox,
   } = useClusterStore()
 
+  const importScenarioManifests = useSimulationStore((s) => s.importScenarioManifests)
+
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
+  const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
 
   const hasLiveScenario = scenarios.some((s) => s.category === 'Live')
   const categoryItems = hasLiveScenario
@@ -218,6 +224,19 @@ export function ControlPanel() {
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                importScenarioManifests(effectiveNodes, activeScenario.title)
+                setActiveView('simulation')
+              }}
+              className="flex h-7 items-center gap-1 rounded border border-[#49b3f2]/35 bg-[#49b3f2]/10 px-2 text-[11px] font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/20 cursor-pointer"
+              title="이 시나리오 구성을 시뮬레이션 페이지로 복제해 자유롭게 수정합니다"
+            >
+              <Sliders className="h-3 w-3" />
+              <span className="hidden sm:inline">시뮬레이션으로 복사</span>
+            </button>
+
             {sandboxOverride && (
               <button
                 type="button"

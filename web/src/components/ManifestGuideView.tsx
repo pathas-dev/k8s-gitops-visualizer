@@ -8,6 +8,7 @@ import {
   FileCode2,
   GitMerge,
   Layers,
+  Plus,
 } from 'lucide-react'
 import {
   MANIFEST_GUIDE_ITEMS,
@@ -15,6 +16,7 @@ import {
   type FieldCategory,
 } from '../data/manifestGuide'
 import { useClusterStore } from '../store/useClusterStore'
+import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceKind } from '../types/topology'
 import { ManifestArchitectureMap } from './ManifestArchitectureMap'
 import { highlightYamlLine } from './YamlCode'
@@ -30,7 +32,9 @@ const CATEGORY_STYLE: Record<FieldCategory, string> = {
 }
 
 export function ManifestGuideView() {
-  const { guideResourceId, setGuideResourceId, openScenarioInTopology } = useClusterStore()
+  const { guideResourceId, setGuideResourceId, openScenarioInTopology, setActiveView } =
+    useClusterStore()
+  const addRawManifest = useSimulationStore((s) => s.addRawManifest)
   const [copied, setCopied] = useState(false)
 
   const item =
@@ -300,18 +304,29 @@ export function ManifestGuideView() {
               </div>
             </div>
 
-            {/* CTA to Live 3D Simulation */}
-            <div className="mt-auto border-t border-[var(--border-hairline)] p-3.5">
+            {/* CTA to Live Simulation & Guided Scenario */}
+            <div className="mt-auto flex flex-col gap-2 border-t border-[var(--border-hairline)] p-3.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  addRawManifest(item.yaml, item.kind)
+                  setActiveView('simulation')
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#2ec28b]/45 bg-[#2ec28b]/12 px-3 py-2 text-xs font-medium text-[#5be0af] transition hover:bg-[#2ec28b]/22 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>시뮬레이션에 추가</span>
+              </button>
               <button
                 type="button"
                 onClick={() => openScenarioInTopology(item.relatedScenarioId)}
-                className="flex w-full items-center justify-between rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-3.5 py-2.5 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/20 cursor-pointer"
+                className="flex flex-1 items-center justify-between gap-2 rounded-md border border-[#49b3f2]/40 bg-[#49b3f2]/12 px-3 py-2 text-xs font-medium text-[#7cc4f5] transition hover:bg-[#49b3f2]/20 cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Box className="h-4 w-4 shrink-0" />
-                  <span>3D 시뮬레이터에서 동작 보기: {item.relatedScenarioLabel}</span>
+                <span className="flex items-center gap-1.5 truncate">
+                  <Box className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{item.relatedScenarioLabel}</span>
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
           </div>

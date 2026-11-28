@@ -3,8 +3,16 @@ import { ClusterScene } from './components/ClusterScene'
 import { ControlPanel } from './components/ControlPanel'
 import { InspectorPanel } from './components/InspectorPanel'
 import { ManifestGuideView } from './components/ManifestGuideView'
+import { SimulationView } from './components/SimulationView'
 import { TopCommandBar } from './components/TopCommandBar'
-import { useClusterStore } from './store/useClusterStore'
+import { useClusterStore, type AppView } from './store/useClusterStore'
+import { useSimulationStore } from './store/useSimulationStore'
+
+function parseHashToView(hash: string): AppView {
+  if (hash === '#guide') return 'guide'
+  if (hash === '#scenarios' || hash === '#topology') return 'scenarios'
+  return 'simulation'
+}
 
 export function App() {
   const {
@@ -31,6 +39,8 @@ export function App() {
     setRightOpen,
   } = useClusterStore()
 
+  const { wiringFromManifestId, cancelWiring, selectNode: selectSimNode } = useSimulationStore()
+
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
 
@@ -39,8 +49,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = window.location.hash === '#guide' ? 'guide' : 'scenarios'
-      setActiveView(next)
+      setActiveView(parseHashToView(window.location.hash))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -70,26 +79,49 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'g' || e.key === 'G') {
-        setActiveView(activeView === 'scenarios' ? 'guide' : 'scenarios')
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
         return
       }
+
+      if (activeView === 'simulation' || activeView === 'scenarios') {
+        if (e.key === '1') setCameraPreset('iso')
+        else if (e.key === '2') setCameraPreset('top')
+        else if (e.key === '3') setCameraPreset('control')
+        else if (e.key === '4') setCameraPreset('workloads')
+        else if (e.key === 'Escape') {
+          if (activeView === 'simulation') {
+            if (wiringFromManifestId) cancelWiring()
+            else selectSimNode(null)
+          } else {
+            selectNode(null)
+          }
+        }
+      }
+
       if (activeView !== 'scenarios') return
       if (e.key === 'ArrowRight') nextStep()
       else if (e.key === 'ArrowLeft') prevStep()
       else if (e.key === ' ') {
         e.preventDefault()
         togglePlaying()
-      } else if (e.key === '1') setCameraPreset('iso')
-      else if (e.key === '2') setCameraPreset('top')
-      else if (e.key === '3') setCameraPreset('control')
-      else if (e.key === '4') setCameraPreset('workloads')
-      else if (e.key === 'Escape') selectNode(null)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeView, setActiveView, nextStep, prevStep, togglePlaying, setCameraPreset, selectNode])
+  }, [
+    activeView,
+    wiringFromManifestId,
+    cancelWiring,
+    selectSimNode,
+    nextStep,
+    prevStep,
+    togglePlaying,
+    setCameraPreset,
+    selectNode,
+  ])
 
   const canvasViewportClass = `fixed inset-x-0 bottom-0 top-13 ${
     leftOpen ? 'lg:left-[18.5rem]' : 'lg:left-0'
@@ -99,7 +131,9 @@ export function App() {
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
       <TopCommandBar />
 
-      {activeView === 'scenarios' ? (
+      {activeView === 'simulation' && <SimulationView />}
+
+      {activeView === 'scenarios' && (
         <>
           <div className={canvasViewportClass}>
             <ClusterScene
@@ -115,9 +149,9 @@ export function App() {
           <ControlPanel />
           <InspectorPanel />
         </>
-      ) : (
-        <ManifestGuideView />
       )}
+
+      {activeView === 'guide' && <ManifestGuideView />}
     </main>
   )
 }
