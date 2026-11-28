@@ -61,7 +61,7 @@ const CAMERA_PRESETS: Record<
   { position: [number, number, number]; target: [number, number, number] }
 > = {
   iso: { position: [0.85, 14.8, 20.4], target: [0.85, -0.75, 0.7] },
-  top: { position: [0.7, 26.5, 0.01], target: [0.7, 0.0, 0.6] },
+  top: { position: [0.7, 26.5, 0.85], target: [0.7, 0.0, 0.35] },
   control: { position: [-3.6, 8.2, 7.6], target: [-3.2, 0.1, -1.0] },
   workloads: { position: [5.4, 10.2, 12.6], target: [3.9, -0.2, 0.5] },
 }
@@ -768,6 +768,7 @@ function CameraRig({
       dampingFactor={0.06}
       minDistance={5.5}
       maxDistance={32}
+      minPolarAngle={0.02}
       maxPolarAngle={Math.PI / 2.12}
       target={CAMERA_PRESETS.iso.target}
       onStart={() => {
