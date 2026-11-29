@@ -1,8 +1,9 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useState, type RefObject } from 'react'
 import { useClusterStore, type TopologyView } from '../store/useClusterStore'
 import type { ClusterEdge, ClusterNode } from '../types/topology'
 import { ClusterDiagram } from './ClusterDiagram'
-import { ClusterScene } from './ClusterScene'
+
+const ClusterScene = lazy(async () => ({ default: (await import('./ClusterScene')).ClusterScene }))
 
 const TOPOLOGY_VIEWS: Array<{ value: TopologyView; label: string }> = [
   { value: '3d', label: '3D' },
@@ -63,7 +64,9 @@ export function ClusterTopology({ lightTheme, nodes, edges, selectedNodeId, onSe
             <ClusterDiagram {...graph} />
           </div>
         ) : (
-          <ClusterScene {...graph} lightTheme={lightTheme} cameraPreset={cameraPreset} cameraNonce={cameraNonce} />
+          <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-[var(--ink-secondary)]">3D 보기 불러오는 중</p>}>
+            <ClusterScene {...graph} lightTheme={lightTheme} cameraPreset={cameraPreset} cameraNonce={cameraNonce} />
+          </Suspense>
         )}
       </div>
     </>
