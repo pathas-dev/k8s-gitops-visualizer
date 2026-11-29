@@ -1,5 +1,5 @@
 import type { ResourceKind } from '../types/topology'
-import { LAB_KUBECTL, LAB_PROD } from './localLab'
+import { LAB_EXAMPLE_GIT_REPO, LAB_KUBECTL, LAB_PROD } from './localLab'
 import {
   WEB_DB_CLAIM,
   WEB_DB_SECRET,
@@ -1202,7 +1202,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/pathas-dev/k8s-gitops-visualizer.git
+    repoURL: ${LAB_EXAMPLE_GIT_REPO}
     targetRevision: HEAD
     path: lab/gitops/overlays/prod
   destination:

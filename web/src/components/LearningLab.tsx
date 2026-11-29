@@ -14,7 +14,7 @@ import {
   LAB_WINDOWS_PREVIEW_REQUEST,
   LAB_WINDOWS_REQUEST,
 } from '../data/localLab'
-import { LAB_CREATE_FILES, LAB_GUIDE_URL } from '../data/localLabFiles'
+import { LAB_CREATE_FILES, LAB_FILES, LAB_GUIDE_URL } from '../data/localLabFiles'
 import { TerminalCommand } from './TerminalCommand'
 
 const PREPARATION = [
@@ -65,6 +65,7 @@ function WindowsLabSetup() {
 
 export function LearningLabSetup() {
   const [platform, setPlatform] = useState<'macos' | 'windows'>('macos')
+  const [selectedFile, setSelectedFile] = useState('lab/scripts/install-tools.sh')
   const windows = platform === 'windows'
 
   return (
@@ -102,6 +103,22 @@ export function LearningLabSetup() {
         )}
         <p className="leading-relaxed">{windows ? '아래 명령을 복사해 Ubuntu 터미널에 붙여넣으세요.' : '아래 명령을 복사해 macOS 터미널에 붙여넣으세요.'} 홈 디렉터리에 실습 파일을 만들고 새 폴더로 이동합니다. 출력된 경로를 보관하면 다른 터미널에서도 같은 폴더를 열 수 있습니다.</p>
         <TerminalCommand label="실습 파일 만들기" command={LAB_CREATE_FILES} collapsible />
+        <details className="rounded-md border border-[var(--border-hairline)] px-3">
+          <summary className="min-h-11 cursor-pointer py-2.5 font-medium text-[var(--ink-primary)]">필요한 파일만 복사</summary>
+          <div className="space-y-2 pb-3">
+            <label className="block">
+              <span className="text-xs text-[var(--ink-secondary)]">실습 폴더에 저장할 경로</span>
+              <select
+                value={selectedFile}
+                onChange={(event) => setSelectedFile(event.target.value)}
+                className="mt-1 min-h-11 w-full min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 font-mono-tech text-xs text-[var(--ink-primary)]"
+              >
+                {Object.keys(LAB_FILES).map((path) => <option key={path} value={path}>{path}</option>)}
+              </select>
+            </label>
+            <TerminalCommand key={selectedFile} label={selectedFile} copyLabel={`${selectedFile} 내용 복사`} command={LAB_FILES[selectedFile]} />
+          </div>
+        </details>
         <p className="leading-relaxed">같은 터미널에서 클러스터를 만드세요. 로컬 포트 80, 443, 5050이 비어 있어야 합니다. 노드 세 개가 Ready가 되면 기본 웹앱을 배포합니다.</p>
         <TerminalCommand label="실습 클러스터 만들기" command={LAB_BOOTSTRAP} />
         <TerminalCommand label="기본 웹앱 배포" command={LAB_DEPLOY} />

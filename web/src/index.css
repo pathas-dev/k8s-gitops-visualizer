@@ -62,7 +62,7 @@
 }
 
 @media (width < 40rem) {
-  :root { --app-header-height: 5.5rem; }
+  :root { --app-header-height: 7.75rem; }
 }
 
 :root[data-theme='light'] {

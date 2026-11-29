@@ -13,8 +13,11 @@ const files = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true },
 )
 
-const writeFiles = Object.entries(files).map(([source, content], index) => {
-  const path = source.slice('../../../'.length)
+export const LAB_FILES = Object.fromEntries(
+  Object.entries(files).map(([source, content]) => [source.slice('../../../'.length), content]),
+)
+
+const writeFiles = Object.entries(LAB_FILES).map(([path, content], index) => {
   const delimiter = `K8S_LAB_FILE_${index}`
   return `cat > '${path}' <<'${delimiter}'\n${content}${content.endsWith('\n') ? '' : '\n'}${delimiter}`
 })

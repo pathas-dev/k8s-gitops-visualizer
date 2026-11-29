@@ -3,6 +3,7 @@ import type { ClusterEdge, ClusterNode, ResourceHealth, Scenario } from '../type
 import {
   LAB_DELETE_POD,
   LAB_DEPLOY,
+  LAB_EXAMPLE_GIT_REPO,
   LAB_KUBECTL,
   LAB_NEXT_IMAGE,
   LAB_PREVIEW_REQUEST,
@@ -43,7 +44,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://example.com/team/gitops.git
+    repoURL: ${LAB_EXAMPLE_GIT_REPO}
     targetRevision: HEAD
     path: lab/gitops/overlays/prod
   destination:

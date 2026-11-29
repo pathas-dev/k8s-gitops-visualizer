@@ -1,4 +1,5 @@
 import * as yaml from 'js-yaml'
+import { LAB_EXAMPLE_GIT_REPO } from '../data/localLab.ts'
 import type { ApplicationUpstream, ClusterEdge, ClusterNode, ResourceHealth } from '../types/topology'
 import { traceHttpRequest, type CurlTraceResult } from './requestTrace.ts'
 
@@ -512,7 +513,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/pathas-dev/k8s-gitops-visualizer.git
+    repoURL: ${LAB_EXAMPLE_GIT_REPO}
     targetRevision: HEAD
     path: lab/gitops/overlays/prod
   destination:

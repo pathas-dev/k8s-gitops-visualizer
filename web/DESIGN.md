@@ -46,7 +46,8 @@
 
 ## 4. Spatial Shell & Responsive Architecture
 
-1. **Top Command Bar (`52px` / `h-13`)**:
+1. **Top Command Bar**:
+   - `640px` 이상은 높이 `52px`의 한 줄이고, 좁은 화면에서는 조작 버튼과 화면 전환 탭이 각각 한 줄을 사용합니다. 모바일 버튼과 탭의 터치 영역은 최소 `44px`입니다.
    - 좌측: 레일 토글, 기하학 마크, 앱 워드마크, 현재 모드 배지(`Simulation` / `Live Replay` / `Sandbox Modified`).
    - 중앙(`lg+`): 활성 노드/레디 파드 텔레메트리 요약 및 Argo CD 상태 인디케이터.
    - 우측: 3D 레이어 토글(`GitOps`, `Traffic`, `Owns`, `Labels`), 카메라 프리셋(`ISO`, `TOP`, `CTRL`, `WORK`), JSON 스냅샷 업로드, 인스펙터 토글.

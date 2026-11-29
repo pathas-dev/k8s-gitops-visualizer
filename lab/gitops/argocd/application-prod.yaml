@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     # GitHub 또는 로컬 Gitea 저장소 URL로 변경한 뒤 적용하세요.
-    repoURL: https://github.com/YOUR_USERNAME/k8s-gitops-visualizer.git
+    repoURL: https://example.com/team/gitops.git
     targetRevision: HEAD
     path: lab/gitops/overlays/prod
   destination:

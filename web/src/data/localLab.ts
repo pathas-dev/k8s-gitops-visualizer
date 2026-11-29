@@ -1,3 +1,4 @@
+export const LAB_EXAMPLE_GIT_REPO = 'https://example.com/team/gitops.git'
 export const LAB_KUBECTL = 'kubectl --context k3d-k8s-gitops-lab'
 export const LAB_PROD = `${LAB_KUBECTL} -n demo-prod`
 function localRequest(environment: 'prod' | 'preview') {
