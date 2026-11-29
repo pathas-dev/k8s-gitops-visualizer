@@ -1,5 +1,5 @@
 import { RequestTrace } from './RequestTrace'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -28,7 +28,7 @@ import {
 import { useClusterStore } from '../store/useClusterStore'
 import { hasSeenTour, useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceHealth } from '../types/topology'
-import { ClusterScene } from './ClusterScene'
+import { ClusterTopology } from './ClusterTopology'
 import { SimulationTour } from './SimulationTour'
 import { YamlCode } from './YamlCode'
 import { YamlEditor } from './YamlEditor'
@@ -75,8 +75,8 @@ const HEALTH_STYLE: Record<ResourceHealth, { label: string; dot: string; cls: st
 }
 
 export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
-  const { layers, cameraPreset, cameraNonce, leftOpen, rightOpen, setLeftOpen, setRightOpen } =
-    useClusterStore()
+  const dockRef = useRef<HTMLElement>(null)
+  const { leftOpen, rightOpen, setLeftOpen, setRightOpen } = useClusterStore()
 
   const {
     templateId,
@@ -223,17 +223,14 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
   return (
     <>
-      {/* 3D Topology Canvas */}
       <div className={canvasViewportClass} data-tour="sim-canvas">
-        <ClusterScene
+        <ClusterTopology
           lightTheme={lightTheme}
           nodes={reconciled.nodes}
           edges={reconciled.edges}
           selectedNodeId={selectedNode?.id ?? null}
-          layers={layers}
-          cameraPreset={cameraPreset}
-          cameraNonce={cameraNonce}
           onSelectNode={handleCanvasSelect}
+          dockRef={dockRef}
         />
 
         {/* Empty State Helper */}
@@ -260,10 +257,10 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
         {/* Active Wiring Mode Banner */}
         {wiringFromManifestId && (
-          <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[var(--bg-label-active)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-blue-strong)] backdrop-blur-md shadow-xl">
+          <div className="fixed left-1/2 top-26 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[var(--bg-label-active)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-blue-strong)] backdrop-blur-md shadow-xl">
             <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-blue)]" />
             <span>
-              <strong>{wiringSourceParsed}</strong> → 연결할 대상 리소스를 3D 또는 좌측 목록에서 클릭하세요
+              <strong>{wiringSourceParsed}</strong> → 토폴로지 또는 좌측 목록에서 연결할 리소스를 선택하세요
             </span>
             <button
               type="button"
@@ -277,7 +274,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
         {/* Wire / Action Notice Banner */}
         {!wiringFromManifestId && wireNotice && (
-          <div className="fixed left-1/2 top-16 z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
+          <div className="fixed left-1/2 top-26 z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
             <span className="truncate">{wireNotice}</span>
             <button
               type="button"
@@ -488,6 +485,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
       {/* Bottom Live Experiment & Console Dock */}
       <section
+        ref={dockRef}
         data-tour="sim-dock"
         className={`rail-surface fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3 shadow-2xl transition-all duration-200 ${dockDesktopBounds}`}
       >
@@ -742,7 +740,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] leading-relaxed text-[var(--ink-muted)]">
-            3D 캔버스나 좌측 목록에서 리소스를 선택하면 실시간 YAML 에디터가 열립니다.
+            토폴로지에서 또는 좌측 목록에서 리소스를 선택하면 실시간 YAML 에디터가 열립니다.
           </div>
         )}
 

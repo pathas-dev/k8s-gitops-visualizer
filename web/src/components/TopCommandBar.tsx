@@ -21,6 +21,7 @@ import {
 } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
 import type { Scenario } from '../types/topology'
+import { EDGE_COLOR } from './topologyStyles'
 
 const GITOPS_STATUS_STYLE: Record<
   string,
@@ -53,10 +54,10 @@ const GITOPS_STATUS_STYLE: Record<
 }
 
 const LAYER_OPTIONS: Array<{ key: keyof SceneLayers; label: string; swatch?: string }> = [
-  { key: 'gitops', label: 'GitOps', swatch: '#7ca4cc' },
-  { key: 'traffic', label: 'Traffic', swatch: '#6ca88e' },
-  { key: 'owns', label: 'Owns', swatch: '#b3a188' },
-  { key: 'reference', label: 'Refs', swatch: '#a996c1' },
+  { key: 'gitops', label: 'GitOps', swatch: EDGE_COLOR.gitops },
+  { key: 'traffic', label: 'Traffic', swatch: EDGE_COLOR.traffic },
+  { key: 'owns', label: 'Owns', swatch: EDGE_COLOR.owns },
+  { key: 'reference', label: 'Refs', swatch: EDGE_COLOR.reference },
   { key: 'labels', label: 'Labels' },
 ]
 
@@ -78,6 +79,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
     scenarioId,
     stepIndex,
     layers,
+    topologyView,
     cameraPreset,
     leftOpen,
     rightOpen,
@@ -101,7 +103,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
 
-  const is3DView = activeView === 'simulation' || activeView === 'scenarios'
+  const showsTopology = activeView !== 'guide'
   const effectiveNodes =
     activeView === 'simulation'
       ? simReconciled.nodes
@@ -136,7 +138,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
       <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-13 items-center justify-between gap-1.5 border-b border-[var(--border-hairline)] px-2 sm:gap-2 sm:px-3">
         {/* Left: Rail Toggle + Brand + 3-Section Switcher */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          {is3DView && (
+          {showsTopology && (
             <button
               type="button"
               onClick={() => setLeftOpen(!leftOpen)}
@@ -152,7 +154,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
             </button>
           )}
 
-          <div className={`items-center gap-2 ${is3DView ? 'hidden min-[420px]:flex' : 'flex'}`}>
+          <div className={`items-center gap-2 ${showsTopology ? 'hidden min-[420px]:flex' : 'flex'}`}>
             <img src="/cluster.svg" width="26" height="26" className="shrink-0" alt="" />
             <h1 className="font-display hidden truncate text-sm font-semibold tracking-tight text-[var(--ink-primary)] md:block">
               K8s · GitOps
@@ -212,7 +214,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
         </div>
 
         {/* Center Telemetry Strip */}
-        {is3DView ? (
+        {showsTopology ? (
           <div className="hidden shrink-0 items-center gap-2 min-[1360px]:flex">
             <div className={`font-mono-tech hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] ${activeView === 'scenarios' && (sandboxOverride || mode === 'live') ? 'min-[1520px]:flex' : 'min-[1440px]:flex'}`}>
               <span>NODES {effectiveNodes.length}</span>
@@ -240,7 +242,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          {is3DView && (
+          {showsTopology && (
             <>
               <div
                 className="relative hidden items-center gap-1.5 sm:flex"
@@ -256,7 +258,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
               >
                 <button
                   type="button"
-                  aria-label="3D 보기 설정"
+                  aria-label="토폴로지 보기 설정"
                   aria-expanded={viewControlsOpen}
                   onClick={() => setViewControlsOpen(!viewControlsOpen)}
                   className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-blue)] cursor-pointer min-[1180px]:hidden"
@@ -297,26 +299,28 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                     })}
                   </div>
 
-                  <div className="flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5">
-                    {CAMERA_OPTIONS.map((cam) => {
-                      const active = cameraPreset === cam.key
-                      return (
-                        <button
-                          key={cam.key}
-                          type="button"
-                          onClick={() => setCameraPreset(cam.key)}
-                          title={`카메라 ${cam.label} (단축키 ${cam.shortcut})`}
-                          className={`font-mono-tech rounded px-2 py-1 text-[11.5px] font-medium transition cursor-pointer ${
-                            active
-                              ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
-                              : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
-                          }`}
-                        >
-                          {cam.label}
-                        </button>
-                      )
-                    })}
-                  </div>
+                  {topologyView === '3d' && (
+                    <div className="flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5">
+                      {CAMERA_OPTIONS.map((cam) => {
+                        const active = cameraPreset === cam.key
+                        return (
+                          <button
+                            key={cam.key}
+                            type="button"
+                            onClick={() => setCameraPreset(cam.key)}
+                            title={`카메라 ${cam.label} (단축키 ${cam.shortcut})`}
+                            className={`font-mono-tech rounded px-2 py-1 text-[11.5px] font-medium transition cursor-pointer ${
+                              active
+                                ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
+                                : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+                            }`}
+                          >
+                            {cam.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 

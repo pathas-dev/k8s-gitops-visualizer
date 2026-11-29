@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ClusterScene } from './components/ClusterScene'
+import { useEffect, useRef, useState } from 'react'
+import { ClusterTopology } from './components/ClusterTopology'
 import { ControlPanel } from './components/ControlPanel'
 import { InspectorPanel } from './components/InspectorPanel'
 import { ManifestGuideView } from './components/ManifestGuideView'
@@ -15,6 +15,7 @@ function parseHashToView(hash: string): AppView {
 }
 
 export function App() {
+  const scenarioDockRef = useRef<HTMLElement>(null)
   const [lightTheme, setLightTheme] = useState(document.documentElement.dataset.theme === 'light')
   const toggleTheme = () => {
     const theme = lightTheme ? 'dark' : 'light'
@@ -35,9 +36,7 @@ export function App() {
     selectedNodeId,
     isPlaying,
     playbackSpeed,
-    layers,
-    cameraPreset,
-    cameraNonce,
+    topologyView,
     leftOpen,
     rightOpen,
     sandboxOverride,
@@ -100,11 +99,13 @@ export function App() {
       }
 
       if (activeView === 'simulation' || activeView === 'scenarios') {
-        if (e.key === '1') setCameraPreset('iso')
-        else if (e.key === '2') setCameraPreset('top')
-        else if (e.key === '3') setCameraPreset('control')
-        else if (e.key === '4') setCameraPreset('workloads')
-        else if (e.key === 'Escape') {
+        if (topologyView === '3d') {
+          if (e.key === '1') setCameraPreset('iso')
+          else if (e.key === '2') setCameraPreset('top')
+          else if (e.key === '3') setCameraPreset('control')
+          else if (e.key === '4') setCameraPreset('workloads')
+        }
+        if (e.key === 'Escape') {
           if (activeView === 'simulation') {
             if (wiringFromManifestId) cancelWiring()
             else selectSimNode(null)
@@ -126,6 +127,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
     activeView,
+    topologyView,
     wiringFromManifestId,
     cancelWiring,
     selectSimNode,
@@ -149,18 +151,16 @@ export function App() {
       {activeView === 'scenarios' && (
         <>
           <div className={canvasViewportClass}>
-            <ClusterScene
+            <ClusterTopology
               lightTheme={lightTheme}
               nodes={effectiveNodes}
               edges={effectiveEdges}
               selectedNodeId={selectedNodeId}
-              layers={layers}
-              cameraPreset={cameraPreset}
-              cameraNonce={cameraNonce}
               onSelectNode={selectNode}
+              dockRef={scenarioDockRef}
             />
           </div>
-          <ControlPanel />
+          <ControlPanel dockRef={scenarioDockRef} />
           <InspectorPanel />
         </>
       )}

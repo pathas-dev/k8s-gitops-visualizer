@@ -21,8 +21,8 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     id: 'main-canvas',
     target: 'sim-canvas',
     placement: 'inside-top',
-    title: '실시간 3D 쿠버네티스 토폴로지',
-    body: '기본 웹앱(Ingress → Service → Deployment · 2 Pods + Argo CD)이 live 상태로 구성되어 있습니다. 3D 노드를 클릭해 선택하고, 마우스 드래그·휠 또는 숫자 1~4 키로 시점을 전환할 수 있습니다.',
+    title: '실시간 쿠버네티스 토폴로지',
+    body: '노드를 클릭해 리소스를 선택하고, 우측 상단에서 3D와 2D 보기를 전환할 수 있습니다. 3D에서는 마우스 드래그·휠 또는 숫자 1~4 키로 시점을 조절하세요.',
   },
   {
     id: 'main-empty-tpl',
@@ -47,7 +47,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     placement: 'left',
     requiresRightRail: true,
     title: '라이브 YAML 에디터 & 시각적 연결',
-    body: "우측 에디터에서 YAML을 직접 수정하고 '적용 ⌘↵'을 누르면 3D 구조와 진단 경고가 즉시 갱신됩니다. '다른 리소스와 연결' 버튼을 누르면 YAML 필드까지 자동으로 이어줍니다.",
+    body: "우측 에디터에서 YAML을 직접 수정하고 '적용 ⌘↵'을 누르면 토폴로지와 진단 경고가 즉시 갱신됩니다. '다른 리소스와 연결' 버튼을 누르면 YAML 필드까지 자동으로 이어줍니다.",
   },
   {
     id: 'main-dock',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -28,7 +28,7 @@ const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'Overlay', label: '오버레이' },
 ]
 
-export function ControlPanel() {
+export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
   const [cmdCopied, setCmdCopied] = useState(false)
   const [requestPath, setRequestPath] = useState<string | null>(null)
   const activeScenarioButton = useRef<HTMLButtonElement>(null)
@@ -42,6 +42,7 @@ export function ControlPanel() {
     categoryFilter,
     leftOpen,
     rightOpen,
+    topologyView,
     sandboxOverride,
     setActiveView,
     setScenario,
@@ -218,13 +219,14 @@ export function ControlPanel() {
             </span>
           </div>
           <div className="font-mono-tech mt-1.5 text-[11px] text-[var(--ink-muted)]">
-            ←/→ 단계 · Space 재생 · 1-4 카메라
+            ←/→ 단계 · Space 재생{topologyView === '3d' && ' · 1-4 카메라'}
           </div>
         </div>
       </aside>
 
       {/* Bottom Centered CLI & Timeline Dock */}
       <section
+        ref={dockRef}
         className={`rail-surface fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3.5 shadow-2xl transition-all duration-200 ${dockDesktopBounds}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -14,6 +14,7 @@ export type AppView = 'simulation' | 'scenarios' | 'guide'
 export type VisualizerMode = 'simulation' | 'live'
 export type CategoryFilter = 'All' | ScenarioCategory
 export type CameraPreset = 'iso' | 'top' | 'control' | 'workloads'
+export type TopologyView = '3d' | '2d'
 export type PlaybackSpeed = 0.75 | 1 | 1.5 | 2
 
 export interface SceneLayers {
@@ -44,6 +45,7 @@ interface ClusterStoreState {
   playbackSpeed: PlaybackSpeed
   categoryFilter: CategoryFilter
   layers: SceneLayers
+  topologyView: TopologyView
   cameraPreset: CameraPreset
   cameraNonce: number
   leftOpen: boolean
@@ -65,6 +67,7 @@ interface ClusterStoreState {
   cyclePlaybackSpeed: () => void
   setCategoryFilter: (cat: CategoryFilter) => void
   toggleLayer: (key: keyof SceneLayers) => void
+  setTopologyView: (view: TopologyView) => void
   setCameraPreset: (preset: CameraPreset) => void
   setLeftOpen: (open: boolean) => void
   setRightOpen: (open: boolean) => void
@@ -174,6 +177,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     reference: true,
     labels: true,
   },
+  topologyView: '3d',
   cameraPreset: 'iso',
   cameraNonce: 0,
   leftOpen: true,
@@ -276,6 +280,8 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
         [key]: !s.layers[key],
       },
     })),
+
+  setTopologyView: (topologyView) => set({ topologyView }),
 
   setCameraPreset: (cameraPreset) =>
     set((s) => ({
