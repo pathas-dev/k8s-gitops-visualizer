@@ -122,7 +122,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
       ? simReconciled.gitOpsStatus
       : sandboxOverride?.gitOpsStatus ?? currentStep.gitOpsStatus
 
-  const statusStyle = GITOPS_STATUS_STYLE[effectiveStatus] ?? GITOPS_STATUS_STYLE.Synced
+  const statusStyle = effectiveStatus ? GITOPS_STATUS_STYLE[effectiveStatus] : undefined
 
   const pods = effectiveNodes.filter((n) => n.kind === 'pod')
   const readyPods = pods.filter((n) => n.health === 'synced' || n.health === 'out-of-sync').length
@@ -215,15 +215,17 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
               </span>
             </div>
 
-            <div
-              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
-            >
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusStyle.dot}`} />
-              <GitBranch className="h-3.5 w-3.5 shrink-0" />
-              <span className="font-mono-tech">
-                {argoStatus ? 'Argo CD' : 'Cluster'}: {effectiveStatus}
-              </span>
-            </div>
+            {statusStyle && (
+              <div
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium ${statusStyle.border} ${statusStyle.bg} ${statusStyle.text}`}
+              >
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusStyle.dot}`} />
+                <GitBranch className="h-3.5 w-3.5 shrink-0" />
+                <span className="font-mono-tech">
+                  {sandboxOverride && activeView === 'scenarios' ? 'Sandbox' : argoStatus ? 'Argo CD' : 'Cluster'}: {effectiveStatus}
+                </span>
+              </div>
+            )}
           </div>
         ) : activeView === 'guide' ? (
           <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1 text-xs text-[var(--ink-secondary)] lg:flex">

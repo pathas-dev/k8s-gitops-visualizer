@@ -582,6 +582,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               onClick={handleDownloadAllYaml}
               className="flex h-8 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
               title="kubectl apply용 YAML 파일 다운로드"
+              aria-label="YAML 파일 다운로드"
             >
               <Download className="h-3.5 w-3.5" />
             </button>

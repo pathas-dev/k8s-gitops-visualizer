@@ -35,31 +35,34 @@ images:
   - name: ghcr.io/demo/web-echo
     newTag: ${tag}`
 
-const makeArgoAppYaml = (
-  name = 'demo-prod',
-  path = 'lab/gitops/overlays/prod',
-  namespace = 'demo-prod',
-  prune = true,
-) => `apiVersion: argoproj.io/v1alpha1
+const makeArgoAppYaml = (ignoreReplicas = false) => `apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: ${name}
+  name: demo-prod
   namespace: argocd
 spec:
   project: default
   source:
-    repoURL: https://github.com/pathas/k8s-gitops-lab.git
+    repoURL: https://example.com/team/gitops.git
     targetRevision: HEAD
-    path: ${path}
+    path: lab/gitops/overlays/prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: ${namespace}
+    namespace: demo-prod${ignoreReplicas ? `
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: demo-web
+      jsonPointers:
+        - /spec/replicas` : ''}
   syncPolicy:
     automated:
-      prune: ${prune}
+      prune: true
       selfHeal: true
     syncOptions:
-      - CreateNamespace=true`
+      - CreateNamespace=true${ignoreReplicas ? '\n      - RespectIgnoreDifferences=true' : ''}`
+
+const HPA_APP = { argoYaml: makeArgoAppYaml(true) }
 
 const makeIngressYaml = (
   name = 'demo-web-ingress',
@@ -102,10 +105,10 @@ spec:
       backendRefs:
         - name: demo-web-stable
           port: 80
-          weight: ${100 - weight}
+          weight: ${100 - weight}${weight ? `
         - name: demo-web-canary
           port: 80
-          weight: ${weight}`
+          weight: ${weight}` : ''}`
 
 const makeServiceYaml = (
   name = 'demo-web-svc',
@@ -172,6 +175,9 @@ spec:
       containers:
         - name: web
           image: ghcr.io/demo/web-echo:${tag}
+          resources:
+            requests:
+              cpu: 100m
           ports:
             - containerPort: 8080${envFromBlock}
           readinessProbe:
@@ -208,20 +214,26 @@ const makePodYaml = (
   nodeName: string,
   tag = 'v1.4.2',
   namespace = 'demo-prod',
+  appLabel = 'demo-web',
 ) => `apiVersion: v1
 kind: Pod
 metadata:
   name: ${name}
-  namespace: ${namespace}
+  namespace: ${namespace}${phase === 'Terminating' ? '\n  deletionTimestamp: "2026-01-01T00:00:00Z"' : ''}
   labels:
-    app: demo-web
+    app: ${appLabel}
 spec:
   nodeName: ${nodeName}
   containers:
     - name: web
       image: ghcr.io/demo/web-echo:${tag}
 status:
-  phase: ${phase}
+  phase: ${phase === 'Pending' ? phase : 'Running'}${phase === 'CrashLoopBackOff' ? `
+  containerStatuses:
+    - name: web
+      state:
+        waiting:
+          reason: CrashLoopBackOff` : ''}
   conditions:
     - type: Ready
       status: "${ready ? 'True' : 'False'}"`
@@ -249,6 +261,9 @@ spec:
         target:
           type: Utilization
           averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
 status:
   currentMetrics:
     - type: Resource
@@ -327,31 +342,35 @@ function baseControlNodes(
   ]
 }
 
-function steadyDataPlaneNodes(replicas = 2, tag = 'v1.4.2'): ClusterNode[] {
+function steadyDataPlaneNodes(replicas = 2, tag = 'v1.4.2', promoted = false): ClusterNode[] {
+  const app = promoted ? 'demo-web-stable' : 'demo-web'
+  const service = promoted ? app : 'demo-web-svc'
+  const hash = promoted ? '8b4d2a1c' : '7f9c8b4d'
   return [
     {
       id: 'ing-web',
-      name: 'demo-web-ingress',
+      name: promoted ? 'demo-web-canary' : 'demo-web-ingress',
       kind: 'ingress',
+      apiKind: promoted ? 'HTTPRoute' : undefined,
       namespace: 'demo-prod',
       position: POS.ingress,
       health: 'synced',
       summary: '외부 HTTP 요청(prod.localhost)을 받아 내부 Service로 라우팅하는 진입점입니다.',
-      yaml: makeIngressYaml(),
+      yaml: promoted ? makeCanaryRouteYaml(0) : makeIngressYaml(),
     },
     {
       id: 'svc-web',
-      name: 'demo-web-svc',
+      name: service,
       kind: 'service',
       namespace: 'demo-prod',
       position: POS.service,
       health: 'synced',
-      summary: 'label selector(app=demo-web)와 ReadinessProbe를 통과한 Pod들로만 트래픽을 분산합니다.',
-      yaml: makeServiceYaml(),
+      summary: `app=${app} 라벨이 일치하는 Ready Pod를 백엔드로 사용합니다.`,
+      yaml: makeServiceYaml(service, 'demo-prod', app),
     },
     {
       id: 'dep-web',
-      name: 'demo-web',
+      name: app,
       kind: 'deployment',
       namespace: 'demo-prod',
       position: POS.deployment,
@@ -359,18 +378,18 @@ function steadyDataPlaneNodes(replicas = 2, tag = 'v1.4.2'): ClusterNode[] {
       replicas: `${replicas}/${replicas}`,
       imageTag: tag,
       summary: '선언된 레플리카 수와 롤링 업데이트 전략을 관리하는 상위 워크로드 컨트롤러입니다.',
-      yaml: makeDeploymentYaml(replicas, tag),
+      yaml: makeDeploymentYaml(replicas, tag, { name: app }),
     },
     {
       id: 'rs-web',
-      name: 'demo-web-7f9c8b4d',
+      name: `${app}-${hash}`,
       kind: 'replicaset',
       namespace: 'demo-prod',
       position: POS.replicaset,
       health: 'synced',
       replicas: `${replicas}/${replicas}`,
       summary: 'Deployment가 생성한 하위 컨트롤러로, 실제 Pod 개수 유지를 직접 책임집니다.',
-      yaml: makeReplicaSetYaml(replicas, replicas),
+      yaml: makeReplicaSetYaml(replicas, replicas, hash, app),
     },
   ]
 }
@@ -383,7 +402,7 @@ function makePodNode(
   phase: 'Running' | 'Pending' | 'Terminating' | 'CrashLoopBackOff',
   nodeName: string,
   summary: string,
-  options?: { tag?: string; namespace?: string; metrics?: string },
+  options?: { tag?: string; namespace?: string; metrics?: string; appLabel?: string },
 ): ClusterNode {
   const tag = options?.tag ?? 'v1.4.2'
   const namespace = options?.namespace ?? 'demo-prod'
@@ -397,7 +416,7 @@ function makePodNode(
     imageTag: tag,
     metrics: options?.metrics,
     summary,
-    yaml: makePodYaml(name, phase, health === 'synced' || health === 'out-of-sync', nodeName, tag, namespace),
+    yaml: makePodYaml(name, phase, health === 'synced' || health === 'out-of-sync', nodeName, tag, namespace, options?.appLabel),
   }
 }
 
@@ -508,11 +527,11 @@ const LEARNING_SCENARIOS: Scenario[] = [
       },
       {
         id: 'boot-3',
-        title: 'Pod 2개 ReadinessProbe 통과 & Synced 완료',
+        title: 'Pod 2개 Ready · Synced 및 Healthy 확인',
         command: LAB_REQUEST,
         labSection: 'gitops',
         description:
-          '2개의 Pod가 k3d 워커 노드에 스케줄링되어 /healthz 프로브를 통과했습니다. 이제 Service가 트래픽을 분산하고 GitOps 상태가 Synced로 수렴합니다.',
+          '두 Pod가 /healthz 프로브를 통과해 Ready가 되었습니다. Argo CD는 적용된 설정을 Synced로, 준비된 앱을 Healthy로 평가합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -551,7 +570,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
   {
     id: 'pod-self-heal',
     title: 'Pod 장애 주입 & Kubernetes 자가치유',
-    subtitle: 'Pod 강제 종료 시 트래픽 차단과 ReplicaSet 자동 복구 흐름',
+    subtitle: 'Pod 삭제 시 백엔드 갱신과 ReplicaSet 자동 복구 흐름',
     badge: 'Self-Heal',
     category: 'Resilience',
     difficulty: 'Basic',
@@ -562,7 +581,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         command: `${LAB_PROD} get pods -o wide`,
         labSection: 'kubernetes',
         description:
-          '2개의 Pod가 모두 정상 응답하며 Ingress와 Service가 양쪽 Pod로 균등하게 HTTP 트래픽을 전달하는 상태입니다.',
+          '두 Pod가 모두 Ready 상태입니다. Ingress 규칙이 Service를 참조하고 컨트롤러가 준비된 백엔드로 요청을 보냅니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -596,7 +615,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       },
       {
         id: 'heal-2',
-        title: 'Pod 1개 강제 삭제 (장애 발생 및 트래픽 우회)',
+        title: 'Pod 1개 삭제 (종료와 트래픽 전환)',
         command: LAB_DELETE_POD,
         labSection: 'kubernetes',
         description:
@@ -621,7 +640,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
             namespace: 'demo-prod',
             position: POS.service,
             health: 'synced',
-            summary: 'Terminating Pod를 Endpoint에서 즉시 제외하고 pod-1로만 트래픽을 보냅니다.',
+            summary: '백엔드 상태가 반영되면 새 요청은 남은 Ready Pod에 전달됩니다.',
             yaml: makeServiceYaml(),
           },
           {
@@ -924,7 +943,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         command: `${LAB_PROD} get deployment demo-web &&\n${LAB_SYNC_STATUS}`,
         labSection: 'gitops',
         description:
-          '클러스터가 Git 저장소의 선언(replicas=2)과 100% 일치하는 Synced 상태로 복구되었습니다. 진정한 변경은 반드시 Git 커밋으로만 반영됩니다.',
+          'Argo CD가 관리하는 Deployment의 목표 복제본 수가 Git의 선언인 2로 돌아갔습니다. 이 값을 지속적으로 바꾸려면 Git의 선언을 수정합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -943,7 +962,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
   {
     id: 'rolling-update-rollback',
     title: '롤링 업데이트 & Git 롤백',
-    subtitle: 'maxSurge=1 롤아웃 중 불량 이미지 Readiness 실패 시 무중단 방어 및 Git 롤백',
+    subtitle: 'Readiness 검사에 실패한 새 버전을 트래픽에서 제외하고 Git으로 롤백하는 과정',
     badge: 'Rolling',
     category: 'Release',
     difficulty: 'Intermediate',
@@ -1047,7 +1066,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         title: 'v1.5.0 ReadinessProbe 실패 — 트래픽 차단 & 롤아웃 정지',
         command: 'kubectl rollout status deployment/demo-web -n demo-prod',
         description:
-          '신규 v1.5.0 Pod가 /healthz 체크에 연속 실패해 Ready가 되지 못합니다. Kubernetes는 구버전 Pod 2개를 절대 내리지 않고 트래픽을 100% 보호합니다.',
+          '신규 v1.5.0 Pod가 /healthz 검사에 실패해 Ready가 되지 못합니다. maxUnavailable: 0으로 설정한 롤아웃은 새 Pod가 가용해질 때까지 기존 가용 복제본을 유지합니다.',
         gitOpsStatus: 'Degraded',
         nodes: [
           ...baseControlNodes('synced', 'degraded', {
@@ -1147,7 +1166,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         title: 'Git Revert로 선언형 롤백 실행',
         command: 'git revert HEAD --no-edit && git push',
         description:
-          'Git 저장소를 이전 안정 커밋(v1.4.2)으로 되돌리면 Argo CD가 이를 감지해 불량 ReplicaSet(9a3e1c2b)을 즉시 0으로 축소합니다.',
+          'Git에서 이전 Pod 템플릿을 복원하면 Argo CD가 Deployment에 적용합니다. Deployment 컨트롤러가 이전 ReplicaSet으로 다시 수렴시키며 불량 ReplicaSet을 축소합니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing', {
@@ -1242,10 +1261,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
       },
       {
         id: 'roll-4',
-        title: 'v1.4.2 정상 상태 수렴 (다운타임 0초)',
+        title: 'v1.4.2 정상 상태 수렴',
         command: 'argocd app wait demo-prod --health',
         description:
-          '불량 Pod가 완전히 제거되고 v1.4.2 리비전으로 Synced & Healthy가 복구되었습니다. 전체 장애·롤백 과정에서 요청 실패율은 0%였습니다.',
+          '불량 Pod가 완전히 제거되고 v1.4.2 리비전으로 Synced & Healthy가 복구되었습니다. 이 재생에서는 기존 Ready Pod가 요청을 계속 처리합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced'),
@@ -1606,7 +1625,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           },
           {
             id: 'dep-prod',
-            name: 'demo-web (prod)',
+            name: 'demo-web',
             kind: 'deployment',
             namespace: 'demo-prod',
             position: [1.25, 0.9, 0.2],
@@ -1685,7 +1704,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           },
           {
             id: 'dep-prod',
-            name: 'demo-web (prod)',
+            name: 'demo-web',
             kind: 'deployment',
             namespace: 'demo-prod',
             position: [1.25, 0.9, 0.2],
@@ -1710,7 +1729,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           makePodNode('pod-p2', 'prod-7f9c-m4p1z', [6.5, 0.5, 1.2], 'synced', 'Running', 'k3d-agent-1', 'Prod Pod #2'),
           {
             id: 'ing-prev',
-            name: 'preview-ingress',
+            name: 'demo-web-ingress',
             kind: 'ingress',
             namespace: 'demo-preview',
             position: [-4.6, 0.7, 4.4],
@@ -1721,29 +1740,29 @@ const LEARNING_SCENARIOS: Scenario[] = [
           },
           {
             id: 'svc-prev',
-            name: 'preview-svc',
+            name: 'demo-web-svc',
             kind: 'service',
             namespace: 'demo-preview',
             position: [-1.4, 0.6, 4.4],
             health: 'synced',
-            summary: 'demo-preview 네임스페이스 내부 격리 Service입니다.',
+            summary: 'demo-preview 네임스페이스의 Pod를 선택하는 Service입니다.',
             yaml: makeServiceYaml('demo-web-svc', 'demo-preview'),
           },
           {
             id: 'dep-prev',
-            name: 'demo-web (preview)',
+            name: 'demo-web',
             kind: 'deployment',
             namespace: 'demo-preview',
             position: [1.25, 0.9, 4.4],
             health: 'synced',
             replicas: '1/1',
             imageTag: 'pr-42',
-            summary: '비용 절감을 위해 replicas=1로 오버라이드된 Preview Deployment입니다.',
+            summary: '공통 base의 replicas=1을 사용하는 Preview Deployment입니다.',
             yaml: makeDeploymentYaml(1, 'pr-42', { namespace: 'demo-preview' }),
           },
           {
             id: 'rs-prev',
-            name: 'preview-5c1a9f0e',
+            name: 'demo-web-5c1a9f0e',
             kind: 'replicaset',
             namespace: 'demo-preview',
             position: [4.35, 0.7, 4.4],
@@ -1810,7 +1829,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           },
           {
             id: 'dep-prod',
-            name: 'demo-web (prod)',
+            name: 'demo-web',
             kind: 'deployment',
             namespace: 'demo-prod',
             position: [1.25, 0.9, 0.2],
@@ -1835,7 +1854,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           makePodNode('pod-p2', 'prod-7f9c-m4p1z', [6.5, 0.5, 1.2], 'synced', 'Running', 'k3d-agent-1', 'Prod Pod #2'),
           {
             id: 'dep-prev',
-            name: 'demo-web (preview)',
+            name: 'demo-web',
             kind: 'deployment',
             namespace: 'demo-preview',
             position: [1.25, 0.9, 4.4],
@@ -1870,7 +1889,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
   {
     id: 'hpa-autoscale',
     title: 'HPA 트래픽 급증 오토스케일링',
-    subtitle: 'CPU에 따라 확장과 축소를 재생합니다. 로컬 기본 실습에서 재현하려면 Metrics Server와 HPA를 추가해야 합니다.',
+    subtitle: 'CPU에 따라 확장과 축소를 재생합니다. 로컬 기본 실습에서 재현하려면 Metrics Server와 HPA를 추가해야 합니다. 이 재생에서는 Argo CD가 Deployment의 replicas를 동기화에서 제외합니다.',
     badge: 'HPA Scale',
     category: 'Scaling',
     difficulty: 'Intermediate',
@@ -1883,7 +1902,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
           'Metrics Server가 제공하는 Pod CPU 사용률(24%)을 HPA가 읽습니다. 목표 임계치(60%)보다 여유 있으므로 최소 레플리카 2개를 유지합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
-          ...baseControlNodes('synced', 'synced'),
+          ...baseControlNodes('synced', 'synced', HPA_APP),
           {
             id: 'hpa-web',
             name: 'demo-web-hpa',
@@ -1902,7 +1921,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         ],
         edges: [
           ...STEADY_EDGES,
-          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'owns', active: false, label: 'Target 60%' },
+          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'reference', active: false, label: 'Target 60%' },
         ],
         eventLog: [
           '16:40:00 hpa-controller: CPU utilization 24% <= target 60% (replicas=2)',
@@ -1913,20 +1932,20 @@ const LEARNING_SCENARIOS: Scenario[] = [
         title: '부하 급증 감지 (CPU 96% → 4개로 Scale-Out 트리거)',
         command: 'hey -z 30s -c 80 http://prod.localhost/',
         description:
-          '동시 요청이 급증하며 Pod CPU가 96%로 치솟았습니다. HPA 공식(ceil(2 × 96 / 60) = 4)에 따라 Deployment 스케일아웃을 지시합니다.',
+          '동시 요청이 급증하며 Pod CPU가 96%로 치솟았습니다. 기본 계산식(ceil(2 × 96 / 60) = 4)에 따라 Deployment 스케일아웃을 지시합니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
-          ...baseControlNodes('synced', 'synced'),
+          ...baseControlNodes('synced', 'synced', HPA_APP),
           {
             id: 'hpa-web',
             name: 'demo-web-hpa',
             kind: 'hpa',
             namespace: 'demo-prod',
             position: POS.hpa,
-            health: 'out-of-sync',
+            health: 'syncing',
             replicas: '2 -> 4',
             metrics: 'CPU 96% / 60%',
-            summary: 'CPU 96% 초과를 감지하고 목표 레플리카를 4로 상향 계산했습니다.',
+            summary: '평균 CPU 사용률 96%를 감지하고 목표 레플리카를 4로 상향 계산했습니다.',
             yaml: makeHpaYaml(96, 2, 4),
           },
           {
@@ -1959,7 +1978,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
             health: 'syncing',
             replicas: '2/4',
             imageTag: 'v1.4.2',
-            summary: 'HPA의 Scale 서브리스크 요청을 받아 레플리카를 4로 확장 중입니다.',
+            summary: 'HPA의 scale 하위 리소스 요청을 받아 레플리카를 4로 확장 중입니다.',
             yaml: makeDeploymentYaml(4),
           },
           {
@@ -1973,14 +1992,14 @@ const LEARNING_SCENARIOS: Scenario[] = [
             summary: '추가 Pod 2개를 스케줄링하고 있습니다.',
             yaml: makeReplicaSetYaml(4, 2),
           },
-          makePodNode('pod-1', 'demo-web-7f9c8b4d-ax92k', POS.pod1, 'out-of-sync', 'Running', 'k3d-agent-0', '높은 CPU 부하 처리 중 (88%)', { metrics: 'CPU 88%' }),
-          makePodNode('pod-2', 'demo-web-7f9c8b4d-m4p1z', POS.pod2, 'out-of-sync', 'Running', 'k3d-agent-1', '높은 CPU 부하 처리 중 (84%)', { metrics: 'CPU 84%' }),
+          makePodNode('pod-1', 'demo-web-7f9c8b4d-ax92k', POS.pod1, 'synced', 'Running', 'k3d-agent-0', '높은 CPU 부하 처리 중 (88%)', { metrics: 'CPU 98%' }),
+          makePodNode('pod-2', 'demo-web-7f9c8b4d-m4p1z', POS.pod2, 'synced', 'Running', 'k3d-agent-1', '높은 CPU 부하 처리 중 (84%)', { metrics: 'CPU 94%' }),
           makePodNode('pod-3', 'demo-web-7f9c8b4d-h9x4d', POS.pod3, 'syncing', 'Pending', 'k3d-agent-0', '오토스케일로 새로 생성 중인 Pod #3', { metrics: 'Pending' }),
           makePodNode('pod-4', 'demo-web-7f9c8b4d-k6m8n', POS.pod4, 'syncing', 'Pending', 'k3d-agent-1', '오토스케일로 새로 생성 중인 Pod #4', { metrics: 'Pending' }),
         ],
         edges: [
           { id: 'e-git-argo', from: 'git-repo', to: 'argocd-ctrl', kind: 'gitops', active: true },
-          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'owns', active: true, label: 'Scale -> 4' },
+          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'reference', active: true, label: 'Scale -> 4' },
           { id: 'e-ing-svc', from: 'ing-web', to: 'svc-web', kind: 'traffic', active: true, label: 'Spike 800 rps' },
           { id: 'e-svc-pod1', from: 'svc-web', to: 'pod-1', kind: 'traffic', active: true },
           { id: 'e-svc-pod2', from: 'svc-web', to: 'pod-2', kind: 'traffic', active: true },
@@ -1998,13 +2017,13 @@ const LEARNING_SCENARIOS: Scenario[] = [
       },
       {
         id: 'hpa-3',
-        title: '4개 Pod 트래픽 분산 & CPU 41% 안정화',
+        title: '4개 Pod 트래픽 분산 & CPU 56% 안정화',
         command: 'kubectl top pods -n demo-prod',
         description:
-          '신규 Pod 2개가 Ready 상태가 되어 4개 Pod가 트래픽을 나눠 받습니다. 평균 CPU 사용률이 41%로 낮아져 응답 지연이 해소되었습니다.',
+          '신규 Pod 2개가 Ready 상태가 되어 4개 Pod가 트래픽을 나눠 받습니다. 평균 CPU 사용률이 56%로 내려가 목표 60%의 기본 허용 오차 범위에 들면 복제본 수를 유지합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
-          ...baseControlNodes('synced', 'synced'),
+          ...baseControlNodes('synced', 'synced', HPA_APP),
           {
             id: 'hpa-web',
             name: 'demo-web-hpa',
@@ -2013,27 +2032,27 @@ const LEARNING_SCENARIOS: Scenario[] = [
             position: POS.hpa,
             health: 'synced',
             replicas: '4/4',
-            metrics: 'CPU 41% / 60%',
+            metrics: 'CPU 56% / 60%',
             summary: '확장된 4개 Pod 덕분에 CPU가 목표치 아래로 안정화되었습니다.',
-            yaml: makeHpaYaml(41, 4, 4),
+            yaml: makeHpaYaml(56, 4, 4),
           },
           ...steadyDataPlaneNodes(4),
-          makePodNode('pod-1', 'demo-web-7f9c8b4d-ax92k', POS.pod1, 'synced', 'Running', 'k3d-agent-0', '안정화 분산 서빙 Pod #1', { metrics: 'CPU 42%' }),
-          makePodNode('pod-2', 'demo-web-7f9c8b4d-m4p1z', POS.pod2, 'synced', 'Running', 'k3d-agent-1', '안정화 분산 서빙 Pod #2', { metrics: 'CPU 40%' }),
-          makePodNode('pod-3', 'demo-web-7f9c8b4d-h9x4d', POS.pod3, 'synced', 'Running', 'k3d-agent-0', '오토스케일로 합류한 Pod #3', { metrics: 'CPU 41%' }),
-          makePodNode('pod-4', 'demo-web-7f9c8b4d-k6m8n', POS.pod4, 'synced', 'Running', 'k3d-agent-1', '오토스케일로 합류한 Pod #4', { metrics: 'CPU 41%' }),
+          makePodNode('pod-1', 'demo-web-7f9c8b4d-ax92k', POS.pod1, 'synced', 'Running', 'k3d-agent-0', '안정화 분산 서빙 Pod #1', { metrics: 'CPU 57%' }),
+          makePodNode('pod-2', 'demo-web-7f9c8b4d-m4p1z', POS.pod2, 'synced', 'Running', 'k3d-agent-1', '안정화 분산 서빙 Pod #2', { metrics: 'CPU 55%' }),
+          makePodNode('pod-3', 'demo-web-7f9c8b4d-h9x4d', POS.pod3, 'synced', 'Running', 'k3d-agent-0', '오토스케일로 합류한 Pod #3', { metrics: 'CPU 56%' }),
+          makePodNode('pod-4', 'demo-web-7f9c8b4d-k6m8n', POS.pod4, 'synced', 'Running', 'k3d-agent-1', '오토스케일로 합류한 Pod #4', { metrics: 'CPU 56%' }),
         ],
         edges: [
           ...STEADY_EDGES,
-          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'owns', active: true, label: 'Balanced 41%' },
+          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'reference', active: true, label: 'Balanced 56%' },
           { id: 'e-svc-pod3', from: 'svc-web', to: 'pod-3', kind: 'traffic', active: true },
           { id: 'e-svc-pod4', from: 'svc-web', to: 'pod-4', kind: 'traffic', active: true },
           { id: 'e-rs-pod3', from: 'rs-web', to: 'pod-3', kind: 'owns', active: true },
           { id: 'e-rs-pod4', from: 'rs-web', to: 'pod-4', kind: 'owns', active: true },
         ],
         eventLog: [
-          '16:40:34 endpoints/demo-web-svc: 4 ready addresses serving evenly',
-          '16:40:42 hpa-controller: CPU stabilized at 41% across 4 replicas',
+          '16:40:34 endpoints/demo-web-svc: 4 ready addresses',
+          '16:40:42 hpa-controller: CPU stabilized at 56% across 4 replicas',
         ],
       },
       {
@@ -2041,10 +2060,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
         title: '트래픽 감소 & 쿨다운 후 2개로 Scale-In',
         command: 'kubectl get hpa demo-web-hpa -n demo-prod -w',
         description:
-          '부하 테스트 종료 후 안정화 윈도우(stabilizationWindowSeconds)가 지나 HPA가 불필요한 리소스를 정리해 2/2 평시 상태로 복귀합니다.',
+          '부하 테스트 종료 후 안정화 윈도우(stabilizationWindowSeconds)가 지나 HPA가 목표 복제본을 2로 낮춥니다. ReplicaSet이 실제 Pod 수를 맞춥니다.',
         gitOpsStatus: 'Synced',
         nodes: [
-          ...baseControlNodes('synced', 'synced'),
+          ...baseControlNodes('synced', 'synced', HPA_APP),
           {
             id: 'hpa-web',
             name: 'demo-web-hpa',
@@ -2063,7 +2082,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         ],
         edges: [
           ...STEADY_EDGES,
-          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'owns', active: false, label: 'Scale-In -> 2' },
+          { id: 'e-hpa-dep', from: 'hpa-web', to: 'dep-web', kind: 'reference', active: false, label: 'Scale-In -> 2' },
         ],
         eventLog: [
           '16:45:40 hpa-controller: Stabilization window passed, scaling down 4 -> 2',
@@ -2102,7 +2121,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
             health: 'syncing',
             metrics: '100% → 90/10',
             summary: '가중치 기반 트래픽 분할(90% Stable / 10% Canary)을 준비 중입니다.',
-            yaml: makeCanaryRouteYaml(10),
+            yaml: makeCanaryRouteYaml(0),
           },
           {
             id: 'svc-stable',
@@ -2138,8 +2157,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
             summary: 'Stable Pod 2개를 유지합니다.',
             yaml: makeReplicaSetYaml(2, 2, '7f9c', 'demo-web-stable'),
           },
-          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.6, 0.5, -1.6], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1 (v1.4.2)'),
-          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.6, 0.5, 0.6], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2 (v1.4.2)'),
+          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.6, 0.5, -1.6], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1 (v1.4.2)', { appLabel: 'demo-web-stable' }),
+          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.6, 0.5, 0.6], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2 (v1.4.2)', { appLabel: 'demo-web-stable' }),
         ],
         edges: [
           { id: 'e-git-argo', from: 'git-repo', to: 'argocd-ctrl', kind: 'gitops', active: true, label: 'Canary 10%' },
@@ -2245,10 +2264,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
             summary: 'Canary Pod 1개를 관리합니다.',
             yaml: makeReplicaSetYaml(1, 1, '4e8d', 'demo-web-canary'),
           },
-          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.7, 0.5, -1.8], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1 (v1.4.2)'),
-          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.7, 0.5, 0.4], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2 (v1.4.2)'),
+          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.7, 0.5, -1.8], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1 (v1.4.2)', { appLabel: 'demo-web-stable' }),
+          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.7, 0.5, 0.4], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2 (v1.4.2)', { appLabel: 'demo-web-stable' }),
           makePodNode('pod-c1', 'canary-4e8d-p9w2x', [6.7, 0.5, 2.5], 'synced', 'Running', 'k3d-agent-0', '10% 실트래픽을 검증 중인 Canary Pod입니다.', {
-            tag: 'v2.0.0-rc1',
+            tag: 'v2.0.0-rc1', appLabel: 'demo-web-canary',
             metrics: 'P99 18ms · 0% Err',
           }),
         ],
@@ -2360,10 +2379,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
             summary: 'Canary Pod 2/2 Ready',
             yaml: makeReplicaSetYaml(2, 2, '4e8d', 'demo-web-canary'),
           },
-          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.7, 0.5, -1.8], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1'),
-          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.7, 0.5, 0.2], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2'),
-          makePodNode('pod-c1', 'canary-4e8d-p9w2x', [6.7, 0.5, 2.3], 'synced', 'Running', 'k3d-agent-0', 'Canary Pod #1', { tag: 'v2.0.0-rc1', metrics: '25% Traffic' }),
-          makePodNode('pod-c2', 'canary-4e8d-n8c5q', [6.7, 0.5, 4.4], 'syncing', 'Running', 'k3d-agent-1', '증설된 Canary Pod #2', { tag: 'v2.0.0-rc1', metrics: '25% Traffic' }),
+          makePodNode('pod-s1', 'stable-7f9c-ax92k', [6.7, 0.5, -1.8], 'synced', 'Running', 'k3d-agent-0', 'Stable Pod #1', { appLabel: 'demo-web-stable' }),
+          makePodNode('pod-s2', 'stable-7f9c-m4p1z', [6.7, 0.5, 0.2], 'synced', 'Running', 'k3d-agent-1', 'Stable Pod #2', { appLabel: 'demo-web-stable' }),
+          makePodNode('pod-c1', 'canary-4e8d-p9w2x', [6.7, 0.5, 2.3], 'synced', 'Running', 'k3d-agent-0', 'Canary Pod #1', { tag: 'v2.0.0-rc1', appLabel: 'demo-web-canary', metrics: '25% Traffic' }),
+          makePodNode('pod-c2', 'canary-4e8d-n8c5q', [6.7, 0.5, 4.4], 'synced', 'Running', 'k3d-agent-1', '증설된 Canary Pod #2', { tag: 'v2.0.0-rc1', appLabel: 'demo-web-canary', metrics: '25% Traffic' }),
         ],
         edges: [
           { id: 'e-git-argo', from: 'git-repo', to: 'argocd-ctrl', kind: 'gitops', active: true },
@@ -2391,16 +2410,16 @@ const LEARNING_SCENARIOS: Scenario[] = [
         title: 'v2.0.0 정식 승격 & Canary 리소스 Prune 정리',
         command: 'git commit -am "release: promote v2.0.0 to 100% & prune canary"',
         description:
-          '검증이 끝나 Stable Deployment가 v2.0.0으로 승격되고, Argo CD의 prune: true 정책이 더 이상 필요 없는 Canary 트랙 리소스를 깔끔히 정리합니다.',
+          'Stable Deployment를 v2.0.0으로 교체하고 HTTPRoute는 Stable Service에 모든 요청을 보냅니다. Argo CD가 Git에서 제거된 Canary Deployment와 Service를 정리합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced', {
             gitTag: 'v2.0.0',
             gitYaml: makeGitManifest('overlays/prod', 'v2.0.0', 'canary promoted to 100% v2.0.0'),
           }),
-          ...steadyDataPlaneNodes(2, 'v2.0.0'),
-          makePodNode('pod-1', 'demo-web-8b4d2a1c-h5k2p', POS.pod1, 'synced', 'Running', 'k3d-agent-0', 'v2.0.0 정식 트래픽 서빙 Pod #1', { tag: 'v2.0.0', metrics: '50% Traffic' }),
-          makePodNode('pod-2', 'demo-web-8b4d2a1c-v9r4m', POS.pod2, 'synced', 'Running', 'k3d-agent-1', 'v2.0.0 정식 트래픽 서빙 Pod #2', { tag: 'v2.0.0', metrics: '50% Traffic' }),
+          ...steadyDataPlaneNodes(2, 'v2.0.0', true),
+          makePodNode('pod-1', 'demo-web-stable-8b4d2a1c-h5k2p', POS.pod1, 'synced', 'Running', 'k3d-agent-0', 'v2.0.0 정식 트래픽 서빙 Pod #1', { tag: 'v2.0.0', appLabel: 'demo-web-stable' }),
+          makePodNode('pod-2', 'demo-web-stable-8b4d2a1c-v9r4m', POS.pod2, 'synced', 'Running', 'k3d-agent-1', 'v2.0.0 정식 트래픽 서빙 Pod #2', { tag: 'v2.0.0', appLabel: 'demo-web-stable' }),
         ],
         edges: STEADY_EDGES,
         eventLog: [

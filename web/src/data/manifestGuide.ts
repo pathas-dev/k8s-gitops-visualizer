@@ -103,8 +103,8 @@ export const INFRASTRUCTURE_CHECKS = [
   },
   {
     title: 'HTTPRoute가 어느 Gateway에 붙었는지 확인',
-    detail: 'Gateway API가 설치된 환경에서는 HTTPRoute의 parentRefs에서 Gateway와 리스너를 확인하고, status.parents에서 Accepted 조건을 확인하세요. 백엔드 가중치는 리스너에 연결된 Route가 요청을 분배할 때 적용됩니다.',
-    prerequisite: 'Gateway API와 Gateway, HTTPRoute를 별도로 설치한 뒤 실행하세요.',
+    detail: 'HTTPRoute의 parentRefs에서 Gateway와 리스너를 확인하세요. status.parents의 Accepted는 Route 연결 여부, ResolvedRefs는 백엔드 등 참조 대상의 유효성을 알려줍니다.',
+    prerequisite: 'Gateway API와 이를 구현하는 컨트롤러를 설치하고 Gateway 및 HTTPRoute를 생성한 뒤 실행하세요.',
     command: `${LAB_PROD} get gateway,httproute -o yaml`,
     source: 'https://gateway-api.sigs.k8s.io/reference/api-types/httproute/',
   },
@@ -151,15 +151,15 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
     apiVersion: 'v1',
     layer: 'workload',
     accent: '#6ca88e',
-    tagline: '컨테이너 1개 이상을 감싸 같은 네트워크 IP와 볼륨을 공유하게 만드는 최소 스케줄링 단위',
+    tagline: '하나 이상의 컨테이너가 IP와 포트 공간을 공유하고 필요에 따라 같은 볼륨을 마운트하는 최소 스케줄링 단위',
     whyItExists:
       '스케줄러가 Pod를 노드에 배치합니다. 해당 노드에서 kubelet이 컨테이너와 프로브를 관리하고, 네트워크 플러그인이 Pod 네트워크를 구성합니다.',
     withoutIt:
       '노드 장애가 나거나 IP가 바뀔 때 컨테이너 간 사이드카 공유나 헬스체크 기반 트래픽 격리를 표준화할 수 없습니다.',
     keyTakeaway:
-      'Pod는 소모품(Ephemeral)입니다. 직접 배포하지 않고 상위 Deployment/ReplicaSet의 spec.template 안에서 설계도 형태로 작성합니다.',
+      '교체가 필요한 앱은 Deployment나 StatefulSet의 spec.template에 Pod를 정의합니다. 단독 Pod를 삭제하면 워크로드 컨트롤러가 대신 만들어 주지 않습니다.',
     controls: ['Container Runtime (web:8080)'],
-    controlledBy: ['ReplicaSet (관리되는 Pod의 경우)'],
+    controlledBy: ['ReplicaSet 또는 StatefulSet 등 소유 컨트롤러'],
     relatedScenarioId: 'pod-self-heal',
     nestingLayers: [
       {
@@ -185,7 +185,7 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
       {
         fromField: 'metadata.labels (app: demo-web)',
         toTarget: 'Service & ReplicaSet',
-        mechanism: 'Label Selector 일치 대상',
+        mechanism: 'Service의 백엔드 선택과 ReplicaSet의 관리 대상 확인에 사용',
         accent: '#6ca88e',
       },
       {
@@ -238,9 +238,9 @@ spec:
         fieldPath: 'metadata.labels',
         label: '식별 & 라벨 태그',
         category: '연결 고리',
-        required: true,
+        required: false,
         what: 'Pod 이름, 속한 네임스페이스, 그리고 검색용 키-값 쌍인 labels를 부여합니다.',
-        why: 'Service와 ReplicaSet은 Pod 이름이 아니라 labels(app: demo-web)를 보고 소속 Pod를 찾아냅니다.',
+        why: 'Service는 라벨로 백엔드를 선택합니다. ReplicaSet은 선택자와 소유 참조를 사용하며, 라벨이 일치하고 다른 컨트롤러가 소유하지 않은 Pod를 인수할 수 있습니다.',
         pitfall: '네임스페이스와 라벨이 어긋나면 Pod가 살아 있어도 Service 트래픽을 전혀 받지 못합니다.',
       },
       {
@@ -287,13 +287,13 @@ spec:
     apiVersion: 'apps/v1',
     layer: 'workload',
     accent: '#b3a188',
-    tagline: '지정한 Pod 복제본 수(replicas)가 항상 살아 있도록 감시하고 부족하면 재생성하는 컨트롤러',
+    tagline: '활성 Pod 복제본 수를 감시하고 과부족을 조정하는 컨트롤러',
     whyItExists:
       'ReplicaSet은 관리 중인 활성 Pod 수가 replicas보다 적으면 새 Pod를 만듭니다. 컨테이너 재시작은 kubelet과 Pod의 restartPolicy가 담당합니다.',
     withoutIt:
       '단독 Pod를 삭제하거나 노드를 잃으면 해당 Pod를 새로 만들어 줄 워크로드 컨트롤러가 없습니다.',
     keyTakeaway:
-      '보통은 Deployment가 버전을 바꿀 때마다 ReplicaSet을 자동 생성·관리하므로, 개발자가 ReplicaSet YAML을 직접 배포할 일은 거의 없습니다.',
+      'Deployment가 Pod 템플릿에 대응하는 ReplicaSet을 만들거나 재사용합니다. 복제본 수만 바꾸면 기존 ReplicaSet을 조정합니다.',
     controls: ['Pod (복제본 생성/삭제)'],
     controlledBy: ['Deployment (ownerReferences)'],
     relatedScenarioId: 'pod-self-heal',
@@ -385,7 +385,7 @@ spec:
         fieldPath: 'spec.replicas',
         label: '목표 복제본 수',
         category: '스케일링',
-        required: true,
+        required: false,
         what: '동시에 실행 상태로 유지해야 하는 Pod 개수를 지정합니다.',
         why: '컨트롤러는 활성 Pod 수를 맞춥니다. 아직 Ready가 아닌 Pod도 활성 복제본에 포함됩니다.',
       },
@@ -440,7 +440,7 @@ spec:
       },
       {
         label: '자동 관리되는 ReplicaSet',
-        sublabel: 'selector.matchLabels로 연결된 버전별 RS',
+        sublabel: 'Deployment를 소유자로 참조하는 버전별 RS',
         accent: '#7ca4cc',
         annotationId: 'dep-selector',
       },
@@ -455,7 +455,7 @@ spec:
       {
         fromField: 'spec.selector.matchLabels',
         toTarget: 'ReplicaSet & Pod labels',
-        mechanism: '버전과 무관한 공통 앱 식별자',
+        mechanism: '소속 후보를 찾는 공통 라벨 · 소유자는 ownerReferences에 기록',
         accent: '#b3a188',
       },
       {
@@ -530,10 +530,10 @@ spec:
         startLine: 9,
         endLine: 13,
         fieldPath: 'spec.strategy.rollingUpdate',
-        label: '무중단 롤링 전략',
+        label: '롤링 업데이트 가용성 설정',
         category: '배포 전략',
         required: false,
-        what: '새 버전을 최대 1개 먼저 띄우고(maxSurge: 1), 기존 정상 Pod는 단 1개도 먼저 끄지 않습니다(maxUnavailable: 0).',
+        what: '롤아웃 중 목표 수보다 복제본을 최대 1개 더 만들고(maxSurge: 1), 목표 가용 복제본 수를 유지하도록 교체합니다(maxUnavailable: 0).',
         why: '새 Pod가 가용해질 때까지 롤링 전략은 목표 가용 복제본 수를 유지합니다. 진행 기한을 넘기면 Deployment가 실패 조건을 기록하며, 롤백은 별도로 수행합니다.',
       },
       {
@@ -636,7 +636,7 @@ spec:
         category: '식별',
         required: true,
         what: '클러스터 내부 DNS의 Service 이름을 정합니다. 기본 클러스터 도메인에서는 demo-web-svc.demo-prod.svc.cluster.local입니다.',
-        why: 'Ingress나 내부 앱은 Pod IP가 아니라 이 고정 Service 이름만 바라보면 됩니다.',
+        why: '내부 앱은 Service의 DNS 이름으로 접속하고, Ingress 규칙은 Service 리소스의 이름을 참조합니다.',
       },
       {
         id: 'svc-type',
@@ -656,8 +656,8 @@ spec:
         fieldPath: 'spec.selector',
         label: '백엔드 Pod 셀렉터',
         category: '연결 고리',
-        required: true,
-        what: 'labels에 app: demo-web가 포함된 모든 Pod를 찾아 트래픽 대상으로 묶습니다.',
+        required: false,
+        what: '같은 네임스페이스에서 app: demo-web 라벨과 일치하는 Pod를 후보로 선택합니다.',
         why: 'EndpointSlice 컨트롤러가 Pod 변경을 반영하고, kube-proxy 또는 해당 데이터 플레인이 이를 사용해 라우팅을 갱신합니다. 반영 시간은 환경에 따라 다릅니다.',
         pitfall: '라벨이 맞지 않아도 Service는 생성됩니다. 연결할 백엔드가 없을 때 HTTP 상태 코드나 연결 오류는 호출 경로와 컨트롤러에 따라 달라집니다.',
       },
@@ -684,7 +684,7 @@ spec:
     tagline: 'Service에 연결된 백엔드의 주소, 포트, 준비 상태를 기록합니다.',
     whyItExists: '선택자와 일치하는 Pod가 바뀌면 EndpointSlice 컨트롤러가 주소 목록과 조건을 갱신합니다. Service 데이터 플레인과 Ingress 컨트롤러 등이 이를 보고 백엔드를 찾습니다.',
     withoutIt: 'Service가 관리할 백엔드 주소와 준비 상태를 보고할 공통 목록이 필요합니다. 주소 유형이나 포트 조합에 따라 하나의 Service에 여러 EndpointSlice가 생길 수 있습니다.',
-    keyTakeaway: 'Pod가 Running이어도 readiness가 실패하면 조건이 ready: false로 바뀝니다. 웹 서비스 구축 시나리오에서 DB 교체 중 backend-slice를 열고 GET /api/items 결과와 연결해서 보세요.',
+    keyTakeaway: 'ready는 보통 serving이면서 종료 중이 아님을 뜻합니다. publishNotReadyAddresses를 켠 Service는 준비되지 않은 주소도 ready로 게시합니다. 웹 서비스 구축 시나리오에서 DB 교체 중 backend-slice와 GET /api/items 결과를 확인하세요.',
     controls: ['Service 소비자가 선택할 백엔드 주소와 상태'],
     controlledBy: ['EndpointSlice 컨트롤러'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
@@ -838,7 +838,7 @@ spec:
         category: '연결 고리',
         required: true,
         what: '매칭된 요청을 같은 네임스페이스의 demo-web-svc:80 으로 넘깁니다.',
-        why: 'Ingress가 직접 Pod를 찾지 않고 Service에 위임해, Pod 수가 변해도 Ingress 규칙을 고칠 필요가 없습니다.',
+        why: '컨트롤러가 Service를 기준으로 갱신되는 백엔드 정보를 사용하므로 Pod 수가 변해도 Ingress 규칙을 고칠 필요가 없습니다.',
         pitfall: 'backend.service.port.number는 Pod의 targetPort(8080)가 아니라 Service의 port(80)를 써야 합니다.',
       },
     ],
@@ -919,7 +919,7 @@ data:
         fieldPath: 'data (키-값 환경변수)',
         label: '단일 키-값 설정',
         category: '설정 주입',
-        required: true,
+        required: false,
         what: '문자열 형태의 키-값 쌍을 저장하며, envFrom으로 컨테이너 환경변수에 한 번에 주입할 수 있습니다.',
         why: '모든 값은 문자열이어야 합니다(숫자 8080도 따옴표로 감싸 문자열로 표기).',
         pitfall: '따옴표 없는 숫자는 문자열이 아니므로 API에서 거부됩니다. 문자열이지만 앱에서 사용할 수 없는 값이면 앱 동작에 따라 종료하거나 오류를 낼 수 있습니다.',
@@ -1035,7 +1035,7 @@ data:
     withoutIt:
       '평상시에도 최대 피크 기준으로 파드를 과다 띄워두거나, 갑작스런 부하 때 수동으로 scale 해야 합니다.',
     keyTakeaway:
-      'HPA는 Pod를 직접 만들지 않고 scaleTargetRef로 지정한 Deployment의 spec.replicas 숫자만 조절합니다.',
+      'HPA는 scaleTargetRef로 지정한 워크로드의 scale 하위 리소스를 갱신합니다. 대상 워크로드의 컨트롤러가 Pod 수를 맞춥니다.',
     controls: ['Deployment.spec.replicas 조절'],
     controlledBy: ['HPA 컨트롤러 (리소스 메트릭은 보통 Metrics Server)'],
     relatedScenarioId: 'hpa-autoscale',
@@ -1048,7 +1048,7 @@ data:
       },
       {
         label: 'minReplicas ~ maxReplicas',
-        sublabel: '최소 가용성 보장 & 비용 폭주 방지 상한',
+        sublabel: 'HPA가 요청할 목표 복제본 수의 범위',
         accent: '#6ca88e',
         annotationId: 'hpa-bounds',
       },
@@ -1105,7 +1105,7 @@ spec:
         category: '연결 고리',
         required: true,
         what: '레플리카 수를 조절할 대상 워크로드(apps/v1 Deployment demo-web)를 가리킵니다.',
-        why: 'HPA는 Pod를 직접 생성하지 않고 상위 Deployment/ReplicaSet의 replicas만 변경해 롤아웃 정책과 조화롭게 동작합니다.',
+        why: '이 예제에서는 HPA가 Deployment의 목표 복제본 수를 바꾸고 Deployment와 ReplicaSet 컨트롤러가 실제 Pod 수를 맞춥니다.',
       },
       {
         id: 'hpa-bounds',
@@ -1115,8 +1115,8 @@ spec:
         label: '최소 · 최대 안전 범위',
         category: '스케일링',
         required: true,
-        what: '트래픽이 0이어도 최소 2개는 유지하고, 부하가 폭주해도 6개를 넘지 않도록 제한합니다.',
-        why: '고가용성 최소선(min=2)과 클러스터 노드 자원 고갈 방어선(max=6)을 동시에 확보합니다.',
+        what: '이 예제에서 HPA는 목표 복제본 수를 2~6 사이로 조정합니다. maxReplicas는 필수이고 minReplicas는 생략하면 기본값이 1입니다.',
+        why: '이 범위는 목표 개수를 제한합니다. 실제 Ready Pod 수는 노드 용량, 앱 상태와 롤아웃 진행 상황에 따라 달라집니다.',
       },
       {
         id: 'hpa-metrics',

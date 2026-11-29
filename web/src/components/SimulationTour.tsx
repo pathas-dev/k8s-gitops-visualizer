@@ -21,7 +21,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     id: 'main-canvas',
     target: 'sim-canvas',
     placement: 'inside-top',
-    title: '실시간 쿠버네티스 토폴로지',
+    title: '시뮬레이션 토폴로지',
     body: '노드를 클릭하거나 탭하면 상세 내용을 볼 수 있습니다. 3D에서는 드래그로 회전하고 휠이나 두 손가락으로 확대할 수 있습니다. 연결을 읽기 쉬운 2D 보기로도 전환할 수 있습니다.',
   },
   {

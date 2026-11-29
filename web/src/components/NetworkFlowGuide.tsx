@@ -35,7 +35,7 @@ const FLOWS = [
   {
     id: 'web-api',
     title: '웹 API → DB',
-    detail: 'Nginx가 /api/items를 /items로 바꿔 백엔드 Service에 전달합니다. DB가 내려가면 PostgREST readiness가 실패하고, backend EndpointSlice의 Ready 대상이 사라집니다. 프런트엔드의 EndpointSlice는 독립적으로 유지됩니다.',
+    detail: 'Nginx가 /api/items를 /items로 바꿔 백엔드 Service에 전달합니다. DB 장애로 PostgREST가 readiness 실패 기준에 도달하면 backend EndpointSlice의 Ready 대상이 사라집니다. 프런트엔드의 EndpointSlice는 독립적으로 유지됩니다.',
     hops: [
       { label: 'Nginx', value: '/api/items → /items' },
       { label: 'API Service', value: 'backend:3000' },

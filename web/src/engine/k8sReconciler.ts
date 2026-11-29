@@ -1073,7 +1073,7 @@ export function reconcileCluster(
           id: `e-hpa-${entry.nodeId}-${targetDep.nodeId}`,
           from: entry.nodeId,
           to: targetDep.nodeId,
-          kind: 'owns',
+          kind: 'reference',
           active: runtime.loadLevel === 'spike',
           label: runtime.loadLevel === 'spike' ? 'Scale Out' : `Target ${targetCpu}%`,
         })
@@ -1427,7 +1427,7 @@ export function reconcileCluster(
         id: `diag-svc-${entry.manifest.id}`,
         severity: 'warning',
         nodeId: entry.nodeId,
-        message: `Service ${entry.parsed.name}: selector(${JSON.stringify(selector)})와 일치하는 Ready Pod가 0개입니다 (503 발생).`,
+      message: `Service ${entry.parsed.name}: selector(${JSON.stringify(selector)})와 일치하는 Ready Pod가 0개입니다.`,
       })
     }
 

@@ -19,8 +19,9 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 if k3d cluster list | awk 'NR>1 {print $1}' | grep -qx "$CLUSTER_NAME"; then
-  echo "[INFO] 클러스터 '$CLUSTER_NAME' 이 이미 존재합니다. kubeconfig만 갱신합니다."
-  k3d kubeconfig merge "$CLUSTER_NAME" --kubeconfig-switch-context
+  echo "[INFO] 기존 클러스터 '$CLUSTER_NAME' 을 시작하고 kubeconfig를 갱신합니다."
+  k3d cluster start "$CLUSTER_NAME"
+  k3d kubeconfig merge "$CLUSTER_NAME" --kubeconfig-merge-default --kubeconfig-switch-context
 else
   echo "[STEP 1] k3d 클러스터 생성 ($CLUSTER_NAME)..."
   k3d cluster create --config "$LAB_DIR/cluster/k3d-config.yaml"
@@ -37,6 +38,8 @@ echo "[STEP 3] Argo CD 핵심 컴포넌트 준비 대기..."
 
 echo ""
 echo "=== 준비 완료 (웹페이지 없이 CLI로 제어 가능) ==="
-echo "- 클러스터 확인: kubectl get nodes"
-echo "- TUI 모니터링 : k9s"
-echo "- 초기 비밀번호: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"
+echo "- 클러스터 확인: kubectl --context k3d-$CLUSTER_NAME get nodes"
+echo "- Argo CD 상태: kubectl --context k3d-$CLUSTER_NAME -n argocd get pods"
+if command -v k9s >/dev/null 2>&1; then
+  echo "- TUI 모니터링: k9s --context k3d-$CLUSTER_NAME"
+fi

@@ -12,7 +12,7 @@ import { useClusterStore } from '../store/useClusterStore'
 import { LearningLabExercise, LearningLabSetup } from './LearningLab'
 
 const LESSONS = [
-  { title: '웹앱에 요청 보내기', short: '요청', prompt: '버튼을 눌러 브라우저에서 보낸 요청이 어느 Pod에 도착하는지 확인하세요.' },
+  { title: '웹앱에 요청 보내기', short: '요청', prompt: '버튼을 눌러 모의 요청이 어느 Pod에 도착하는지 확인하세요.' },
   { title: 'Pod 하나 없애 보기', short: '복구', prompt: 'Pod를 하나 종료해도 웹앱에는 두 개가 필요합니다. 무엇이 새 Pod를 만들까요?' },
   { title: '원하는 Pod 수 선언하기', short: 'YAML', prompt: 'YAML에서 replicas 값을 2에서 3으로 바꿔 적용하세요. Kubernetes가 Pod 수를 맞춥니다.' },
   { title: 'Git에서 배포하고 동기화하기', short: 'GitOps', prompt: 'Git의 설정과 클러스터의 설정을 각각 바꿔 보세요. Argo CD가 두 상태를 어떻게 맞추는지 관찰하세요.' },
@@ -27,7 +27,7 @@ const REQUEST_PATH = [
 ] as const
 
 const QUESTIONS = [
-  { text: 'Pod 하나가 사라지면 누가 교체 Pod를 만들까요?', options: ['ReplicaSet', 'Argo CD'], correct: 'ReplicaSet', why: 'ReplicaSet이 Deployment에서 정한 Pod 수를 유지합니다.' },
+  { text: '이 Deployment의 Pod 하나가 사라지면 누가 교체 Pod를 만들까요?', options: ['ReplicaSet', 'Argo CD'], correct: 'ReplicaSet', why: 'ReplicaSet이 Deployment에서 정한 Pod 수를 유지합니다.' },
   { text: 'Git에는 복제본 4개, 클러스터 설정에는 2개가 적혀 있다면 selfHeal을 켠 Argo CD는 어느 값으로 맞출까요?', options: ['클러스터의 2개', 'Git의 4개'], correct: 'Git의 4개', why: 'Argo CD가 Deployment 설정을 Git의 4개로 맞추면 Kubernetes가 실제 Pod 수를 맞춥니다.' },
 ]
 

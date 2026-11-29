@@ -85,6 +85,7 @@ export function InspectorPanel() {
 
   const selectedNode =
     activeNodes.find((n) => n.id === selectedNodeId) ?? activeNodes[0] ?? null
+  const snapshotLabels = activeScenario.category === 'Live' && currentStep.gitOpsStatus === undefined
 
   const canKillPod =
     selectedNode?.kind === 'pod' && selectedNode.health !== 'terminating'
@@ -145,7 +146,11 @@ export function InspectorPanel() {
                       HEALTH_STYLE[selectedNode.health].cls
                     }`}
                   >
-                    {HEALTH_STYLE[selectedNode.health].label}
+                    {snapshotLabels && selectedNode.health === 'synced'
+                      ? '정상'
+                      : snapshotLabels && selectedNode.health === 'syncing'
+                        ? '준비 중'
+                        : HEALTH_STYLE[selectedNode.health].label}
                   </span>
                   <button
                     type="button"
@@ -235,9 +240,10 @@ export function InspectorPanel() {
 
                   {sandboxOverride && (
                     <>
-                      {hasArgo && <button
+                      {hasArgo && sandboxOverride.gitOpsStatus === 'OutOfSync' && <button
                         type="button"
                         onClick={triggerSelfHeal}
+                        title="샌드박스의 복제본 변경을 재생 단계의 기준 상태로 되돌립니다"
                         className="flex items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-2.5 py-1 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />

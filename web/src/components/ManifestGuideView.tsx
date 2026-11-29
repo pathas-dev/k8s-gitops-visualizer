@@ -96,7 +96,7 @@ export function ManifestGuideView() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#b3a188]" />
-                소유 · 설정 (Deployment / ReplicaSet / ConfigMap)
+                소유 관계와 설정 참조
               </span>
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#a996c1]" />
@@ -528,13 +528,13 @@ export function ManifestGuideView() {
         <section aria-labelledby="guide-sources" className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-5 py-4 sm:px-6">
           <h2 id="guide-sources" className="font-display text-base font-semibold">공식 문서</h2>
           <p className="mt-1 max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-            Kubernetes 1.37 · Argo CD 3.6 · OpenGitOps 1.0 기준으로 확인했습니다. 그림과 시나리오의 앱 이미지, 요청 수치 및 이벤트는 동작을 설명하는 예시입니다.
+            그림과 시나리오의 앱 이미지, 요청 수치 및 이벤트는 동작을 설명하는 예시입니다. 실제 클러스터에서 실행할 매니페스트와 절차는 로컬 실습 가이드에서 확인할 수 있습니다.
           </p>
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-blue)] underline underline-offset-4">
             <li><a href="https://kubernetes.io/docs/">Kubernetes 문서</a></li>
             <li><a href="https://kubernetes.io/docs/concepts/services-networking/ingress/">Ingress와 Gateway API</a></li>
             <li><a href="https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/">EndpointSlice</a></li>
-            <li><a href="https://argo-cd.readthedocs.io/en/release-3.6/user-guide/auto_sync/">Argo CD 자동 동기화</a></li>
+            <li><a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD 자동 동기화</a></li>
             <li><a href="https://opengitops.dev/#principles">OpenGitOps 원칙</a></li>
           </ul>
         </section>

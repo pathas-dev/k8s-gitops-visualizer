@@ -1,5 +1,6 @@
 import { reconcileCluster, type ManagedManifest } from '../engine/k8sReconciler.ts'
 import type { ClusterNode, Scenario, ScenarioStep } from '../types/topology'
+import { LAB_PROD } from './localLab.ts'
 
 export const WEB_SERVICE_SCENARIO_ID = 'web-service'
 
@@ -264,7 +265,7 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       id: 'prepare',
       title: '설정, 자격 증명, 스토리지 준비',
       description: 'ConfigMap은 초기 SQL과 프런트엔드 파일을 제공합니다. Secret에는 DB와 API의 실습용 자격 증명을 넣고, PVC에서 DB 저장 공간 1Gi를 요청합니다.',
-      highlightNote: 'PVC가 PV에 바인딩되는 시점은 StorageClass 설정에 따라 달라집니다. 이 리플레이는 기본 스토리지 프로비저너가 PVC를 Bound로 만든 상태에서 시작합니다.',
+      highlightNote: '이 재생에서는 PVC가 이미 Bound입니다. k3d 실습의 기본 local-path StorageClass는 WaitForFirstConsumer를 사용해 PVC를 쓰는 Pod가 배치될 때 볼륨을 준비합니다.',
       command: 'kubectl -n demo-prod get configmap,secret,pvc',
       eventLog: ['10:00:00 secret/db-auth created', '10:00:01 configmap/web-content created', '10:00:02 persistentvolumeclaim/db-data Bound'],
     }),
@@ -287,15 +288,17 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       requestPaths: ['/', '/api/items'],
       title: 'Nginx로 웹과 API 공개',
       description: 'Ingress가 web.localhost 요청을 Nginx로 보냅니다. Nginx는 /를 프런트엔드에 전달하고, /api/items는 /items로 바꿔 백엔드에 전달합니다.',
-      command: `curl --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
+      labSection: 'web-stack',
+      command: `curl -fsS --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
       eventLog: ['10:00:45 ingress/web: web.localhost → service/nginx:80', '10:00:46 nginx: GET / → frontend:80', '10:00:47 nginx: GET /api/items → backend:3000/items → db-client:5432 · HTTP 200'],
     }),
     buildStep(complete, {
       id: 'restart',
       requestPaths: ['/', '/api/items'],
       title: 'DB Pod 교체 중 요청 흐름',
-      description: 'db-0을 지우면 StatefulSet이 같은 이름의 Pod를 다시 만듭니다. DB가 준비될 때까지 백엔드 readiness가 실패해 EndpointSlice가 Ready 백엔드를 0개로 표시합니다. 프런트엔드 HTML은 계속 제공됩니다.',
-      command: 'kubectl -n demo-prod delete pod db-0',
+      description: 'db-0을 지우면 StatefulSet이 같은 이름의 Pod를 다시 만듭니다. 이 재생에서는 DB 장애가 readiness 실패 기준을 넘겨 backend EndpointSlice의 Ready 대상이 0개가 됩니다. 프런트엔드 HTML은 계속 제공됩니다.',
+      labSection: 'web-stack',
+      command: `${LAB_PROD} delete pod db-0`,
       eventLog: ['10:01:00 pod/db-0 terminating', '10:01:01 service/db: 0 Ready endpoints', '10:01:02 backend readiness probe failed · GET / still available'],
     }, 'restarting'),
     buildStep(complete, {
@@ -303,7 +306,8 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       requestPaths: ['/', '/api/items'],
       title: '같은 볼륨으로 DB와 API 복구',
       description: '새 db-0이 기존 db-data PVC를 마운트하고 PostgreSQL을 시작합니다. 백엔드가 db-client로 재연결하고 readiness 검사를 통과하면 API에서 기존 상품을 다시 조회할 수 있습니다.',
-      command: `curl --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
+      labSection: 'web-stack',
+      command: `curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
       eventLog: ['10:01:09 statefulset/db recreated pod/db-0', '10:01:11 pod/db-0: mounted existing claim db-data', '10:01:15 GET /api/items · HTTP 200 (existing rows)'],
     }, 'recovered'),
   ],

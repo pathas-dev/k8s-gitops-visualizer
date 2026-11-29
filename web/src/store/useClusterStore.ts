@@ -170,6 +170,17 @@ function updateEndpointSlice(node: ClusterNode, update: (endpoints: SliceEndpoin
   }
 }
 
+function markPodDeleting(yaml: string, deletionTimestamp: string): string {
+  try {
+    const doc = load(yaml) as { kind?: string; metadata?: Record<string, unknown> } | null
+    if (doc?.kind !== 'Pod' || !doc.metadata) return yaml
+    doc.metadata.deletionTimestamp = deletionTimestamp
+    return dump(doc, { lineWidth: -1, noRefs: true })
+  } catch {
+    return yaml
+  }
+}
+
 export const useClusterStore = create<ClusterStoreState>((set, get) => ({
   activeView: viewFromHash(typeof window === 'undefined' ? '' : window.location.hash),
   guideResourceId: 'deployment',
@@ -340,17 +351,15 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
           ...n,
           health: 'terminating' as const,
           metrics: 'SIGTERM',
-          summary: '샌드박스에서 수동 강제 종료된 Pod입니다. Endpoint에서 트래픽이 즉시 차단되었습니다.',
-          yaml: n.yaml
-            .replace(/phase:\s*\w+/, 'phase: Terminating')
-            .replace(/status:\s*"True"/, 'status: "False"'),
+          summary: '샌드박스에서 종료를 요청한 Pod입니다. 이 재생에서는 새 요청의 백엔드에서 제외됩니다.',
+          yaml: markPodDeleting(n.yaml, new Date().toISOString()),
         }
       }
       return n
     })
 
     const readySiblings = updatedNodes.filter((n) =>
-      siblingIds.has(n.id) && n.kind === 'pod' && n.health !== 'terminating' && n.health !== 'degraded',
+      siblingIds.has(n.id) && n.kind === 'pod' && (n.health === 'synced' || n.health === 'out-of-sync'),
     ).length
     const affectedServiceIds = new Set(sourceEdges.filter((e) => e.kind === 'traffic' && e.to === podId).map((e) => e.from))
     const affectedSliceIds = new Set(sourceEdges.filter((e) => e.kind === 'reference' && e.to === podId).map((e) => e.from))

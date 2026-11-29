@@ -10,7 +10,7 @@
 |---|---|---|---|
 | **3D Visualizer Web** | [`web/`](./web) | K8s 리소스 토폴로지, GitOps Sync/Drift/Self-Heal 루프 3D 시각화 | Vercel 배포 (시뮬레이션 + JSON 스냅샷 재생) |
 | **Terminal-First Lab** | [`lab/`](./lab) | 터미널에서 `kubectl`과 `curl`로 실습하는 로컬 클러스터 | macOS 또는 Windows WSL 2 (`Docker` + `k3d` + `Argo CD`) |
-| **Live Snapshot Bridge** | [`lab/scripts/export-snapshot.mjs`](./lab/scripts/export-snapshot.mjs) | 실제 클러스터 상태를 `web/`이 읽을 수 있는 JSON 시나리오로 내보내기 | 로컬 클러스터 → 웹앱 업로드 |
+| **Snapshot Export** | [`lab/scripts/export-snapshot.mjs`](./lab/scripts/export-snapshot.mjs) | 네임스페이스 리소스를 `web/`에서 열 수 있는 JSON으로 캡처 | 로컬 클러스터 → 브라우저에서 파일 열기 |
 
 ---
 
@@ -23,7 +23,7 @@
 - **Zustand** `5.1.0` + **Lucide React** `1.82.0`
 
 ### 로컬 K8s · GitOps 실습 (`lab/`)
-- 웹 가이드는 **Kubernetes 1.37**, **Argo CD 3.6**, **OpenGitOps 1.0** 공식 문서를 기준으로 설명합니다.
+- 웹 가이드는 [Kubernetes](https://kubernetes.io/docs/), [Argo CD](https://argo-cd.readthedocs.io/en/stable/), [OpenGitOps](https://opengitops.dev/#principles) 공식 문서를 기준으로 설명합니다.
 - 로컬 실습의 Kubernetes 버전은 k3d에 포함된 기본 k3s 이미지로 결정됩니다. 예를 들어 `k3d v5.9.0`의 기본 이미지는 `v1.35.5-k3s1`이며, 실행 중인 버전은 `kubectl version`으로 확인합니다.
 - Argo CD는 공식 `stable` 설치 매니페스트를 사용하고 Kustomize는 `kubectl` 내장 버전을 사용합니다.
 
@@ -35,28 +35,43 @@
 
 ### 1. 3D 시각화 웹앱 실행 & Vercel 배포
 
+Node.js 24와 pnpm 12를 준비하고 저장소 루트에서 실행합니다.
+
 ```bash
-pnpm install --dir web
+pnpm install --dir web --frozen-lockfile
 pnpm dev
 ```
 
 - 브라우저에서 `http://127.0.0.1:5173` 접속
 - **시나리오 → 웹 서비스 구축**에서 Nginx가 웹과 API 요청을 분기하는 흐름과 PostgreSQL의 PVC 재사용을 확인할 수 있습니다. **시뮬레이션으로 복사**를 누르면 StatefulSet, Secret, PVC를 포함한 YAML을 편집하고 내보낼 수 있습니다.
 - Nginx 공개 단계부터 **GET /**와 **GET /api/items**를 선택할 수 있습니다. 요청 경로의 EndpointSlice를 누르면 `ready`, `serving`, `terminating` 상태와 대상 Pod를 확인할 수 있습니다.
-- 상단 **스냅샷 JSON 불러오기** 버튼으로 `lab/scripts/export-snapshot.mjs`가 생성한 실제 클러스터 스냅샷을 3D 공간에 띄울 수 있습니다.
-- Vercel 배포 시 루트의 [`vercel.json`](./vercel.json) 이 `web/`을 자동으로 빌드·배포합니다.
+- **시나리오** 화면 상단의 **스냅샷 JSON 불러오기** 버튼으로 실제 클러스터의 한 시점을 2D 또는 3D로 볼 수 있습니다.
+- Vercel 프로젝트의 Root Directory를 저장소 루트로 두면 [`vercel.json`](./vercel.json)의 설치·빌드 명령을 실행하고 `web/dist`를 배포합니다.
+
+로컬에서 테스트와 프로덕션 빌드를 확인합니다.
+
+```bash
+node --test web/test/*.test.mjs
+pnpm build
+```
 
 ### 2. 로컬 터미널 실습 환경 (`lab/`)
 
 자세한 단계별 실습 가이드는 [`lab/README.md`](./lab/README.md)를 참고하세요. Windows에서는 [WSL 2와 Docker Desktop을 준비](./lab/README.md#windows)한 뒤 아래 명령을 Ubuntu 터미널에서 실행합니다.
 
 ```bash
-# 1) 필요 도구 설치 (k3d, helm, argocd, k9s)
+# 1) 실습 도구 설치 (macOS는 Homebrew, Windows는 WSL 2)
 ./lab/scripts/install-tools.sh
 
-# 2) k3d 클러스터 + Argo CD CLI 부트스트랩
+# 2) k3d 클러스터 생성 및 클러스터에 Argo CD 설치
 ./lab/scripts/cluster-up.sh
 
-# 3) 현재 클러스터 상태를 3D 웹앱용 시나리오 JSON으로 추출
-pnpm lab:export -- --namespace demo-prod --out lab/snapshots/live-prod.json
+# 3) 기본 웹앱 배포
+kubectl --context k3d-k8s-gitops-lab create namespace demo-prod --dry-run=client -o yaml |
+  kubectl --context k3d-k8s-gitops-lab apply -f -
+kubectl --context k3d-k8s-gitops-lab apply -k lab/gitops/overlays/prod
+kubectl --context k3d-k8s-gitops-lab -n demo-prod rollout status deployment/demo-web --timeout=120s
+
+# 4) 실제 리소스를 웹앱에서 열 JSON으로 추출
+pnpm lab:export --context k3d-k8s-gitops-lab --namespace demo-prod --out lab/snapshots/live-prod.json
 ```

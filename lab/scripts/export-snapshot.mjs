@@ -6,11 +6,16 @@ import { dirname, resolve } from 'node:path'
 const RESOURCE_TYPES = 'deploy,sts,rs,po,svc,ing,configmap,pvc'
 
 function parseArgs(argv) {
+  let context
   let namespace = 'demo-prod'
   let out = 'lab/snapshots/live-snapshot.json'
 
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--namespace' || argv[i] === '-n') {
+    if (argv[i] === '--context') {
+      context = argv[i + 1]
+      if (!context || context.startsWith('-')) throw new Error('--context에 kubeconfig 컨텍스트 이름을 지정하세요.')
+      i += 1
+    } else if (argv[i] === '--namespace' || argv[i] === '-n') {
       namespace = argv[i + 1] ?? namespace
       i += 1
     } else if (argv[i] === '--out' || argv[i] === '-o') {
@@ -18,25 +23,25 @@ function parseArgs(argv) {
       i += 1
     }
   }
-  return { namespace, out }
+  return { context, namespace, out }
 }
 
-function getItems(types, namespace) {
+function getItems(types, namespace, context) {
   const raw = execFileSync(
     'kubectl',
-    ['get', types, '-n', namespace, '-o', 'json'],
+    [...(context ? ['--context', context] : []), 'get', types, '-n', namespace, '-o', 'json'],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
   const parsed = JSON.parse(raw)
   return Array.isArray(parsed.items) ? parsed.items : []
 }
 
-function getClusterItems(namespace) {
-  const items = getItems(RESOURCE_TYPES, namespace)
+function getClusterItems(namespace, context) {
+  const items = getItems(RESOURCE_TYPES, namespace, context)
   const types = [RESOURCE_TYPES]
   for (const type of ['endpointslices', 'secret']) {
     try {
-      items.push(...getItems(type, namespace))
+      items.push(...getItems(type, namespace, context))
       types.push(type)
     } catch (error) {
       if (!error.stderr?.includes('(Forbidden)') && !error.stderr?.includes("doesn't have a resource type")) throw error
@@ -83,6 +88,7 @@ function cleanManifest(item) {
         namespace: metadata.namespace,
         labels: metadata.labels,
         ownerReferences: metadata.ownerReferences,
+        deletionTimestamp: metadata.deletionTimestamp,
       },
       type,
       data: kind === 'ConfigMap' ? item.data : undefined,
@@ -128,29 +134,8 @@ function podReferences(spec) {
   return refs.filter(([, name]) => Boolean(name))
 }
 
-function buildScenario(namespace, items, types) {
-  const nodes = [
-    {
-      id: 'git-repo',
-      name: 'gitops/local',
-      kind: 'git',
-      namespace: 'git/HEAD',
-      position: [-6.0, 0.8, -3.2],
-      health: 'synced',
-      summary: '로컬 GitOps 매니페스트 기준 상태입니다.',
-      yaml: `# snapshot exported from namespace: ${namespace}`,
-    },
-    {
-      id: 'argocd-ctrl',
-      name: 'argocd-controller',
-      kind: 'argocd',
-      namespace: 'argocd',
-      position: [-2.2, 0.8, -3.2],
-      health: 'synced',
-      summary: `실제 로컬 클러스터(${namespace}) 스냅샷과 연동된 컨트롤러 노드입니다.`,
-      yaml: `namespace: ${namespace}`,
-    },
-  ]
+function buildScenario(namespace, items, types, context) {
+  const nodes = []
 
   const counts = {}
   const positions = {
@@ -200,17 +185,12 @@ function buildScenario(namespace, items, types) {
     const id = `e-${kind}-${from}-${to}-${label ?? ''}`
     edges.set(id, { id, from, to, kind, active, label })
   }
-  connect('git-repo', 'argocd-ctrl', 'gitops')
-
   const pods = items.filter((item) => item.kind === 'Pod')
   const hasSlices = types.split(',').includes('endpointslices')
   for (const item of items) {
     const id = resourceId(item.kind, item.metadata?.name)
     for (const owner of item.metadata?.ownerReferences ?? []) {
       if (owner.controller) connect(resourceId(owner.kind, owner.name), id, 'owns')
-    }
-    if (item.kind === 'Deployment' || item.kind === 'StatefulSet') {
-      connect('argocd-ctrl', id, 'gitops')
     }
     if (item.kind === 'StatefulSet') {
       connect(id, resourceId('Service', item.spec?.serviceName), 'reference', true, 'serviceName')
@@ -254,18 +234,19 @@ function buildScenario(namespace, items, types) {
   }
 
   const capturedAt = new Date().toISOString()
+  const contextOption = context ? ` --context '${context.replaceAll("'", "'\\''")}'` : ''
   return {
     id: `live-${namespace}`,
     title: `Live Snapshot (${namespace})`,
-    subtitle: `로컬 k3d 클러스터에서 추출한 실시간 리소스 (${capturedAt})`,
+    subtitle: `Kubernetes 리소스 캡처 (${capturedAt})`,
     badge: 'Live Cluster',
+    category: 'Live',
     steps: [
       {
         id: 'snapshot-now',
         title: `${namespace} 네임스페이스 실제 리소스 상태`,
-        command: `kubectl get ${types} -n ${namespace}`,
+        command: `kubectl${contextOption} get ${types} -n ${namespace}`,
         description: `총 ${items.length}개의 Kubernetes 리소스를 로컬 클러스터에서 캡처했습니다.`,
-        gitOpsStatus: 'Synced',
         nodes,
         edges: [...edges.values()],
         eventLog: [
@@ -276,10 +257,10 @@ function buildScenario(namespace, items, types) {
   }
 }
 
-const { namespace, out } = parseArgs(process.argv.slice(2))
 try {
-  const { items, types } = getClusterItems(namespace)
-  const scenario = buildScenario(namespace, items, types)
+  const { context, namespace, out } = parseArgs(process.argv.slice(2))
+  const { items, types } = getClusterItems(namespace, context)
+  const scenario = buildScenario(namespace, items, types, context)
   const outPath = resolve(process.cwd(), out)
   mkdirSync(dirname(outPath), { recursive: true })
   writeFileSync(outPath, JSON.stringify(scenario, null, 2), 'utf8')
