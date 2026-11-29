@@ -6,11 +6,12 @@ import { LearningView } from './components/LearningView'
 import { ManifestGuideView } from './components/ManifestGuideView'
 import { SimulationView } from './components/SimulationView'
 import { TopCommandBar } from './components/TopCommandBar'
-import { useClusterStore, viewFromHash } from './store/useClusterStore'
+import { DOCKED_TOPOLOGY, WIDE_TOPOLOGY, isCompactTopology, useClusterStore, viewFromHash } from './store/useClusterStore'
 import { useSimulationStore } from './store/useSimulationStore'
 
 export function App() {
   const scenarioDockRef = useRef<HTMLElement>(null)
+  const openDrawer = useRef<{ side: 'left' | 'right'; opener: HTMLElement | null; view: string } | null>(null)
   const [lightTheme, setLightTheme] = useState(document.documentElement.dataset.theme === 'light')
   const toggleTheme = () => {
     const theme = lightTheme ? 'dark' : 'light'
@@ -62,17 +63,41 @@ export function App() {
   }, [setActiveView])
 
   useEffect(() => {
-    const mql = window.matchMedia('(min-width: 1024px)')
-    const syncRails = (matches: boolean) => {
-      setLeftOpen(matches)
-      setRightOpen(matches)
+    const docked = window.matchMedia(DOCKED_TOPOLOGY)
+    const wide = window.matchMedia(WIDE_TOPOLOGY)
+    const syncRails = () => {
+      setLeftOpen(wide.matches)
+      setRightOpen(docked.matches)
     }
-
-    syncRails(mql.matches)
-    const onChange = (e: MediaQueryListEvent) => syncRails(e.matches)
-    mql.addEventListener('change', onChange)
-    return () => mql.removeEventListener('change', onChange)
+    docked.addEventListener('change', syncRails)
+    wide.addEventListener('change', syncRails)
+    return () => {
+      docked.removeEventListener('change', syncRails)
+      wide.removeEventListener('change', syncRails)
+    }
   }, [setLeftOpen, setRightOpen])
+
+  useEffect(() => {
+    const previous = openDrawer.current
+    const side = isCompactTopology() && (activeView === 'simulation' || activeView === 'scenarios')
+      ? rightOpen ? 'right' : leftOpen ? 'left' : null
+      : null
+    if (previous?.side === side && previous.view === activeView) return
+
+    openDrawer.current = null
+    if (side) {
+      const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      openDrawer.current = { side, opener: focused, view: activeView }
+      if (activeView !== 'simulation' || !useSimulationStore.getState().activeTour) {
+        document.querySelector<HTMLElement>(`#${side}-topology-panel [data-close-drawer]`)?.focus()
+      }
+    } else if (previous?.view === activeView && isCompactTopology()) {
+      const fallback = document.getElementById(`${previous.side}-topology-toggle`)
+      const opener = previous.opener?.isConnected && !previous.opener.closest('[inert]') ? previous.opener : fallback
+      if (opener !== document.body) opener?.focus()
+      else fallback?.focus()
+    }
+  }, [activeView, leftOpen, rightOpen])
 
   useEffect(() => {
     if (!isPlaying || activeView !== 'scenarios') return
@@ -85,6 +110,12 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && openDrawer.current) {
+        if (openDrawer.current.side === 'right') setRightOpen(false)
+        else setLeftOpen(false)
+        e.preventDefault()
+        return
+      }
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -131,14 +162,16 @@ export function App() {
     togglePlaying,
     setCameraPreset,
     selectNode,
+    setLeftOpen,
+    setRightOpen,
   ])
 
-  const canvasViewportClass = `fixed inset-x-0 bottom-0 top-13 ${
-    leftOpen ? 'lg:left-[18.5rem]' : 'lg:left-0'
-  } ${rightOpen ? 'lg:right-[22rem]' : 'lg:right-0'}`
+  const canvasViewportClass = `fixed inset-x-0 bottom-0 top-[var(--app-header-height)] ${
+    leftOpen ? 'xl:left-[18.5rem]' : ''
+  } ${rightOpen ? 'xl:right-[22rem]' : ''}`
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
+    <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-void)]">
       <TopCommandBar lightTheme={lightTheme} onToggleTheme={toggleTheme} />
 
       <LearningView active={activeView === 'learn'} />
@@ -153,7 +186,10 @@ export function App() {
               nodes={effectiveNodes}
               edges={effectiveEdges}
               selectedNodeId={selectedNodeId}
-              onSelectNode={selectNode}
+              onSelectNode={(id) => {
+                selectNode(id)
+                if (id && isCompactTopology()) setRightOpen(true)
+              }}
               dockRef={scenarioDockRef}
             />
           </div>

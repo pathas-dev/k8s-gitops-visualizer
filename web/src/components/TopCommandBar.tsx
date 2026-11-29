@@ -144,35 +144,38 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
 
   return (
     <>
-      <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-13 items-center justify-between gap-1.5 border-b border-[var(--border-hairline)] px-2 sm:gap-2 sm:px-3">
+      <header className="rail-surface fixed inset-x-0 top-0 z-30 flex h-[var(--app-header-height)] items-start justify-between gap-1.5 border-b border-[var(--border-hairline)] px-2 pt-1 sm:items-center sm:gap-2 sm:px-3 sm:pt-0">
         {/* Left: Rail Toggle + Brand + 3-Section Switcher */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex h-10 min-w-0 items-center gap-1.5 sm:h-auto sm:gap-2">
           {showsTopology && (
             <button
               type="button"
               onClick={() => setLeftOpen(!leftOpen)}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
+              className={`flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
                 leftOpen
                   ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                   : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
               }`}
               title="좌측 패널 토글"
+              id="left-topology-toggle"
               aria-label="좌측 패널 토글"
+              aria-controls="left-topology-panel"
+              aria-expanded={leftOpen}
             >
               <PanelLeft className="h-4 w-4" />
             </button>
           )}
 
-          <div className={`items-center gap-2 ${showsTopology ? 'hidden min-[420px]:flex' : 'flex'}`}>
+          <div className="flex items-center gap-2">
             <img src="/cluster.svg" width="26" height="26" className="shrink-0" alt="" />
-            <h1 className="font-display hidden truncate text-sm font-semibold tracking-tight text-[var(--ink-primary)] md:block">
+            <h1 className="font-display hidden truncate text-sm font-semibold tracking-tight text-[var(--ink-primary)] min-[390px]:block">
               K8s · GitOps
             </h1>
           </div>
 
           <nav
             aria-label="화면 모드 전환"
-            className="flex shrink-0 items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5"
+            className="absolute inset-x-2 top-11 grid grid-cols-4 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5 sm:static sm:flex sm:shrink-0 sm:items-center"
           >
             {APP_VIEWS.map(({ id, label, compact, icon: Icon }) => (
               <button
@@ -181,15 +184,15 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                 aria-label={label}
                 aria-current={activeView === id ? 'page' : undefined}
                 onClick={() => setActiveView(id)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer max-[360px]:px-1 sm:px-2.5 sm:text-[13px] ${
+                className={`flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer sm:min-h-0 md:px-2.5 md:text-[13px] ${
                   activeView === id
                     ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
                 }`}
               >
-                <Icon aria-hidden="true" className="hidden size-3.5 shrink-0 text-[var(--ink-blue)] sm:block" />
-                <span className="hidden sm:inline">{label}</span>
-                <span className="sm:hidden">{compact}</span>
+                <Icon aria-hidden="true" className="hidden size-3.5 shrink-0 text-[var(--ink-blue)] md:block" />
+                <span className="hidden md:inline">{label}</span>
+                <span className="md:hidden">{compact}</span>
               </button>
             ))}
           </nav>
@@ -203,8 +206,8 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
 
         {/* Center Telemetry Strip */}
         {showsTopology ? (
-          <div className="hidden shrink-0 items-center gap-2 min-[1360px]:flex">
-            <div className={`font-mono-tech hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] ${activeView === 'scenarios' && (sandboxOverride || mode === 'live') ? 'min-[1520px]:flex' : 'min-[1440px]:flex'}`}>
+          <div className="hidden shrink-0 items-center gap-2 min-[1480px]:flex">
+            <div className={`font-mono-tech hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] ${activeView === 'scenarios' && (sandboxOverride || mode === 'live') ? 'min-[1640px]:flex' : 'min-[1600px]:flex'}`}>
               <span>NODES {effectiveNodes.length}</span>
               <span className="text-[var(--ink-muted)]">/</span>
               <span>
@@ -229,11 +232,11 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
         ) : null}
 
         {/* Right Controls */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="flex h-10 shrink-0 items-center gap-1 sm:h-auto sm:gap-1.5">
           {showsTopology && (
             <>
               <div
-                className="relative hidden items-center gap-1.5 sm:flex"
+                className="relative flex items-center gap-1.5"
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) setViewControlsOpen(false)
                 }}
@@ -249,13 +252,13 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                   aria-label="토폴로지 보기 설정"
                   aria-expanded={viewControlsOpen}
                   onClick={() => setViewControlsOpen(!viewControlsOpen)}
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-blue)] cursor-pointer min-[1180px]:hidden"
+                  className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-blue)] cursor-pointer min-[1180px]:hidden"
                 >
                   <Settings2 className="h-4 w-4" />
                 </button>
                 <div className={`gap-1.5 min-[1180px]:static min-[1180px]:flex min-[1180px]:flex-row min-[1180px]:border-0 min-[1180px]:bg-transparent min-[1180px]:p-0 min-[1180px]:shadow-none ${
                   viewControlsOpen
-                    ? 'absolute right-0 top-10 flex flex-col items-start rounded-md border border-[var(--border-strong)] bg-[var(--bg-label)] p-2 shadow-lg'
+                    ? 'fixed right-2 top-[var(--app-header-height)] flex max-w-[calc(100vw-1rem)] flex-col items-start sm:absolute sm:right-0 sm:top-10 rounded-md border border-[var(--border-strong)] bg-[var(--bg-label)] p-2 shadow-lg'
                     : 'hidden'
                 }`}>
                   <div className="flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5">
@@ -324,7 +327,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
+                    className="flex h-10 sm:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated-hover)] cursor-pointer"
                     title="스냅샷 JSON 불러오기"
                   >
                     <Upload className="h-3.5 w-3.5 shrink-0 text-[var(--ink-blue)]" />
@@ -339,7 +342,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
                   onClick={() =>
                     openTour(templateId === 'empty' && manifests.length === 0 ? 'empty' : 'main')
                   }
-                  className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer sm:px-2.5"
+                  className="flex h-10 sm:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer sm:px-2.5"
                   title="시뮬레이션 사용 가이드 다시 보기"
                   aria-label="시뮬레이션 사용 가이드"
                 >
@@ -351,13 +354,16 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
               <button
                 type="button"
                 onClick={() => setRightOpen(!rightOpen)}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
+                className={`flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer ${
                   rightOpen
                     ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
                     : 'border-[var(--border-hairline)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                 }`}
                 title="우측 패널 토글"
+                id="right-topology-toggle"
                 aria-label="우측 패널 토글"
+                aria-controls="right-topology-panel"
+                aria-expanded={rightOpen}
               >
                 <PanelRight className="h-4 w-4" />
               </button>
@@ -368,7 +374,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
             onClick={onToggleTheme}
             title={lightTheme ? '다크 모드로 전환' : '라이트 모드로 전환'}
             aria-label={lightTheme ? '다크 모드로 전환' : '라이트 모드로 전환'}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             {lightTheme ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
@@ -376,7 +382,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
       </header>
 
       {importError && (
-        <div className="fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#c97074]/45 bg-[var(--bg-error)] px-3.5 py-2 text-xs text-[var(--ink-red-soft)] backdrop-blur-md shadow-xl">
+        <div className="fixed left-1/2 top-[calc(var(--app-header-height)+0.75rem)] z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#c97074]/45 bg-[var(--bg-error)] px-3.5 py-2 text-xs text-[var(--ink-red-soft)] backdrop-blur-md shadow-xl">
           <span>{importError}</span>
           <button type="button" onClick={clearImportError} className="hover:text-[var(--ink-primary)] cursor-pointer">
             <X className="h-3.5 w-3.5" />

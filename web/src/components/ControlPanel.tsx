@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  isCompactTopology,
   useClusterStore,
   type CategoryFilter,
 } from '../store/useClusterStore'
@@ -89,8 +90,8 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
     setTimeout(() => setCmdCopied(false), 1400)
   }
 
-  const dockDesktopBounds = `${leftOpen ? 'lg:left-[19.5rem]' : 'lg:left-4'} ${
-    rightOpen ? 'lg:right-[23rem]' : 'lg:right-4'
+  const dockDesktopBounds = `${leftOpen ? 'xl:left-[19.5rem]' : 'xl:left-4'} ${
+    rightOpen ? 'xl:right-[23rem]' : 'xl:right-4'
   }`
 
   return (
@@ -98,7 +99,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
       {/* Mobile Drawer Scrim */}
       {leftOpen && (
         <div
-          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
+          className="fixed inset-0 top-[var(--app-header-height)] z-[26] bg-black/50 xl:hidden"
           onClick={() => setLeftOpen(false)}
           aria-hidden="true"
         />
@@ -106,7 +107,9 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
 
       {/* Left Docked Scenario Rail */}
       <aside
-        className={`rail-surface fixed bottom-0 left-0 top-13 z-[28] flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
+        id="left-topology-panel"
+        inert={!leftOpen}
+        className={`rail-surface fixed bottom-0 left-0 top-[var(--app-header-height)] z-[28] flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
           leftOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -122,7 +125,8 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
           <button
             type="button"
             onClick={() => setLeftOpen(false)}
-            className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] lg:hidden cursor-pointer"
+            data-close-drawer
+            className="grid size-8 cursor-pointer place-items-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] xl:hidden"
             aria-label="시나리오 창 닫기"
           >
             <X className="h-4 w-4" />
@@ -162,7 +166,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
                 aria-current={active ? 'true' : undefined}
                 onClick={() => {
                   setScenario(scenario.id)
-                  if (window.innerWidth < 1024) setLeftOpen(false)
+                  if (isCompactTopology()) setLeftOpen(false)
                 }}
                 className={`relative flex w-full flex-col gap-1 px-3.5 py-3 text-left transition cursor-pointer ${
                   active
@@ -227,7 +231,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
       {/* Bottom Centered CLI & Timeline Dock */}
       <section
         ref={dockRef}
-        className={`rail-surface fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3.5 shadow-2xl transition-all duration-200 ${dockDesktopBounds}`}
+        className={`rail-surface hud-scroll fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3.5 shadow-2xl transition-all duration-200 max-xl:max-h-[44dvh] max-xl:overflow-y-auto ${dockDesktopBounds}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -283,7 +287,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
               type="button"
               onClick={prevStep}
               disabled={stepIndex === 0}
-              className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-35 cursor-pointer"
+              className="flex size-10 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-35 cursor-pointer sm:size-8"
               title="이전 단계 (←)"
               aria-label="이전 단계"
             >
@@ -293,7 +297,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
             <button
               type="button"
               onClick={togglePlaying}
-              className="flex h-8 items-center gap-1.5 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 px-3 text-xs font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/24 cursor-pointer"
+              className="flex h-10 items-center gap-1.5 rounded border border-[#7ca4cc]/40 bg-[#7ca4cc]/14 px-3 text-xs font-medium text-[var(--ink-blue-soft)] transition hover:bg-[#7ca4cc]/24 cursor-pointer sm:h-8"
               title="자동 재생/일시정지 (Space)"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -303,7 +307,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
             <button
               type="button"
               onClick={nextStep}
-              className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] cursor-pointer"
+              className="flex size-10 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] cursor-pointer sm:size-8"
               title="다음 단계 (→)"
               aria-label="다음 단계"
             >

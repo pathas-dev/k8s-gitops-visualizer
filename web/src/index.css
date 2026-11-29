@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: dark;
+  --app-header-height: 3.25rem;
 
   /* Matte architectural slate neutrals (OKLCH) */
   --bg-void: oklch(0.175 0.008 255);
@@ -58,6 +59,10 @@
 
   /* Motion */
   --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (width < 40rem) {
+  :root { --app-header-height: 5.5rem; }
 }
 
 :root[data-theme='light'] {

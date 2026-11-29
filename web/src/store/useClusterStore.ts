@@ -82,6 +82,13 @@ interface ClusterStoreState {
 const SPEED_CYCLE: PlaybackSpeed[] = [1, 1.5, 2, 0.75]
 const initialScenario = SCENARIOS[0]
 
+export const DOCKED_TOPOLOGY = '(min-width: 80rem)'
+export const WIDE_TOPOLOGY = '(min-width: 90rem)'
+
+export function isCompactTopology() {
+  return typeof window !== 'undefined' && !window.matchMedia(DOCKED_TOPOLOGY).matches
+}
+
 const VIEW_HASH: Record<AppView, string> = {
   learn: '#learn',
   simulation: '#sim',
@@ -181,11 +188,11 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     reference: true,
     labels: true,
   },
-  topologyView: '3d',
+  topologyView: typeof window !== 'undefined' && window.matchMedia('(width < 40rem)').matches ? '2d' : '3d',
   cameraPreset: 'iso',
   cameraNonce: 0,
-  leftOpen: true,
-  rightOpen: true,
+  leftOpen: typeof window !== 'undefined' && window.matchMedia(WIDE_TOPOLOGY).matches,
+  rightOpen: !isCompactTopology(),
   sandboxOverride: null,
   importError: null,
 
@@ -194,6 +201,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     set((s) => ({
       activeView,
       isPlaying: activeView === 'scenarios' && s.isPlaying,
+      ...(s.activeView !== activeView && isCompactTopology() ? { leftOpen: false, rightOpen: false } : {}),
     }))
   },
 
@@ -215,6 +223,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       isPlaying: false,
       sandboxOverride: null,
       selectedNodeId: firstStep?.nodes[0]?.id ?? null,
+      ...(isCompactTopology() ? { leftOpen: false, rightOpen: false } : {}),
     })
   },
 
@@ -295,19 +304,17 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
 
   setLeftOpen: (leftOpen) =>
     set((s) => {
-      const isCompact = typeof window !== 'undefined' && window.innerWidth < 1024
       return {
         leftOpen,
-        rightOpen: isCompact && leftOpen ? false : s.rightOpen,
+        rightOpen: leftOpen && isCompactTopology() ? false : s.rightOpen,
       }
     }),
 
   setRightOpen: (rightOpen) =>
     set((s) => {
-      const isCompact = typeof window !== 'undefined' && window.innerWidth < 1024
       return {
         rightOpen,
-        leftOpen: isCompact && rightOpen ? false : s.leftOpen,
+        leftOpen: rightOpen && isCompactTopology() ? false : s.leftOpen,
       }
     }),
 

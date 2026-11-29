@@ -100,7 +100,7 @@ export function LearningView({ active }: { active: boolean }) {
   }
 
   return (
-    <div ref={pageRef} hidden={!active} className="hud-scroll fixed inset-x-0 bottom-0 top-13 overflow-y-auto">
+    <div ref={pageRef} hidden={!active} className="hud-scroll fixed inset-x-0 bottom-0 top-[var(--app-header-height)] overflow-y-auto">
       <div className="mx-auto max-w-[1040px] break-keep px-4 py-6 sm:px-8 sm:py-10">
         <header className="mb-6">
           <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-balance sm:text-[36px]">

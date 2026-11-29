@@ -109,14 +109,16 @@ export function InspectorPanel() {
       {/* Mobile Drawer Scrim */}
       {rightOpen && (
         <div
-          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
+          className="fixed inset-0 top-[var(--app-header-height)] z-[26] bg-black/50 xl:hidden"
           onClick={() => setRightOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`rail-surface fixed bottom-0 right-0 top-13 z-[28] flex w-[22rem] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
+        id="right-topology-panel"
+        inert={!rightOpen}
+        className={`rail-surface fixed bottom-0 right-0 top-[var(--app-header-height)] z-[28] flex w-[min(100%,22rem)] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
           rightOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -148,7 +150,8 @@ export function InspectorPanel() {
                   <button
                     type="button"
                     onClick={() => setRightOpen(false)}
-                    className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] lg:hidden cursor-pointer"
+                    data-close-drawer
+                    className="grid size-8 cursor-pointer place-items-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] xl:hidden"
                     aria-label="인스펙터 닫기"
                   >
                     <X className="h-4 w-4" />
@@ -286,7 +289,11 @@ export function InspectorPanel() {
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] leading-relaxed text-[var(--ink-muted)]">
-            3D 토폴로지 캔버스에서 리소스를 클릭하면 상세 YAML과 샌드박스 조작 도구가 표시됩니다.
+            <button type="button" onClick={() => setRightOpen(false)} data-close-drawer aria-label="인스펙터 닫기"
+              className="absolute top-2 right-2 grid size-8 cursor-pointer place-items-center hover:text-[var(--ink-primary)] xl:hidden">
+              <X className="size-4" />
+            </button>
+            토폴로지에서 리소스를 선택하면 상세 YAML과 실험 도구가 표시됩니다.
           </div>
         )}
 

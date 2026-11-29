@@ -22,7 +22,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     target: 'sim-canvas',
     placement: 'inside-top',
     title: '실시간 쿠버네티스 토폴로지',
-    body: '노드를 클릭해 리소스를 선택하고, 우측 상단에서 3D와 2D 보기를 전환할 수 있습니다. 3D에서는 마우스 드래그·휠 또는 숫자 1~4 키로 시점을 조절하세요.',
+    body: '노드를 클릭하거나 탭하면 상세 내용을 볼 수 있습니다. 3D에서는 드래그로 회전하고 휠이나 두 손가락으로 확대할 수 있습니다. 연결을 읽기 쉬운 2D 보기로도 전환할 수 있습니다.',
   },
   {
     id: 'main-empty-tpl',
@@ -54,7 +54,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     target: 'sim-dock',
     placement: 'top',
     title: '트래픽 추적 · 부하 급증 · GitOps 자가복구',
-    body: '하단에서 요청 경로 추적, 부하 급증(HPA 확장), 모의 Git 기준 저장과 Argo CD 동기화를 실험해 보세요. 상단에서 입문 과정이나 시나리오를 열 수 있습니다.',
+    body: '하단의 요청 보내기로 트래픽 경로를 확인하세요. 휴대폰에서는 실험 도구를 열어 부하 급증과 모의 Git 동기화를 실행할 수 있습니다.',
   },
 ]
 
@@ -91,7 +91,7 @@ function getEmptyTourSteps(manifestCount: number): TourStepDef[] {
           target: 'sim-dock',
           placement: 'top',
           title: '이제 트래픽과 GitOps 동작을 실험해 보세요',
-          body: '하단의 트래픽 전송(curl), 부하 급증 주입, 모의 Git 기준 저장과 Argo CD 동기화로 방금 구성한 클러스터의 동작을 테스트해 보세요.',
+          body: '하단의 요청 보내기(curl), 부하 급증 주입, 모의 Git 기준 저장과 Argo CD 동기화로 방금 구성한 클러스터의 동작을 테스트해 보세요.',
         },
   ]
 }
@@ -261,7 +261,7 @@ export function SimulationTour() {
           cardTop = Math.max(72, spot.top + 12)
         } else {
           cardLeft = vw / 2 - cardSize.w / 2
-          cardTop = 76
+          cardTop = vh - cardSize.h - 16
         }
         break
       }
@@ -353,7 +353,7 @@ export function SimulationTour() {
       {/* Floating Matte Coachmark Card */}
       <div
         ref={cardRef}
-        className="rail-surface pointer-events-auto fixed z-[65] w-[332px] max-w-[calc(100vw-24px)] rounded-xl border border-[#7ca4cc]/45 p-4 shadow-2xl transition-[left,top] duration-200"
+        className="rail-surface hud-scroll pointer-events-auto fixed z-[65] max-h-[calc(100dvh-76px)] w-[332px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-[#7ca4cc]/45 p-4 shadow-2xl transition-[left,top] duration-200"
         style={{ left: cardLeft, top: cardTop }}
       >
         <div className="flex items-center justify-between gap-2">

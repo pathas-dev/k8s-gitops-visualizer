@@ -24,13 +24,13 @@ export function ClusterTopology({ lightTheme, nodes, edges, selectedNodeId, onSe
 
   useEffect(() => {
     const dock = dockRef.current
-    if (topologyView !== '2d' || !dock) return
+    if (!dock) return
     const measureDock = () => setDockHeight(dock.offsetHeight)
     measureDock()
     const observer = new ResizeObserver(measureDock)
     observer.observe(dock)
     return () => observer.disconnect()
-  }, [dockRef, topologyView])
+  }, [dockRef])
 
   const graph = { nodes, edges, selectedNodeId, onSelectNode, layers }
 
@@ -57,13 +57,15 @@ export function ClusterTopology({ lightTheme, nodes, edges, selectedNodeId, onSe
           </button>
         ))}
       </div>
-      {topologyView === '2d' ? (
-        <div className="topology-diagram absolute inset-0 pt-12" style={{ paddingBottom: dockHeight + 24 }}>
-          <ClusterDiagram {...graph} />
-        </div>
-      ) : (
-        <ClusterScene {...graph} lightTheme={lightTheme} cameraPreset={cameraPreset} cameraNonce={cameraNonce} />
-      )}
+      <div className="absolute inset-x-0 top-0" style={{ bottom: dockHeight + 24 }}>
+        {topologyView === '2d' ? (
+          <div className="topology-diagram absolute inset-0 pt-12">
+            <ClusterDiagram {...graph} />
+          </div>
+        ) : (
+          <ClusterScene {...graph} lightTheme={lightTheme} cameraPreset={cameraPreset} cameraNonce={cameraNonce} />
+        )}
+      </div>
     </>
   )
 }

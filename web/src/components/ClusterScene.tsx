@@ -153,9 +153,10 @@ function LabelProjector({
       worldVec.set(node.position[0], node.position[1] + yLift + labelOffset, node.position[2])
       projectedVec.copy(worldVec).project(camera)
 
-      if (projectedVec.z > 1 || projectedVec.z < -1) {
+      if (Math.abs(projectedVec.z) > 1 || Math.abs(projectedVec.x) > 1 || Math.abs(projectedVec.y) > 1) {
         btn.style.opacity = '0'
         btn.style.pointerEvents = 'none'
+        btn.tabIndex = -1
         continue
       }
 
@@ -169,6 +170,7 @@ function LabelProjector({
       btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`
       btn.style.opacity = '1'
       btn.style.pointerEvents = 'auto'
+      btn.tabIndex = 0
       btn.style.zIndex = node.id === selectedNodeId ? '20' : String(Math.max(1, Math.round((1 - projectedVec.z) * 10)))
     }
   }
@@ -618,7 +620,8 @@ function CameraRig({
   const goalTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.iso.target))
 
   useEffect(() => {
-    camera.zoom = dense ? THREE.MathUtils.clamp(size.width / 820, 0.35, 1) : 1
+    const framing = Math.min(1, size.width / Math.max(1, size.height * 0.94))
+    camera.zoom = dense ? Math.min(framing, THREE.MathUtils.clamp(size.width / 820, 0.35, 1)) : framing
     if (camera instanceof THREE.PerspectiveCamera && size.width > 0 && size.height > 0) {
       if (dense && size.width < 580) {
         camera.setViewOffset(size.width, size.height, 0, Math.round(size.height * 0.17), size.width, size.height)

@@ -69,7 +69,7 @@ export function ManifestGuideView() {
   }
 
   return (
-    <div className="hud-scroll fixed inset-0 top-13 overflow-y-auto bg-[var(--bg-void)]">
+    <div className="hud-scroll fixed inset-0 top-[var(--app-header-height)] overflow-y-auto bg-[var(--bg-void)]">
       <div className="mx-auto max-w-[1380px] space-y-6 px-5 py-6 sm:px-8">
         {/* Section 1: Big-Picture Architecture + Universal 4+1 Manifest Structure */}
         <section className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
@@ -78,7 +78,7 @@ export function ManifestGuideView() {
               Kubernetes 리소스 전체 그림 &amp; 설정 파일(YAML) 해부
             </h2>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
-              리소스를 선택해 연결 관계를 확인하고, YAML 키에 마우스를 올려 현재 값이 어떤 동작을 만드는지 살펴보세요.
+              리소스를 선택해 연결 관계를 확인하고, YAML 키를 누르거나 포커스하면 현재 값의 역할을 볼 수 있습니다.
             </p>
             <button type="button" onClick={() => {
               const flow = document.getElementById('network-flow')
@@ -111,40 +111,42 @@ export function ManifestGuideView() {
             </div>
           </div>
 
-          <div className="px-5 py-6 sm:px-6">
-            <ManifestArchitectureMap
-              selectedId={item.id}
-              onSelect={handleSelectResource}
-            />
-          </div>
-
-          {/* Quick-select pills (useful on touch/narrow viewports or rapid switching) */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] px-6 py-3.5">
-            <span className="font-mono-tech mr-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-              리소스 선택:
-            </span>
-            {MANIFEST_GUIDE_ITEMS.map((entry) => {
-              const active = entry.id === item.id
-              return (
+          <div className="border-b border-[var(--border-hairline)] px-4 py-4 sm:px-6">
+            <div aria-label="리소스 선택" role="group" className="flex flex-wrap items-center gap-1.5">
+              {MANIFEST_GUIDE_ITEMS.map((entry) => (
                 <button
                   key={entry.id}
                   type="button"
+                  aria-pressed={entry.id === item.id}
+                  aria-controls="guide-resource-summary"
                   onClick={() => handleSelectResource(entry.id)}
-                  className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition cursor-pointer ${
-                    active
-                      ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                  }`}
+                  className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] aria-pressed:border-[var(--border-strong)] aria-pressed:bg-[var(--bg-selection)] aria-pressed:text-[var(--ink-primary)]"
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: entry.accent }}
-                  />
-                  <span>{entry.kind}</span>
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: entry.accent }} />
+                  {entry.kind}
                 </button>
-              )
-            })}
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p id="guide-resource-summary" aria-live="polite" className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                <strong className="text-[var(--ink-primary)]">{item.kind}</strong>{' · '}{item.tagline}
+              </p>
+              <button type="button" onClick={() => {
+                const details = document.getElementById('guide-resource-details')
+                details?.focus({ preventScroll: true })
+                details?.scrollIntoView({ block: 'start' })
+              }} className="min-h-9 cursor-pointer text-xs font-medium text-[var(--ink-blue-soft)] underline underline-offset-4">
+                선택한 리소스의 YAML 보기
+              </button>
+            </div>
           </div>
+
+          <details open={window.matchMedia('(min-width: 48rem)').matches} className="px-4 sm:px-6">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-[var(--ink-primary)]">전체 구조도</summary>
+            <div className="pb-5">
+              <ManifestArchitectureMap selectedId={item.id} onSelect={handleSelectResource} />
+            </div>
+          </details>
 
           {/* Universal K8s YAML 4+1 Anatomy Strip */}
           <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] md:grid-cols-5 md:divide-x md:divide-y-0">
@@ -174,7 +176,7 @@ export function ManifestGuideView() {
         </section>
 
         {/* Section 2: Split Interactive Blueprint (Left) + Annotated YAML Explorer (Right) */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section id="guide-resource-details" tabIndex={-1} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-12">
           {/* Left Column: Structural Wrapping & Design Rationale */}
           <div className="flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] lg:col-span-5">
             {/* Resource Header */}

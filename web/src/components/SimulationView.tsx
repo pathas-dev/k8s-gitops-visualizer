@@ -25,7 +25,7 @@ import {
   reconcileCluster,
   type SimResourceKind,
 } from '../engine/k8sReconciler'
-import { useClusterStore } from '../store/useClusterStore'
+import { isCompactTopology, useClusterStore } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceHealth } from '../types/topology'
 import { ClusterTopology } from './ClusterTopology'
@@ -137,6 +137,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
   const [draftYaml, setDraftYaml] = useState(activeManifest?.yaml ?? '')
   const [bundleCopied, setBundleCopied] = useState(false)
   const [requestPath, setRequestPath] = useState('/')
+  const [experimentToolsOpen, setExperimentToolsOpen] = useState(false)
   const hasProxyRoutes = reconciled.nodes.some((node) => node.upstreams?.some(({ pathPrefix }) => pathPrefix))
 
   useEffect(() => {
@@ -165,6 +166,15 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       return
     }
     selectNode(nodeId)
+    if (nodeId && isCompactTopology()) setRightOpen(true)
+  }
+
+  const handleStartWiring = (manifestId: string) => {
+    startWiring(manifestId)
+    if (isCompactTopology()) {
+      setLeftOpen(false)
+      setRightOpen(false)
+    }
   }
 
   const handleApplyYaml = () => {
@@ -193,12 +203,12 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
     URL.revokeObjectURL(url)
   }
 
-  const canvasViewportClass = `fixed inset-x-0 bottom-0 top-13 ${
-    leftOpen ? 'lg:left-[18.5rem]' : 'lg:left-0'
-  } ${rightOpen ? 'lg:right-[24rem]' : 'lg:right-0'}`
+  const canvasViewportClass = `fixed inset-x-0 bottom-0 top-[var(--app-header-height)] ${
+    leftOpen ? 'xl:left-[18.5rem]' : 'xl:left-0'
+  } ${rightOpen ? 'xl:right-[24rem]' : 'xl:right-0'}`
 
-  const dockDesktopBounds = `${leftOpen ? 'lg:left-[19.5rem]' : 'lg:left-4'} ${
-    rightOpen ? 'lg:right-[25rem]' : 'lg:right-4'
+  const dockDesktopBounds = `${leftOpen ? 'xl:left-[19.5rem]' : 'xl:left-4'} ${
+    rightOpen ? 'xl:right-[25rem]' : 'xl:right-4'
   }`
 
   const wiringSourceParsed = useMemo(() => {
@@ -250,7 +260,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
         {/* Active Wiring Mode Banner */}
         {wiringFromManifestId && (
-          <div className="fixed left-1/2 top-26 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[var(--bg-label-active)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-blue-strong)] backdrop-blur-md shadow-xl">
+          <div className="fixed left-1/2 top-[calc(var(--app-header-height)+0.75rem)] z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-[#7ca4cc]/45 bg-[var(--bg-label-active)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-blue-strong)] backdrop-blur-md shadow-xl">
             <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-blue)]" />
             <span>
               <strong>{wiringSourceParsed}</strong> → 토폴로지 또는 좌측 목록에서 연결할 리소스를 선택하세요
@@ -267,7 +277,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
         {/* Wire / Action Notice Banner */}
         {!wiringFromManifestId && wireNotice && (
-          <div className="fixed left-1/2 top-26 z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
+          <div className="fixed left-1/2 top-[calc(var(--app-header-height)+0.75rem)] z-40 flex max-w-lg -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3.5 py-2 text-[12.5px] text-[var(--ink-primary)] backdrop-blur-md shadow-xl">
             <span className="truncate">{wireNotice}</span>
             <button
               type="button"
@@ -283,14 +293,16 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       {/* Left Builder & Palette Rail */}
       {leftOpen && (
         <div
-          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
+          className="fixed inset-0 top-[var(--app-header-height)] z-[26] bg-black/50 xl:hidden"
           onClick={() => setLeftOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`rail-surface fixed bottom-0 left-0 top-13 z-[28] flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
+        id="left-topology-panel"
+        inert={!leftOpen}
+        className={`rail-surface fixed bottom-0 left-0 top-[var(--app-header-height)] z-[28] flex w-[18.5rem] flex-col border-r border-[var(--border-hairline)] transition-transform duration-200 ${
           leftOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -303,7 +315,8 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
             <button
               type="button"
               onClick={() => setLeftOpen(false)}
-              className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] lg:hidden cursor-pointer"
+              data-close-drawer
+              className="grid size-8 cursor-pointer place-items-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] xl:hidden"
               aria-label="좌측 패널 닫기"
             >
               <X className="h-4 w-4" />
@@ -376,16 +389,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               return (
                 <div
                   key={m.id}
-                  onClick={() => {
-                    if (wiringFromManifestId) {
-                      if (wiringFromManifestId === m.id) cancelWiring()
-                      else completeWiring(m.id)
-                      return
-                    }
-                    selectNode(nodeId)
-                    if (window.innerWidth < 1024) setLeftOpen(false)
-                  }}
-                  className={`relative flex items-center justify-between gap-2 px-3.5 py-2.5 transition cursor-pointer ${
+                  className={`relative flex items-center justify-between gap-2 px-3.5 transition ${
                     isWiringSource
                       ? 'bg-[#7ca4cc]/12'
                       : isSelected
@@ -396,8 +400,13 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                   {isSelected && (
                     <span className="absolute inset-y-0 left-0 w-0.5 bg-[#7ca4cc]" />
                   )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    className="min-w-0 flex-1 cursor-pointer py-2.5 text-left"
+                    onClick={() => handleCanvasSelect(nodeId)}
+                  >
+                    <span className="flex items-center gap-1.5">
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: HEALTH_STYLE[health].dot }}
@@ -405,19 +414,18 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                       <span className="font-mono-tech text-[10.5px] uppercase text-[var(--ink-muted)]">
                         {parsed.ok ? parsed.rawKind : 'YAML Error'}
                       </span>
-                    </div>
-                    <div className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                    </span>
+                    <span className="block truncate text-[13px] font-medium text-[var(--ink-primary)]">
                       {parsed.ok ? parsed.name : m.id}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
 
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
+                      onClick={() => {
                         if (wiringFromManifestId === m.id) cancelWiring()
-                        else startWiring(m.id)
+                        else handleStartWiring(m.id)
                       }}
                       title="다른 리소스와 연결"
                       className={`rounded p-1 transition cursor-pointer ${
@@ -430,10 +438,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                     </button>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        removeManifest(m.id)
-                      }}
+                      onClick={() => removeManifest(m.id)}
                       title="리소스 삭제"
                       className="rounded p-1 text-[var(--ink-muted)] transition hover:bg-[#c97074]/15 hover:text-[var(--ink-red-soft)] cursor-pointer"
                     >
@@ -459,7 +464,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => d.nodeId && selectNode(d.nodeId)}
+                  onClick={() => d.nodeId && handleCanvasSelect(d.nodeId)}
                   className="flex w-full items-start gap-1.5 text-left text-xs leading-relaxed text-[var(--ink-amber-soft)] hover:underline cursor-pointer"
                 >
                   <AlertTriangle
@@ -480,7 +485,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       <section
         ref={dockRef}
         data-tour="sim-dock"
-        className={`rail-surface fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3 shadow-2xl transition-all duration-200 ${dockDesktopBounds}`}
+        className={`rail-surface hud-scroll fixed bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-lg border border-[var(--border-hairline)] p-3 shadow-2xl transition-all duration-200 max-xl:max-h-[40dvh] max-xl:overflow-y-auto ${dockDesktopBounds}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -498,12 +503,23 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
             <button
               type="button"
               onClick={() => runCurlCheck(hasProxyRoutes ? requestPath : '/')}
-              className="flex h-8 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer"
+              className="flex h-11 items-center gap-1.5 rounded border border-[#6ca88e]/40 bg-[#6ca88e]/12 px-3 text-xs font-medium text-[var(--ink-green-soft)] transition hover:bg-[#6ca88e]/22 cursor-pointer sm:h-8"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>트래픽 전송 (curl)</span>
+              <span>요청 보내기 (curl)</span>
             </button>
+          </div>
 
+          <button
+            type="button"
+            aria-controls="sim-experiment-tools"
+            aria-expanded={experimentToolsOpen}
+            onClick={() => setExperimentToolsOpen(!experimentToolsOpen)}
+            className="min-h-11 cursor-pointer rounded border border-[var(--border-hairline)] px-3 text-xs font-medium text-[var(--ink-secondary)] sm:hidden"
+          >
+            실험 도구
+          </button>
+          <div id="sim-experiment-tools" className={`flex-wrap items-center gap-1.5 sm:flex ${experimentToolsOpen ? 'flex' : 'hidden'}`}>
             <button
               type="button"
               onClick={toggleLoadSpike}
@@ -543,12 +559,10 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Argo CD 모의 동기화</span>
             </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleCopyAllYaml}
+              aria-label="전체 YAML 복사"
               className="flex h-8 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 text-xs text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               {bundleCopied ? (
@@ -581,7 +595,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           }} />
         ) : (
           <p className="well-surface mt-2.5 rounded border border-[var(--border-hairline)] px-3 py-2 text-xs text-[var(--ink-muted)]">
-            트래픽 전송 (curl)으로 Service가 어떤 엔드포인트를 선택하는지 확인하세요.
+            요청을 보내 Service가 어떤 Pod에 연결하는지 확인하세요.
           </p>
         )}
       </section>
@@ -589,15 +603,17 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
       {/* Right Live YAML Editor & Inspector Rail */}
       {rightOpen && (
         <div
-          className="fixed inset-0 top-13 z-[26] bg-black/50 lg:hidden"
+          className="fixed inset-0 top-[var(--app-header-height)] z-[26] bg-black/50 xl:hidden"
           onClick={() => setRightOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
+        id="right-topology-panel"
+        inert={!rightOpen}
         data-tour="sim-editor"
-        className={`rail-surface fixed bottom-0 right-0 top-13 z-[28] flex w-[24rem] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
+        className={`rail-surface fixed bottom-0 right-0 top-[var(--app-header-height)] z-[28] flex w-[min(100%,24rem)] flex-col border-l border-[var(--border-hairline)] transition-transform duration-200 ${
           rightOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -630,7 +646,8 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                   <button
                     type="button"
                     onClick={() => setRightOpen(false)}
-                    className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] lg:hidden cursor-pointer"
+                    data-close-drawer
+                    className="grid size-8 cursor-pointer place-items-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] xl:hidden"
                     aria-label="에디터 닫기"
                   >
                     <X className="h-4 w-4" />
@@ -651,7 +668,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
                       onClick={() =>
                         wiringFromManifestId === activeManifest.id
                           ? cancelWiring()
-                          : startWiring(activeManifest.id)
+                          : handleStartWiring(activeManifest.id)
                       }
                       className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                         wiringFromManifestId === activeManifest.id
@@ -733,6 +750,10 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] leading-relaxed text-[var(--ink-muted)]">
+            <button type="button" onClick={() => setRightOpen(false)} data-close-drawer aria-label="에디터 닫기"
+              className="absolute top-2 right-2 grid size-8 cursor-pointer place-items-center hover:text-[var(--ink-primary)] xl:hidden">
+              <X className="size-4" />
+            </button>
             토폴로지에서 또는 좌측 목록에서 리소스를 선택하면 실시간 YAML 에디터가 열립니다.
           </div>
         )}
