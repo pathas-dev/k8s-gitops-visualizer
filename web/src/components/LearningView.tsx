@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Box, Check, DoorOpen, Globe, Network, RotateCcw } from 'lucide-react'
-import { LAB_GUIDE_URL } from '../data/scenarios'
+import { LAB_GUIDE_URL } from '../data/localLab'
 import {
   buildStarterTemplate,
   reconcileCluster,
@@ -9,6 +9,7 @@ import {
 } from '../engine/k8sReconciler'
 import { traceHttpRequest, type CurlTraceResult } from '../engine/requestTrace'
 import { useClusterStore } from '../store/useClusterStore'
+import { LearningLabExercise, LearningLabSetup } from './LearningLab'
 
 const LESSONS = [
   { title: '웹앱에 요청 보내기', short: '요청', prompt: '버튼을 눌러 브라우저에서 보낸 요청이 어느 Pod에 도착하는지 확인하세요.' },
@@ -110,6 +111,7 @@ export function LearningView({ active }: { active: boolean }) {
           <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
             브라우저에서 웹앱 하나를 관찰하며, Kubernetes가 앱을 어떻게 유지하고 Git의 변경이 어떻게 배포되는지 알아봅니다.
           </p>
+          <LearningLabSetup />
         </header>
 
         <ol aria-label="학습 순서" className="mb-7 flex divide-x divide-[var(--border-hairline)] overflow-hidden rounded-lg border border-[var(--border-hairline)]">
@@ -166,9 +168,14 @@ export function LearningView({ active }: { active: boolean }) {
               <div role="status" className="mt-3 text-sm text-[var(--ink-green-soft)]">
                 {trace && (trace.ok ? 'HTTP 200 · Pod가 웹 요청에 응답했습니다.' : trace.detail)}
               </div>
+              {trace?.ok && (
+                <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  방금 응답한 웹앱은 <strong className="text-[var(--ink-primary)]">Pod 안에서 컨테이너로 실행</strong>됩니다. 이미지는 그 컨테이너를 시작하는 데 필요한 앱과 파일을 묶어 둔 것입니다.
+                </p>
+              )}
               <details className="mt-4 border-t border-[var(--border-hairline)] pt-2 text-sm text-[var(--ink-secondary)]">
                 <summary className="min-h-11 cursor-pointer py-2 font-medium text-[var(--ink-primary)]">이미지 · 컨테이너 · Pod</summary>
-                <p className="max-w-[65ch] leading-relaxed">이미지는 앱 실행에 필요한 파일을 묶어 둔 것입니다. 이미지를 실행하면 컨테이너가 됩니다. Pod는 Kubernetes가 하나 이상의 컨테이너를 함께 배치하는 단위입니다. Docker는 이미지를 만들고 컨테이너를 실행할 때 쓰는 도구입니다. 이 수업은 브라우저에서 진행됩니다.</p>
+                <p className="max-w-[65ch] leading-relaxed">Docker는 이미지를 만들고 컨테이너를 실행하는 도구입니다. Kubernetes는 하나 이상의 컨테이너를 Pod 단위로 배치합니다. 여러 Pod가 같은 이미지로 각자의 컨테이너를 실행할 수 있어, 하나가 사라져도 같은 앱의 새 Pod를 띄울 수 있습니다.</p>
               </details>
             </>
           )}
@@ -263,6 +270,8 @@ export function LearningView({ active }: { active: boolean }) {
               </ul>
             </div>
           )}
+
+          {step < 4 && <LearningLabExercise key={step} step={step} />}
 
           {step === 4 && (
             <>

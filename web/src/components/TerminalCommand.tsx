@@ -1,0 +1,44 @@
+import { useEffect, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
+
+export function TerminalCommand({ command, label, copyable = true }: { command: string; label: string; copyable?: boolean }) {
+  const [feedback, setFeedback] = useState<'copied' | 'error' | null>(null)
+
+  useEffect(() => {
+    if (feedback !== 'copied') return
+    const timer = window.setTimeout(() => setFeedback(null), 2000)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(command)
+      setFeedback('copied')
+    } catch {
+      setFeedback('error')
+    }
+  }
+
+  return (
+    <div className="mt-2 min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)]">
+      <div className="flex items-center justify-between gap-2 px-3 py-1">
+        <span className="text-xs font-medium text-[var(--ink-secondary)]">{label}</span>
+        {copyable && (
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={`${label} 명령 복사`}
+            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2 text-xs font-medium text-[var(--ink-blue-soft)] hover:bg-[var(--bg-elevated)] sm:min-h-8"
+          >
+            {feedback === 'copied' ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}
+            {feedback === 'copied' ? '복사됨' : '복사'}
+          </button>
+        )}
+      </div>
+      <pre tabIndex={0} aria-label={label} className="font-mono-tech border-t border-[var(--border-hairline)] px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap text-[var(--ink-green-soft)] wrap-anywhere"><code>{command}</code></pre>
+      <span role="status" className={feedback === 'error' ? 'block px-3 py-2 text-xs text-[var(--ink-red-soft)]' : 'sr-only'}>
+        {feedback === 'copied' ? '클립보드에 복사했습니다.' : feedback === 'error' ? '자동 복사가 실패했습니다. 명령을 선택해 직접 복사하세요.' : ''}
+      </span>
+    </div>
+  )
+}

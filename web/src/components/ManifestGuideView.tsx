@@ -20,7 +20,9 @@ import { useClusterStore } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceKind } from '../types/topology'
 import { ManifestArchitectureMap } from './ManifestArchitectureMap'
+import { ContainerImageGuide } from './ContainerImageGuide'
 import { NetworkFlowGuide } from './NetworkFlowGuide'
+import { TerminalCommand } from './TerminalCommand'
 import { highlightYamlLine } from './YamlCode'
 import { useYamlTooltip } from './YamlTooltip'
 
@@ -208,6 +210,8 @@ export function ManifestGuideView() {
                 {item.tagline}
               </p>
             </div>
+
+            {(item.id === 'pod' || item.id === 'deployment') && <ContainerImageGuide />}
 
             {/* Interactive Nesting / Layering Visualizer */}
             <div className="border-b border-[var(--border-hairline)] px-5 py-4">
@@ -509,11 +513,12 @@ export function ManifestGuideView() {
         <section aria-labelledby="infra-checks" className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
           <h2 id="infra-checks" className="font-display px-5 py-3.5 text-base font-semibold">클러스터에서 장애 원인 확인하기</h2>
           <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
-            {INFRASTRUCTURE_CHECKS.map(({ title, detail, command, source }) => (
+            {INFRASTRUCTURE_CHECKS.map(({ title, detail, command, source, prerequisite }) => (
               <details key={title} className="px-5 py-3 text-[13px]">
                 <summary className="cursor-pointer font-medium text-[var(--ink-primary)]">{title}</summary>
                 <p className="mt-2 max-w-[72ch] leading-relaxed text-[var(--ink-secondary)]">{detail}</p>
-                <pre className="hud-scroll font-mono-tech mt-2 overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-[11px] text-[var(--ink-green-soft)]"><code>{command}</code></pre>
+                <p className="mt-2 text-xs text-[var(--ink-secondary)]">{prerequisite}</p>
+                <TerminalCommand label={title} command={command} />
                 <a href={source} className="mt-2 inline-block text-xs text-[var(--ink-blue)] underline underline-offset-4">공식 문서</a>
               </details>
             ))}

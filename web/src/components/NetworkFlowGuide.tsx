@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowRight, Network } from 'lucide-react'
+import { LAB_GUIDE_URL, LAB_PROD, LAB_REQUEST } from '../data/localLab'
+import { TerminalCommand } from './TerminalCommand'
 
 const FLOWS = [
   {
@@ -13,7 +15,8 @@ const FLOWS = [
       { label: 'Service', value: 'demo-web-svc:80' },
       { label: 'Ready Pod', value: 'targetPort: http → 80' },
     ],
-    command: 'curl --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/',
+    prerequisite: '기본 웹앱 배포 후 응답의 Hostname을 확인하세요.',
+    command: LAB_REQUEST,
   },
   {
     id: 'internal',
@@ -26,7 +29,8 @@ const FLOWS = [
       { label: '백엔드 목록', value: 'EndpointSlice · ready' },
       { label: 'Ready Pod', value: 'targetPort: http → 80' },
     ],
-    command: 'kubectl run netcheck -n demo-prod --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- http://demo-web-svc',
+    prerequisite: '기본 웹앱 배포 후 실행하세요. 요청을 보내는 임시 Pod는 종료되면 삭제됩니다.',
+    command: `${LAB_PROD} run netcheck-internal --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- http://demo-web-svc`,
   },
   {
     id: 'web-api',
@@ -39,7 +43,8 @@ const FLOWS = [
       { label: 'PostgREST', value: 'db-client:5432' },
       { label: 'PostgreSQL', value: 'db-0' },
     ],
-    command: 'kubectl -n demo-prod get endpointslice -l kubernetes.io/service-name=backend -o yaml',
+    prerequisite: '웹 서비스 구축 예제를 따로 배포해 backend Service가 있어야 합니다.',
+    command: `${LAB_PROD} get endpointslice -l kubernetes.io/service-name=backend -o yaml`,
   },
   {
     id: 'egress',
@@ -51,7 +56,8 @@ const FLOWS = [
       { label: '노드 네트워크', value: 'CNI / 라우팅 / NAT' },
       { label: '외부 서버', value: 'example.com:443' },
     ],
-    command: 'kubectl run netcheck -n demo-prod --rm -i --restart=Never --image=curlimages/curl:8.17.0 -- curl -fsS --max-time 15 https://example.com/',
+    prerequisite: '기본 웹앱을 배포해 demo-prod 네임스페이스를 준비하세요. 인터넷 연결이 필요합니다.',
+    command: `${LAB_PROD} run netcheck-egress --rm -i --restart=Never --image=curlimages/curl:8.17.0 -- curl -fsS --max-time 15 https://example.com/`,
   },
 ]
 
@@ -105,7 +111,9 @@ export function NetworkFlowGuide() {
         <p className="max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">{flow.detail}</p>
         <details className="mt-3 text-xs text-[var(--ink-secondary)]">
           <summary className="w-fit cursor-pointer rounded text-[var(--ink-green-soft)]">demo-prod 실습 명령</summary>
-          <pre className="hud-scroll font-mono-tech mt-2 overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-[11.5px]">{flow.command}</pre>
+          <p className="mt-2 leading-relaxed">{flow.prerequisite}</p>
+          <a href={`${LAB_GUIDE_URL}#kubernetes`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[var(--ink-blue-soft)] underline underline-offset-4">로컬 기본 웹앱 배포 방법</a>
+          <TerminalCommand key={flow.id} label={flow.title} command={flow.command} />
         </details>
       </div>
     </section>

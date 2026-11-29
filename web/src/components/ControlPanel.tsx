@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Pause,
   Play,
   RotateCcw,
   Sliders,
-  Terminal,
   X,
 } from 'lucide-react'
 import {
@@ -17,9 +14,10 @@ import {
   type CategoryFilter,
 } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
-import { LAB_GUIDE_URL } from '../data/scenarios'
+import { LAB_GUIDE_URL } from '../data/localLab'
 import { traceHttpRequest } from '../engine/requestTrace'
 import { RequestTrace } from './RequestTrace'
+import { TerminalCommand } from './TerminalCommand'
 
 const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'All', label: '전체' },
@@ -31,7 +29,6 @@ const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
 ]
 
 export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
-  const [cmdCopied, setCmdCopied] = useState(false)
   const [requestPath, setRequestPath] = useState<string | null>(null)
   const activeScenarioButton = useRef<HTMLButtonElement>(null)
 
@@ -64,6 +61,7 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
 
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
+  const labSection = activeScenario.category !== 'Live' ? currentStep.labSection : undefined
   const effectiveNodes = sandboxOverride?.nodes ?? currentStep.nodes
   const requestPaths = currentStep.requestPaths
   const trace = requestPath && requestPaths?.includes(requestPath)
@@ -83,13 +81,6 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
   useEffect(() => {
     if (leftOpen) activeScenarioButton.current?.scrollIntoView({ block: 'nearest' })
   }, [activeScenario.id, categoryFilter, leftOpen])
-
-  const handleCopyCommand = async () => {
-    if (!currentStep.command) return
-    await navigator.clipboard.writeText(currentStep.command)
-    setCmdCopied(true)
-    setTimeout(() => setCmdCopied(false), 1400)
-  }
 
   const dockDesktopBounds = `${leftOpen ? 'xl:left-[19.5rem]' : 'xl:left-4'} ${
     rightOpen ? 'xl:right-[23rem]' : 'xl:right-4'
@@ -323,40 +314,19 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
 
         {currentStep.command && (
           <div className="mt-2.5">
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--ink-secondary)]">
-              {currentStep.labSection && activeScenario.category !== 'Live' ? (
-                <a href={`${LAB_GUIDE_URL}#${currentStep.labSection}`} target="_blank" rel="noreferrer" className="text-[var(--ink-blue-soft)] underline underline-offset-4">
-                  로컬 실습 가이드
-                </a>
-              ) : <span>{activeScenario.category === 'Live' ? '스냅샷 명령' : '재생용 명령 예시'}</span>}
-            </div>
-            <div className="well-surface flex items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2">
-              <div className="font-mono-tech flex min-w-0 items-center gap-2 text-xs text-[var(--ink-green-soft)]">
-                <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-                <code className="overflow-x-auto whitespace-nowrap">{currentStep.command}</code>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyCommand}
-                className="flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11px] text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
-                title="명령어 복사"
-              >
-                {cmdCopied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
-                    <span className="text-[var(--ink-green-soft)]">복사됨</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">복사</span>
-                  </>
-                )}
-              </button>
-            </div>
+            {labSection && (
+              <a href={`${LAB_GUIDE_URL}#${labSection}`} target="_blank" rel="noreferrer" className="text-xs text-[var(--ink-blue-soft)] underline underline-offset-4">
+                로컬 실습 가이드
+              </a>
+            )}
+            <TerminalCommand
+              key={currentStep.id}
+              label={labSection ? '로컬 실습' : activeScenario.category === 'Live' ? '스냅샷 명령' : '재생용 명령 예시'}
+              command={currentStep.command}
+              copyable={Boolean(labSection) || activeScenario.category === 'Live'}
+            />
           </div>
         )}
-
 
         {requestPaths && (
           <div role="group" aria-label="요청 추적" className="mt-2.5 flex flex-wrap items-center gap-1.5">

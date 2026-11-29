@@ -1,7 +1,17 @@
 import { WEB_SERVICE_SCENARIO } from './webServiceScenario.ts'
 import type { ClusterEdge, ClusterNode, ResourceHealth, Scenario } from '../types/topology'
-
-export const LAB_GUIDE_URL = 'https://github.com/pathas-dev/k8s-gitops-visualizer/blob/main/lab/README.md'
+import {
+  LAB_DELETE_POD,
+  LAB_DEPLOY,
+  LAB_KUBECTL,
+  LAB_NEXT_IMAGE,
+  LAB_PREVIEW_REQUEST,
+  LAB_PROD,
+  LAB_REQUEST,
+  LAB_SCALE_DRIFT,
+  LAB_SYNC_STATUS,
+  labImageRollout,
+} from './localLab.ts'
 
 const YAML_GIT_COMMIT = `# gitops/overlays/prod/kustomization.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -414,10 +424,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'boot-1',
         title: 'Git 저장소에 매니페스트 커밋 & Argo CD 등록',
-        command: 'kubectl apply -f lab/gitops/argocd/application-prod.yaml',
+        command: `${LAB_KUBECTL} apply -f lab/gitops/argocd/application-prod.yaml`,
         labSection: 'gitops',
         description:
-          '아직 demo-prod 네임스페이스에는 아무 리소스도 없습니다. Argo CD가 Git의 overlay 설정을 읽고 클러스터와의 차이(OutOfSync)를 감지합니다.',
+          'Argo CD가 Git의 overlay 설정을 읽고 클러스터와의 차이(OutOfSync)를 감지합니다. 로컬에서는 실습 가이드에 따라 application-prod.yaml에 내 원격 저장소를 먼저 설정하세요.',
         gitOpsStatus: 'OutOfSync',
         nodes: baseControlNodes('synced', 'out-of-sync'),
         edges: [
@@ -432,7 +442,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'boot-2',
         title: 'Argo CD가 Ingress · Service · Deployment 적용',
-        command: 'kubectl get application demo-prod -n argocd -w',
+        command: `${LAB_SYNC_STATUS} -w`,
         labSection: 'gitops',
         description:
           'Argo CD가 Kubernetes API 서버에 선언형 YAML을 적용합니다. Ingress, Service, Deployment가 먼저 생성되며 Deployment는 ReplicaSet을 만듭니다.',
@@ -499,7 +509,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'boot-3',
         title: 'Pod 2개 ReadinessProbe 통과 & Synced 완료',
-        command: 'curl -fsS http://prod.localhost/',
+        command: LAB_REQUEST,
         labSection: 'gitops',
         description:
           '2개의 Pod가 k3d 워커 노드에 스케줄링되어 /healthz 프로브를 통과했습니다. 이제 Service가 트래픽을 분산하고 GitOps 상태가 Synced로 수렴합니다.',
@@ -549,7 +559,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'heal-1',
         title: '정상 운영 상태 (2/2 Ready)',
-        command: 'kubectl get pods -n demo-prod -o wide',
+        command: `${LAB_PROD} get pods -o wide`,
         labSection: 'kubernetes',
         description:
           '2개의 Pod가 모두 정상 응답하며 Ingress와 Service가 양쪽 Pod로 균등하게 HTTP 트래픽을 전달하는 상태입니다.',
@@ -587,7 +597,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'heal-2',
         title: 'Pod 1개 강제 삭제 (장애 발생 및 트래픽 우회)',
-        command: `kubectl delete pod -n demo-prod "$(kubectl get pod -n demo-prod -l app=demo-web -o jsonpath='{.items[0].metadata.name}')"`,
+        command: LAB_DELETE_POD,
         labSection: 'kubernetes',
         description:
           'm4p1z Pod가 Terminating 상태가 되자 EndpointSlice의 해당 엔드포인트가 종료 중으로 표시됩니다. 일반적으로 새 요청은 남은 Ready Pod로 가며, 기존 연결이 어떻게 종료되는지는 데이터 플레인과 앱에 따라 달라집니다.',
@@ -675,7 +685,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'heal-3',
         title: '신규 Pod 스케줄링 & 자가치유 완료',
-        command: 'kubectl get events -n demo-prod --sort-by=.lastTimestamp',
+        command: `${LAB_PROD} get events --sort-by=.lastTimestamp`,
         labSection: 'kubernetes',
         description:
           'ReplicaSet이 새로 만든 q8v7n Pod가 ReadinessProbe를 통과해 Service에 편입되었습니다. 별도 개입 없이 2/2 정상 상태로 자가치유되었습니다.',
@@ -724,10 +734,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'drift-1',
         title: '터미널에서 수동으로 replicas=4 스케일 변경 (Drift 발생)',
-        command: 'kubectl scale deployment/demo-web -n demo-prod --replicas=4',
+        command: LAB_SCALE_DRIFT,
         labSection: 'gitops',
         description:
-          '누군가 Git 커밋 없이 kubectl로 직접 replicas를 4로 올렸습니다. Pod 4개가 뜨지만 Git(replicas=2)과 불일치하므로 Argo CD는 즉시 OutOfSync를 표시합니다.',
+          '누군가 Git 커밋 없이 kubectl로 직접 replicas를 4로 올렸습니다. Argo CD는 Git(replicas=2)과 비교해 OutOfSync를 표시합니다. 로컬에서도 Git이 2개를 가리키고 Application이 Synced인 상태에서 실험하세요.',
         gitOpsStatus: 'OutOfSync',
         nodes: [
           ...baseControlNodes('synced', 'out-of-sync'),
@@ -911,7 +921,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'drift-3',
         title: 'Git 단일 진실 원천(Single Source of Truth) 복원 완료',
-        command: 'kubectl get deployment demo-web -n demo-prod && kubectl get application demo-prod -n argocd',
+        command: `${LAB_PROD} get deployment demo-web &&\n${LAB_SYNC_STATUS}`,
         labSection: 'gitops',
         description:
           '클러스터가 Git 저장소의 선언(replicas=2)과 100% 일치하는 Synced 상태로 복구되었습니다. 진정한 변경은 반드시 Git 커밋으로만 반영됩니다.',
@@ -941,9 +951,10 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'roll-1',
         title: 'v1.5.0 이미지 태그 커밋 & 신규 ReplicaSet 생성',
-        command: 'git commit -am "release: bump web-echo to v1.5.0" && git push',
+        command: labImageRollout(LAB_NEXT_IMAGE),
+        labSection: 'image-rollout',
         description:
-          'Git에서 이미지 태그를 v1.4.2에서 v1.5.0으로 올렸습니다. Argo CD가 변경을 동기화해 Deployment가 maxUnavailable: 0 전략으로 새 ReplicaSet(9a3e1c2b)을 추가합니다.',
+          '이미지 태그는 컨테이너가 사용할 버전을 고릅니다. 재생에서는 Git에서 태그를 바꾸고 Argo CD가 동기화해 새 ReplicaSet이 생깁니다. 로컬에서는 기본 웹앱을 배포한 뒤 Argo CD를 연결하기 전에 공개 whoami 이미지의 태그를 바꿔 같은 교체를 관찰합니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing', {
@@ -1563,7 +1574,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'kus-1',
         title: 'Base 매니페스트 + Prod Overlay만 가동 중',
-        command: 'kubectl apply -k lab/gitops/overlays/prod',
+        command: LAB_DEPLOY,
         labSection: 'kubernetes',
         description:
           '공통 base/ 매니페스트에 overlays/prod 패치(replicas=2, prod.localhost)만 적용되어 demo-prod 네임스페이스가 운영 중입니다.',
@@ -1636,10 +1647,15 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'kus-2',
         title: 'PR 오픈 → overlays/preview 네임스페이스 병렬 배포',
-        command: 'kubectl apply -k lab/gitops/overlays/preview',
+        command: [
+          `${LAB_KUBECTL} create namespace demo-preview --dry-run=client -o yaml | ${LAB_KUBECTL} apply -f -`,
+          `${LAB_KUBECTL} apply -k lab/gitops/overlays/preview`,
+          `${LAB_KUBECTL} -n demo-preview rollout status deployment/demo-web --timeout=120s`,
+          LAB_PREVIEW_REQUEST,
+        ].join(' &&\n'),
         labSection: 'preview',
         description:
-          '같은 base를 사용하면서 Preview 호스트와 네임스페이스를 따로 설정합니다. 네임스페이스 분리만으로 Pod 간 네트워크 접근을 제한하지는 않습니다.',
+          '같은 base를 사용하면서 Preview 호스트와 네임스페이스를 따로 설정합니다. 로컬 명령은 오버레이를 배포한 뒤 preview.localhost에서 응답한 Pod를 확인합니다.',
         gitOpsStatus: 'Synced',
         nodes: [
           ...baseControlNodes('synced', 'synced', {

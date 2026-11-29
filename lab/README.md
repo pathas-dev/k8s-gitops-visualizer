@@ -8,7 +8,48 @@
 
 ## 1단계: 도구 설치 및 클러스터 부트스트랩
 
-macOS에 [Homebrew](https://brew.sh/), [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)을 준비합니다. Docker Desktop을 실행한 뒤 `docker info`에 서버 정보가 나오는지 확인합니다. k3d는 Docker 컨테이너 안에 실습용 Kubernetes 노드를 띄웁니다.
+### macOS 준비
+
+macOS에 [Homebrew](https://brew.sh/), [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/), [Git](https://git-scm.com/install/mac)을 준비합니다. k3d는 Docker 컨테이너 안에 실습용 Kubernetes 노드를 띄웁니다. Docker Desktop을 켜고 아래 명령을 실행해 버전이 출력되는지 확인합니다.
+
+```bash
+git --version
+brew --version
+docker info --format 'Docker Server {{.ServerVersion}}'
+kubectl version --client
+curl --version
+```
+
+`Docker Server` 버전은 Docker 엔진이 실행 중이라는 뜻입니다. `curl`은 macOS 기본 명령으로 웹 요청을 보냅니다.
+
+<a id="windows"></a>
+
+### Windows 준비 (WSL 2 + Ubuntu)
+
+1. 관리자 PowerShell에서 Ubuntu를 설치합니다. 재시작 안내가 나오면 재부팅하고 Ubuntu를 열어 Linux 사용자 이름과 비밀번호를 설정합니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
+
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
+
+2. PowerShell에서 `wsl -l -v`를 실행해 Ubuntu의 `VERSION`이 `2`인지 확인합니다. `1`이면 `wsl --set-version Ubuntu 2`를 실행합니다. 목록의 배포판 이름이 다르면 그 이름을 사용하세요.
+3. [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)를 실행하고 Settings → General에서 WSL 2 엔진을 사용합니다. Resources → WSL Integration에서 Ubuntu를 켜고 적용합니다. 이 메뉴가 보이지 않으면 Linux 컨테이너 모드로 전환하세요. [Docker의 WSL 연동 안내](https://docs.docker.com/desktop/features/wsl/)
+4. Ubuntu 터미널에서 다음 명령으로 도구를 준비합니다. `docker info`에 서버 버전이 표시되면 Docker Desktop과 연결된 상태입니다.
+
+   ```bash
+   sudo apt update && sudo apt install -y git curl ca-certificates
+   docker info --format 'Docker Server {{.ServerVersion}}'
+   cd ~
+   ```
+
+이제 저장소 복제, 설치 스크립트, `kubectl` 명령을 Ubuntu 터미널에서 실행합니다. Ubuntu에서 `prod.localhost`나 `preview.localhost`에 연결이 안 되면, 해당 요청을 Windows PowerShell에서 실행해 Docker Desktop이 Windows에 공개한 포트로 접속합니다.
+
+```powershell
+curl.exe -fsS --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/
+curl.exe -fsS --resolve preview.localhost:80:127.0.0.1 http://preview.localhost/
+```
+
+### 공통 실습 클러스터 만들기
 
 GitOps 단계에서는 내 원격 저장소에 배포 설정을 올립니다. 처음 시작한다면 [GitHub에서 이 저장소를 포크](https://github.com/pathas-dev/k8s-gitops-visualizer/fork)한 다음, 아래 URL의 `YOUR_USERNAME`을 내 계정 이름으로 바꿔 복제합니다.
 
@@ -20,15 +61,14 @@ cd k8s-gitops-visualizer
 터미널에서 저장소 루트에 있는지 `ls lab/scripts`로 확인한 뒤 아래 명령을 실행합니다.
 
 ```bash
-# 1) Homebrew로 k3d, helm, argocd, k9s 설치
+# 1) macOS는 Homebrew 도구 설치, Ubuntu는 k3d와 kubectl 설치
 ./lab/scripts/install-tools.sh
 
 # 2) k3d 클러스터(server 1 + agent 2) 생성 및 Argo CD 설치
 ./lab/scripts/cluster-up.sh
 
 # 실습 클러스터로 연결됐는지 확인
-kubectl config current-context
-kubectl get nodes
+kubectl --context k3d-k8s-gitops-lab get nodes
 ```
 
 현재 컨텍스트는 `k3d-k8s-gitops-lab`이고 노드는 세 개입니다. 상태가 `Ready`가 되면 다음 단계로 넘어갑니다. `k3d version`은 기본 k3s 이미지를, `kubectl version`은 현재 서버와 클라이언트의 버전을 보여줍니다. `kubectl`과 API 서버를 한 마이너 버전 이내로 맞추세요.
@@ -42,10 +82,10 @@ kubectl get nodes
 Argo CD를 연결하기 전에 먼저 Kustomize 오버레이로 `demo-prod` 네임스페이스에 앱을 띄워봅니다.
 
 ```bash
-kubectl create namespace demo-prod --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -k lab/gitops/overlays/prod
-kubectl rollout status deployment/demo-web -n demo-prod
-kubectl get all,ingress -n demo-prod
+kubectl --context k3d-k8s-gitops-lab create namespace demo-prod --dry-run=client -o yaml | kubectl --context k3d-k8s-gitops-lab apply -f -
+kubectl --context k3d-k8s-gitops-lab apply -k lab/gitops/overlays/prod
+kubectl --context k3d-k8s-gitops-lab -n demo-prod rollout status deployment/demo-web --timeout=120s
+kubectl --context k3d-k8s-gitops-lab -n demo-prod get all,ingress
 ```
 
 1. **트래픽 분산 확인 (웹 없이 `curl`로 확인)**
@@ -73,13 +113,40 @@ kubectl get all,ingress -n demo-prod
 
    가용 복제본이 `3/3`이 되는 것을 확인합니다. 다음 실험에 앞서 파일의 값을 `2`로 돌리고 `kubectl apply -k lab/gitops/overlays/prod`를 한 번 더 실행합니다.
 
+<a id="image-rollout"></a>
+
+### 이미지와 태그 체험
+
+`traefik/whoami:v1.10`에서 `traefik/whoami`는 Docker Hub의 이미지 이름이고 `v1.10`은 태그입니다. 이미지는 앱을 실행하는 데 필요한 파일을 담고, 컨테이너는 그 이미지를 실행한 것입니다. 아래 명령으로 같은 앱을 Docker에서도 실행할 수 있습니다.
+
+```bash
+docker run --rm -p 127.0.0.1:18080:80 traefik/whoami:v1.10
+```
+
+다른 터미널에서 `curl -fsS http://127.0.0.1:18080/`를 실행합니다. 응답을 확인한 뒤 처음 터미널에서 `Ctrl+C`를 누르면 컨테이너가 정리됩니다.
+
+Kubernetes에서는 기본 웹앱을 배포한 뒤 Argo CD Application을 연결하기 전에 태그를 바꿔 보세요. Deployment가 새 이미지로 Pod를 교체하므로 출력에서 Pod 이름과 이미지가 바뀝니다.
+
+```bash
+kubectl --context k3d-k8s-gitops-lab -n demo-prod set image deployment/demo-web web=traefik/whoami:v1.11.0 &&
+kubectl --context k3d-k8s-gitops-lab -n demo-prod rollout status deployment/demo-web --timeout=120s &&
+kubectl --context k3d-k8s-gitops-lab -n demo-prod get pods -l app=demo-web -o custom-columns='POD:.metadata.name,IMAGE:.spec.containers[0].image,DELETING:.metadata.deletionTimestamp'
+```
+
+관찰을 마치면 다음 명령으로 원래 이미지를 복원하세요.
+
+```bash
+kubectl --context k3d-k8s-gitops-lab -n demo-prod set image deployment/demo-web web=traefik/whoami:v1.10 &&
+kubectl --context k3d-k8s-gitops-lab -n demo-prod rollout status deployment/demo-web --timeout=120s
+```
+
 ---
 
 ### 네트워크 흐름 비교
 
 - **외부 → Pod**의 연결 순서는 호스트 80 → k3d 로드밸런서 → Traefik → `demo-web-svc:80` 백엔드 → Ready Pod입니다. 외부 DNS 없이도 Host 매칭을 확인할 수 있습니다.
   ```bash
-  curl --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/
+  curl -fsS --max-time 5 --retry 8 --retry-all-errors --retry-delay 1 --retry-max-time 12 --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/
   ```
 - **Pod → 내부 Service**를 호출하면 클러스터 DNS가 `demo-web-svc`를 ClusterIP로 해석합니다. Service 데이터 플레인이 EndpointSlice의 백엔드를 선택하고, 이름이 `http`인 Pod 포트 80으로 연결합니다.
   ```bash
@@ -96,13 +163,13 @@ kubectl get all,ingress -n demo-prod
 ## 3단계: Preview 환경(Kustomize 오버레이) 체험
 
 ```bash
-kubectl create namespace demo-preview --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -k lab/gitops/overlays/preview
-kubectl rollout status deployment/demo-web -n demo-preview
-curl -s http://preview.localhost | grep Hostname
+kubectl --context k3d-k8s-gitops-lab create namespace demo-preview --dry-run=client -o yaml | kubectl --context k3d-k8s-gitops-lab apply -f -
+kubectl --context k3d-k8s-gitops-lab apply -k lab/gitops/overlays/preview
+kubectl --context k3d-k8s-gitops-lab -n demo-preview rollout status deployment/demo-web --timeout=120s
+curl -fsS --max-time 5 --retry 8 --retry-all-errors --retry-delay 1 --retry-max-time 12 --resolve preview.localhost:80:127.0.0.1 http://preview.localhost/
 ```
 
-같은 `base/`를 공유하면서 네임스페이스와 HTTP 호스트를 나눕니다. 네임스페이스 간 통신 제한이 필요하면 네트워크 플러그인이 지원하는 NetworkPolicy를 별도로 적용합니다.
+같은 `base/`를 공유하면서 네임스페이스와 HTTP 호스트를 나눕니다. Pod가 Ready가 된 뒤에도 Traefik이 새 경로를 반영하는 데 잠깐 걸릴 수 있어 요청을 재시도합니다. 네임스페이스 간 통신 제한이 필요하면 네트워크 플러그인이 지원하는 NetworkPolicy를 별도로 적용합니다.
 
 ---
 

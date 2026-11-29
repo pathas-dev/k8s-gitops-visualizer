@@ -9,7 +9,7 @@
 | 영역 | 경로 | 역할 | 동작 환경 |
 |---|---|---|---|
 | **3D Visualizer Web** | [`web/`](./web) | K8s 리소스 토폴로지, GitOps Sync/Drift/Self-Heal 루프 3D 시각화 | Vercel 배포 (시뮬레이션 + JSON 스냅샷 재생) |
-| **Terminal-First Lab** | [`lab/`](./lab) | 웹 UI 없이 CLI(`kubectl`, `argocd`, `k9s`, `curl`)로 실습하는 로컬 클러스터 | 로컬 macOS (`Docker` + `k3d` + `Argo CD`) |
+| **Terminal-First Lab** | [`lab/`](./lab) | 터미널에서 `kubectl`과 `curl`로 실습하는 로컬 클러스터 | macOS 또는 Windows WSL 2 (`Docker` + `k3d` + `Argo CD`) |
 | **Live Snapshot Bridge** | [`lab/scripts/export-snapshot.mjs`](./lab/scripts/export-snapshot.mjs) | 실제 클러스터 상태를 `web/`이 읽을 수 있는 JSON 시나리오로 내보내기 | 로컬 클러스터 → 웹앱 업로드 |
 
 ---
@@ -48,7 +48,7 @@ pnpm dev
 
 ### 2. 로컬 터미널 실습 환경 (`lab/`)
 
-자세한 단계별 실습 가이드는 [`lab/README.md`](./lab/README.md) 를 참고하세요.
+자세한 단계별 실습 가이드는 [`lab/README.md`](./lab/README.md)를 참고하세요. Windows에서는 [WSL 2와 Docker Desktop을 준비](./lab/README.md#windows)한 뒤 아래 명령을 Ubuntu 터미널에서 실행합니다.
 
 ```bash
 # 1) 필요 도구 설치 (k3d, helm, argocd, k9s)

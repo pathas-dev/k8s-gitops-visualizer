@@ -1,4 +1,5 @@
 import type { ResourceKind } from '../types/topology'
+import { LAB_KUBECTL, LAB_PROD } from './localLab'
 import {
   WEB_DB_CLAIM,
   WEB_DB_SECRET,
@@ -75,31 +76,36 @@ export const INFRASTRUCTURE_CHECKS = [
   {
     title: 'PVC가 Pending일 때',
     detail: 'StorageClass의 프로비저너와 volumeBindingMode를 확인하세요. Immediate는 요청 직후 바인딩을 시작합니다. WaitForFirstConsumer는 Pod의 배치 조건을 함께 고려합니다. PV의 용량·접근 모드가 클레임과 맞는지 PVC 이벤트로 좁힐 수 있습니다.',
-    command: 'kubectl get storageclass,pv\nkubectl -n demo-prod describe pvc/db-data',
+    prerequisite: '웹 서비스 구축 예제를 배포해 demo-prod에 db-data PVC가 있어야 합니다.',
+    command: `${LAB_KUBECTL} get storageclass,pv\n${LAB_PROD} describe pvc/db-data`,
     source: 'https://kubernetes.io/docs/concepts/storage/storage-classes/',
   },
   {
     title: 'Pod가 배치되기 전과 트래픽을 받기 전',
     detail: '스케줄러는 CPU·메모리 requests와 배치 조건을 만족하는 노드를 고릅니다. FailedScheduling 이벤트는 이 단계의 문제입니다. 노드에 배치된 뒤 readiness가 실패하면 Running 상태로 남아 있어도 EndpointSlice에서 Ready가 false가 될 수 있습니다.',
-    command: 'kubectl -n demo-prod describe pod/db-0',
+    prerequisite: '로컬 기본 웹앱을 배포한 뒤 Pod의 Events와 Ready 조건을 확인하세요.',
+    command: `${LAB_PROD} describe pods -l app=demo-web`,
     source: 'https://kubernetes.io/docs/concepts/workloads/pods/probes/',
   },
   {
     title: 'Argo CD의 Sync와 Health',
     detail: 'Sync는 Git의 선언과 클러스터 리소스가 일치하는지 보여줍니다. Health는 실제 리소스의 상태를 평가합니다. 같은 YAML을 적용했어도 DB 장애로 Synced + Degraded가 될 수 있고, 정상적으로 트래픽을 받으면서 Git과 달라 OutOfSync + Healthy일 수도 있습니다.',
-    command: "kubectl -n argocd get applications.argoproj.io -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'",
+    prerequisite: '로컬 실습에서 Argo CD Application까지 등록한 뒤 실행하세요.',
+    command: `${LAB_KUBECTL} -n argocd get applications.argoproj.io -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'`,
     source: 'https://argo-cd.readthedocs.io/en/latest/operator-manual/health/',
   },
   {
     title: 'NetworkPolicy와 DB 연결',
     detail: '소스 Pod와 대상 Pod의 라벨, 네임스페이스 선택자, TCP 포트를 확인하세요. 예를 들어 DB에 app=backend Pod만 TCP 5432로 접근하게 할 수 있습니다. 정책을 실제로 적용하려면 이를 지원하는 네트워크 플러그인이 필요합니다.',
-    command: 'kubectl -n demo-prod get networkpolicy',
+    prerequisite: '기본 웹앱에는 NetworkPolicy가 없어 목록이 비어 있습니다.',
+    command: `${LAB_PROD} get networkpolicy`,
     source: 'https://kubernetes.io/docs/concepts/services-networking/network-policies/',
   },
   {
     title: 'HTTPRoute가 어느 Gateway에 붙었는지 확인',
     detail: 'Gateway API가 설치된 환경에서는 HTTPRoute의 parentRefs에서 Gateway와 리스너를 확인하고, status.parents에서 Accepted 조건을 확인하세요. 백엔드 가중치는 리스너에 연결된 Route가 요청을 분배할 때 적용됩니다.',
-    command: 'kubectl -n demo-prod get gateway,httproute -o yaml',
+    prerequisite: 'Gateway API와 Gateway, HTTPRoute를 별도로 설치한 뒤 실행하세요.',
+    command: `${LAB_PROD} get gateway,httproute -o yaml`,
     source: 'https://gateway-api.sigs.k8s.io/reference/api-types/httproute/',
   },
 ]

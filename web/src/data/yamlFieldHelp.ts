@@ -24,7 +24,7 @@ const shared: Record<string, Explanation> = {
 const podSpec: Record<string, Explanation> = {
   containers: 'Pod에서 실행할 컨테이너 목록입니다. 컨테이너들은 Pod IP와 포트 공간을 공유합니다.',
   'containers[].name': (v) => `Pod 안에서 이 컨테이너의 이름을 ${v}로 정합니다. 컨테이너 이름은 Pod 안에서 고유해야 합니다.`,
-  'containers[].image': (v) => `${v} 이미지를 사용합니다. 이미지 내용까지 고정하려면 sha256 다이제스트를 사용하세요.`,
+  'containers[].image': (v) => `${v} 이미지를 받아 컨테이너를 실행합니다. 이름 뒤의 :태그로 버전을 선택하고, 내용까지 고정하려면 @sha256: 다이제스트를 사용합니다.`,
   'containers[].ports': '컨테이너가 사용하는 포트 목록입니다. 실제 리슨은 앱이 담당합니다.',
   'containers[].ports[].name': (v) => `Service targetPort나 HTTP 프로브가 이 포트를 ${v}라는 이름으로 참조할 수 있습니다.`,
   'containers[].ports[].containerPort': (v) => `컨테이너의 예상 리슨 포트는 ${v}입니다. 이 값을 선언해도 앱이 포트를 열거나 외부에 공개하지는 않습니다.`,

@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LAB_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CLUSTER_NAME="k8s-gitops-lab"
+kubectl_lab=(kubectl --context "k3d-$CLUSTER_NAME")
 
 for tool in docker k3d kubectl; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -26,13 +27,13 @@ else
 fi
 
 echo "[STEP 2] Argo CD 네임스페이스 및 최신 안정 매니페스트 설치..."
-kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+"${kubectl_lab[@]}" create namespace argocd --dry-run=client -o yaml | "${kubectl_lab[@]}" apply -f -
+"${kubectl_lab[@]}" apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 
 echo "[STEP 3] Argo CD 핵심 컴포넌트 준비 대기..."
-kubectl rollout status deployment/argocd-server -n argocd --timeout=180s
-kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=180s
-kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=180s
+"${kubectl_lab[@]}" rollout status deployment/argocd-server -n argocd --timeout=180s
+"${kubectl_lab[@]}" rollout status deployment/argocd-repo-server -n argocd --timeout=180s
+"${kubectl_lab[@]}" rollout status statefulset/argocd-application-controller -n argocd --timeout=180s
 
 echo ""
 echo "=== 준비 완료 (웹페이지 없이 CLI로 제어 가능) ==="
