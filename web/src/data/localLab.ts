@@ -14,24 +14,17 @@ export const LAB_IMAGE = 'traefik/whoami:v1.10'
 export const LAB_NEXT_IMAGE = 'traefik/whoami:v1.11.0'
 export const LAB_DOCKER_CHECK = "docker info --format 'Docker Server {{.ServerVersion}}'"
 
-export const LAB_PREFLIGHT = [
-  'if command -v k3d >/dev/null 2>&1; then k3d version; else brew --version; fi',
-  LAB_DOCKER_CHECK,
-  'kubectl version --client',
-  'curl --version',
-].join('\n')
-
-export const LAB_BOOTSTRAP = [
-  './lab/scripts/install-tools.sh',
-  './lab/scripts/cluster-up.sh',
-  `${LAB_KUBECTL} get nodes`,
-].join(' &&\n')
-
 export const LAB_ROLLOUT = `${LAB_PROD} rollout status deployment/demo-web --timeout=120s`
 export const LAB_DEPLOY = [
   `${LAB_KUBECTL} create namespace demo-prod --dry-run=client -o yaml | ${LAB_KUBECTL} apply -f -`,
   `${LAB_KUBECTL} apply -k lab/gitops/overlays/prod`,
   LAB_ROLLOUT,
+].join(' &&\n')
+
+export const LAB_START = [
+  './lab/scripts/install-tools.sh',
+  './lab/scripts/cluster-up.sh',
+  LAB_DEPLOY,
 ].join(' &&\n')
 
 export const LAB_DELETE_POD = `pod="$(${LAB_PROD} get pods -l app=demo-web -o jsonpath='{.items[0].metadata.name}')" &&

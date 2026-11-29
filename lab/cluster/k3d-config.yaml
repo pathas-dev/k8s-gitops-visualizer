@@ -8,14 +8,6 @@ ports:
   - port: 80:80
     nodeFilters:
       - loadbalancer
-  - port: 443:443
-    nodeFilters:
-      - loadbalancer
-registries:
-  create:
-    name: k3d-lab-registry.localhost
-    host: "0.0.0.0"
-    hostPort: "5050"
 options:
   k3s:
     extraArgs:

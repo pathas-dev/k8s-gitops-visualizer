@@ -6,7 +6,7 @@
 
 ---
 
-## 1단계: 도구 설치 및 클러스터 부트스트랩
+## 1단계: 도구 준비와 클러스터 시작
 
 | 도구 | 실습에서 하는 일 | 준비 방법 |
 | --- | --- | --- |
@@ -61,15 +61,12 @@ curl.exe -fsS --resolve preview.localhost:80:127.0.0.1 http://preview.localhost/
 
 ### 공통 실습 클러스터 만들기
 
-[브라우저 입문 과정](https://k8s-gitops-visualizer.vercel.app/#learn)의 **로컬 실습 준비물 → 실습 파일 만들기**에서 복사한 명령을 터미널에 붙여넣으세요. 홈 디렉터리에 새 실습 폴더가 만들어지고 현재 터미널이 그 폴더로 이동합니다. **필요한 파일만 복사**에서는 설치 스크립트나 YAML을 하나씩 선택해 표시된 경로에 저장할 수 있습니다.
+[브라우저 입문 과정](https://k8s-gitops-visualizer.vercel.app/#learn)의 **로컬 실습 준비물**에서 **실습 파일 만들기**와 **클러스터 시작 및 웹앱 배포**를 순서대로 실행하면 2단계의 기본 웹앱 배포까지 완료됩니다.
 
-`ls lab/scripts`로 설치 스크립트가 있는지 확인한 뒤 같은 폴더에서 아래 명령을 실행합니다.
+저장소에서 단계별로 실행하려면 호스트의 HTTP 포트 80을 비워 두고, 저장소 루트에서 시작하세요.
 
 ```bash
-# 1) 빠진 도구 설치 (macOS는 k3d, Ubuntu는 k3d와 kubectl)
-./lab/scripts/install-tools.sh
-
-# 2) k3d 클러스터(server 1 + agent 2) 생성 및 Argo CD 설치
+./lab/scripts/install-tools.sh &&
 ./lab/scripts/cluster-up.sh
 
 # 실습 클러스터로 연결됐는지 확인
@@ -77,8 +74,6 @@ kubectl --context k3d-k8s-gitops-lab get nodes
 ```
 
 현재 컨텍스트는 `k3d-k8s-gitops-lab`이고 노드는 세 개입니다. 상태가 `Ready`가 되면 다음 단계로 넘어갑니다. `k3d version`은 기본 k3s 이미지를, `kubectl version`은 현재 서버와 클라이언트의 버전을 보여줍니다. `kubectl`과 API 서버를 한 마이너 버전 이내로 맞추세요.
-
-클러스터는 호스트 포트 80, 443, 5050을 사용합니다. 실행 전에 해당 포트를 사용 중인 프로세스가 있는지 확인하세요.
 
 ---
 
