@@ -1,17 +1,31 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SCENARIOS } from '../src/data/scenarios.ts'
-import { reconcileCluster } from '../src/engine/k8sReconciler.ts'
+import { buildStarterTemplate, reconcileCluster, replacePod } from '../src/engine/k8sReconciler.ts'
 import { getYamlFields } from '../src/data/yamlFieldHelp.ts'
 import { traceHttpRequest } from '../src/engine/requestTrace.ts'
 import { load } from 'js-yaml'
 
 const scenario = SCENARIOS.find(({ id }) => id === 'web-service')
-const runtime = { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 }
+const runtime = { loadLevel: 'normal', killedPodIds: [], podGenerations: {} }
 const [prepare, database, application, edge, restart, recovered] = scenario.steps
 const manifests = recovered.nodes
   .filter(({ kind }) => !['pod', 'replicaset', 'endpointslice'].includes(kind))
   .map(({ id, yaml }) => ({ id: id.slice(2), yaml }))
+
+test('replaces only the terminated Deployment Pod', () => {
+  const webApp = buildStarterTemplate('basic-web')
+  const initial = reconcileCluster(webApp, runtime)
+  const [first, second] = initial.nodes.filter(({ kind }) => kind === 'pod')
+  const stoppedRuntime = { ...runtime, killedPodIds: [first.id] }
+  const stopped = reconcileCluster(webApp, stoppedRuntime)
+  assert.equal(stopped.nodes.find(({ id }) => id === first.id).health, 'terminating')
+  assert.equal(traceHttpRequest(stopped.nodes, stopped.edges).hops.at(-1), second.name)
+
+  const replaced = reconcileCluster(webApp, replacePod(stoppedRuntime, first.id))
+  assert.notEqual(replaced.nodes.find(({ id }) => id === first.id).name, first.name)
+  assert.equal(replaced.nodes.find(({ id }) => id === second.id).name, second.name)
+})
 
 test('stages the web stack and preserves the database name and claim across replacement', () => {
   assert.ok(prepare.nodes.some(({ kind, metrics }) => kind === 'pvc' && metrics === 'Bound · 1Gi'))
@@ -89,7 +103,7 @@ test('keeps database and API Pods out of Service endpoints when required referen
   assert.equal(pending.edges.find(({ from, to }) => from === 'm-db' && to === 'm-db-data').active, false)
   assert.equal(pending.edges.some(({ from, to }) => from === 'm-db-svc' && to === 'pod-db-0'), false)
 
-  const replacement = reconcileCluster(manifests, { ...runtime, healGeneration: 1 })
+  const replacement = reconcileCluster(manifests, { ...runtime, podGenerations: { 'pod-db-0': 1 } })
   assert.equal(replacement.nodes.find(({ id }) => id === 'pod-db-0').name, 'db-0')
   assert.equal(replacement.podToControllerManifestId['pod-db-0'], 'db')
   assert.ok(!replacement.nodes.some(({ id }) => id === 'rs-db'))

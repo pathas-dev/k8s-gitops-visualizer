@@ -26,7 +26,7 @@ import {
   type SimResourceKind,
 } from '../engine/k8sReconciler'
 import { useClusterStore } from '../store/useClusterStore'
-import { hasSeenTour, useSimulationStore } from '../store/useSimulationStore'
+import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceHealth } from '../types/topology'
 import { ClusterTopology } from './ClusterTopology'
 import { SimulationTour } from './SimulationTour'
@@ -102,14 +102,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
     killPod,
     saveGitBaseline,
     runArgoSelfHeal,
-    openTour,
   } = useSimulationStore()
-
-  useEffect(() => {
-    if (!hasSeenTour('main') && !useSimulationStore.getState().activeTour) {
-      openTour('main')
-    }
-  }, [openTour])
 
   const reconciled = useMemo(
     () => reconcileCluster(manifests, runtime),
@@ -535,7 +528,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               className="flex h-8 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <GitBranch className="h-3.5 w-3.5 text-[var(--ink-blue)]" />
-              <span>Git 기준 저장</span>
+              <span>모의 Git 기준 저장</span>
             </button>
 
             <button
@@ -548,7 +541,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               }`}
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>Argo CD Self-Heal</span>
+              <span>Argo CD 모의 동기화</span>
             </button>
           </div>
 

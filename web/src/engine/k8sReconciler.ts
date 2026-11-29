@@ -25,7 +25,15 @@ export interface ManagedManifest {
 export interface SimulationRuntime {
   loadLevel: 'normal' | 'spike'
   killedPodIds: string[]
-  healGeneration: number
+  podGenerations: Record<string, number>
+}
+
+export function replacePod(runtime: SimulationRuntime, podId: string): SimulationRuntime {
+  return {
+    ...runtime,
+    killedPodIds: runtime.killedPodIds.filter((id) => id !== podId),
+    podGenerations: { ...runtime.podGenerations, [podId]: (runtime.podGenerations[podId] ?? 0) + 1 },
+  }
 }
 
 export interface ReconcileDiagnostic {
@@ -56,7 +64,7 @@ export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
   {
     id: 'basic-web',
     label: '기본 웹앱',
-    description: 'Ingress → Service → Deployment(2 Pods) + Argo CD',
+    description: '요청 경로 Ingress → Service → Pod · Deployment + Argo CD',
   },
   {
     id: 'empty',
@@ -1156,7 +1164,7 @@ export function reconcileCluster(
       for (let i = 0; i < effectiveReplicas; i += 1) {
         const podId = `pod-${entry.manifest.id}-${i}`
         const isKilled = runtime.killedPodIds.includes(podId)
-        const suffix = podSuffix(`${entry.manifest.id}-${rsHash}-${i}-${runtime.healGeneration}`)
+        const suffix = podSuffix(`${entry.manifest.id}-${rsHash}-${i}-${runtime.podGenerations[podId] ?? 0}`)
         const podName = isStateful ? `${name}-${i}` : `${rsName}-${suffix}`
 
         const podBroken = Boolean(blocked || broken || probeFails)

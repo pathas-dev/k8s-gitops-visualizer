@@ -6,6 +6,7 @@ import {
   createDefaultManifest,
   parseManifestYaml,
   reconcileCluster,
+  replacePod,
   simulateCurlRequest,
   wireResourcesInYaml,
   type CurlTraceResult,
@@ -94,13 +95,13 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
   runtime: {
     loadLevel: 'normal',
     killedPodIds: [],
-    healGeneration: 0,
+    podGenerations: {},
   },
   selectedNodeId: 'm-tpl-dep',
   wiringFromManifestId: null,
   wireNotice: null,
   events: [
-    `${tsNow()} cluster: "기본 웹앱" 템플릿이 로드되었습니다 (Ingress → Service → Deployment · 2 Pods).`,
+    `${tsNow()} cluster: "기본 웹앱" 템플릿이 로드되었습니다 (요청 경로 Ingress → Service → Pod).`,
   ],
   lastCurl: null,
   activeTour: null,
@@ -133,7 +134,7 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
         templateId: id,
         sessionSeq: s.sessionSeq + 1,
         manifests: nextManifests,
-        runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
+        runtime: { loadLevel: 'normal', killedPodIds: [], podGenerations: {} },
         selectedNodeId: first ? `m-${first.id}` : null,
         wiringFromManifestId: null,
         wireNotice: null,
@@ -163,7 +164,7 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       return {
         sessionSeq: s.sessionSeq + 1,
         manifests: nextManifests,
-        runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
+        runtime: { loadLevel: 'normal', killedPodIds: [], podGenerations: {} },
         selectedNodeId: first ? `m-${first.id}` : null,
         wiringFromManifestId: null,
         wireNotice: `"${tplLabel}" 구성을 현재 클러스터 작업 공간으로 가져왔습니다.`,
@@ -271,7 +272,7 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
     set((s) => ({
       sessionSeq: s.sessionSeq + 1,
       manifests: imported,
-      runtime: { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 },
+      runtime: { loadLevel: 'normal', killedPodIds: [], podGenerations: {} },
       selectedNodeId: first ? `m-${first.id}` : null,
       wiringFromManifestId: null,
       wireNotice: `"${scenarioTitle}" 상태를 시뮬레이션으로 불러왔습니다.`,
@@ -416,11 +417,7 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
         if (current.sessionSeq !== seqAtKill) return
         if (!current.runtime.killedPodIds.includes(podNodeId)) return
         set((s) => ({
-          runtime: {
-            ...s.runtime,
-            killedPodIds: s.runtime.killedPodIds.filter((id) => id !== podNodeId),
-            healGeneration: s.runtime.healGeneration + Number(controller === 'ReplicaSet'),
-          },
+          runtime: replacePod(s.runtime, podNodeId),
           events: appendLog(
             s.events,
             `${controller}: 교체 Pod를 기동했습니다.`,
@@ -433,10 +430,10 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
   saveGitBaseline: () => {
     set((s) => ({
       manifests: s.manifests.map((m) => ({ ...m, gitBaselineYaml: m.yaml })),
-      wireNotice: '현재 클러스터 YAML 전체를 Git 기준선(HEAD)으로 저장했습니다.',
+      wireNotice: '현재 클러스터 YAML 전체를 시뮬레이터의 Git 기준으로 저장했습니다.',
       events: appendLog(
         s.events,
-        `git commit: 현재 ${s.manifests.length}개 매니페스트를 Git 기준선으로 커밋했습니다.`,
+        `git (모의): 현재 ${s.manifests.length}개 매니페스트를 Git 기준으로 저장했습니다.`,
       ),
     }))
   },
@@ -453,14 +450,13 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       })
       return {
         manifests: restored,
-        runtime: { ...s.runtime, killedPodIds: [] },
         wireNotice:
           restoredCount > 0
-            ? `Argo CD Self-Heal: ${restoredCount}개 리소스를 Git 기준선으로 복구했습니다.`
+            ? `Argo CD 모의 동기화: ${restoredCount}개 리소스를 Git 기준으로 복구했습니다.`
             : '모든 리소스가 이미 Git 기준선과 일치합니다.',
         events: appendLog(
           s.events,
-          `argocd-controller: selfHeal=true -> ${restoredCount}개 Drift 리소스 복원 완료.`,
+          `argocd-controller (모의): Git과 다른 리소스 ${restoredCount}개를 복원했습니다.`,
         ),
       }
     })

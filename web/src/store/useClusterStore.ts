@@ -10,7 +10,7 @@ import type {
   ScenarioStep,
 } from '../types/topology'
 
-export type AppView = 'simulation' | 'scenarios' | 'guide'
+export type AppView = 'learn' | 'simulation' | 'scenarios' | 'guide'
 export type VisualizerMode = 'simulation' | 'live'
 export type CategoryFilter = 'All' | ScenarioCategory
 export type CameraPreset = 'iso' | 'top' | 'control' | 'workloads'
@@ -82,19 +82,23 @@ interface ClusterStoreState {
 const SPEED_CYCLE: PlaybackSpeed[] = [1, 1.5, 2, 0.75]
 const initialScenario = SCENARIOS[0]
 
-function readInitialViewFromHash(): AppView {
-  if (typeof window === 'undefined') return 'simulation'
-  if (window.location.hash === '#guide') return 'guide'
-  if (window.location.hash === '#scenarios' || window.location.hash === '#topology') {
-    return 'scenarios'
-  }
-  return 'simulation'
+const VIEW_HASH: Record<AppView, string> = {
+  learn: '#learn',
+  simulation: '#sim',
+  scenarios: '#scenarios',
+  guide: '#guide',
+}
+
+export function viewFromHash(hash: string): AppView {
+  if (hash === '#topology' || hash === VIEW_HASH.scenarios) return 'scenarios'
+  if (hash === VIEW_HASH.guide) return 'guide'
+  if (hash === VIEW_HASH.simulation) return 'simulation'
+  return 'learn'
 }
 
 function syncHashForView(view: AppView) {
   if (typeof window === 'undefined') return
-  const nextHash =
-    view === 'guide' ? '#guide' : view === 'scenarios' ? '#scenarios' : '#sim'
+  const nextHash = VIEW_HASH[view]
   if (window.location.hash !== nextHash) {
     window.history.replaceState(null, '', nextHash)
   }
@@ -160,7 +164,7 @@ function updateEndpointSlice(node: ClusterNode, update: (endpoints: SliceEndpoin
 }
 
 export const useClusterStore = create<ClusterStoreState>((set, get) => ({
-  activeView: readInitialViewFromHash(),
+  activeView: viewFromHash(typeof window === 'undefined' ? '' : window.location.hash),
   guideResourceId: 'deployment',
   mode: 'simulation',
   scenarios: SCENARIOS,
@@ -189,7 +193,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     syncHashForView(activeView)
     set((s) => ({
       activeView,
-      isPlaying: activeView === 'guide' ? false : s.isPlaying,
+      isPlaying: activeView === 'scenarios' && s.isPlaying,
     }))
   },
 

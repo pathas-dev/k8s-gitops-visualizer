@@ -2,17 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ClusterTopology } from './components/ClusterTopology'
 import { ControlPanel } from './components/ControlPanel'
 import { InspectorPanel } from './components/InspectorPanel'
+import { LearningView } from './components/LearningView'
 import { ManifestGuideView } from './components/ManifestGuideView'
 import { SimulationView } from './components/SimulationView'
 import { TopCommandBar } from './components/TopCommandBar'
-import { useClusterStore, type AppView } from './store/useClusterStore'
+import { useClusterStore, viewFromHash } from './store/useClusterStore'
 import { useSimulationStore } from './store/useSimulationStore'
-
-function parseHashToView(hash: string): AppView {
-  if (hash === '#guide') return 'guide'
-  if (hash === '#scenarios' || hash === '#topology') return 'scenarios'
-  return 'simulation'
-}
 
 export function App() {
   const scenarioDockRef = useRef<HTMLElement>(null)
@@ -60,7 +55,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setActiveView(parseHashToView(window.location.hash))
+      setActiveView(viewFromHash(window.location.hash))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -145,6 +140,8 @@ export function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[var(--bg-void)]">
       <TopCommandBar lightTheme={lightTheme} onToggleTheme={toggleTheme} />
+
+      <LearningView active={activeView === 'learn'} />
 
       {activeView === 'simulation' && <SimulationView lightTheme={lightTheme} />}
 

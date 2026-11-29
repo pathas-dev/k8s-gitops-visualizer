@@ -8,7 +8,7 @@ test('preserves the canary HTTPRoute and routes requests by backend weight', (t)
   const manifests = scenario.steps[1].nodes
     .filter(({ kind }) => ['ingress', 'service', 'deployment'].includes(kind))
     .map(({ id, yaml }) => ({ id, yaml }))
-  const state = reconcileCluster(manifests, { loadLevel: 'normal', killedPodIds: [], healGeneration: 0 })
+  const state = reconcileCluster(manifests, { loadLevel: 'normal', killedPodIds: [], podGenerations: {} })
   const route = state.nodes.find(({ apiKind }) => apiKind === 'HTTPRoute')
   assert.ok(route)
   assert.deepEqual(state.diagnostics, [])

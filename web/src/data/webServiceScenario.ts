@@ -236,7 +236,7 @@ function buildStep(
   const topology = reconcileCluster(manifests, {
     loadLevel: 'normal',
     killedPodIds: dbDown ? ['pod-db-0'] : [],
-    healGeneration: 0,
+    podGenerations: {},
   })
   return {
     ...step,

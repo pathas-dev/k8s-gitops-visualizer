@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
   BookOpen,
+  GraduationCap,
   GitBranch,
   HelpCircle,
   Moon,
@@ -16,6 +17,7 @@ import {
 import { reconcileCluster } from '../engine/k8sReconciler'
 import {
   useClusterStore,
+  type AppView,
   type CameraPreset,
   type SceneLayers,
 } from '../store/useClusterStore'
@@ -61,6 +63,13 @@ const LAYER_OPTIONS: Array<{ key: keyof SceneLayers; label: string; swatch?: str
   { key: 'labels', label: 'Labels' },
 ]
 
+const APP_VIEWS = [
+  { id: 'learn', label: '처음 배우기', compact: '입문', icon: GraduationCap },
+  { id: 'simulation', label: '시뮬레이션', compact: '실험', icon: Sliders },
+  { id: 'scenarios', label: '시나리오', compact: '시나리오', icon: PlayCircle },
+  { id: 'guide', label: '리소스 가이드', compact: '가이드', icon: BookOpen },
+] as const satisfies ReadonlyArray<{ id: AppView; label: string; compact: string; icon: typeof BookOpen }>
+
 const CAMERA_OPTIONS: Array<{ key: CameraPreset; label: string; shortcut: string }> = [
   { key: 'iso', label: 'ISO', shortcut: '1' },
   { key: 'top', label: 'TOP', shortcut: '2' },
@@ -103,7 +112,7 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
   const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]
   const currentStep = activeScenario.steps[stepIndex] ?? activeScenario.steps[0]
 
-  const showsTopology = activeView !== 'guide'
+  const showsTopology = activeView === 'simulation' || activeView === 'scenarios'
   const effectiveNodes =
     activeView === 'simulation'
       ? simReconciled.nodes
@@ -161,49 +170,28 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
             </h1>
           </div>
 
-          {/* 3-Tab View Switcher */}
           <nav
             aria-label="화면 모드 전환"
             className="flex shrink-0 items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0.5"
           >
-            <button
-              type="button"
-              onClick={() => setActiveView('simulation')}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer max-[360px]:px-1 max-[360px]:text-[11px] sm:px-2.5 sm:text-[13px] ${
-                activeView === 'simulation'
-                  ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
-              }`}
-            >
-              <Sliders className="h-3.5 w-3.5 hidden shrink-0 text-[var(--ink-blue)] sm:block" />
-              <span>시뮬레이션</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('scenarios')}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer max-[360px]:px-1 max-[360px]:text-[11px] sm:px-2.5 sm:text-[13px] ${
-                activeView === 'scenarios'
-                  ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
-              }`}
-            >
-              <PlayCircle className="h-3.5 w-3.5 hidden shrink-0 text-[var(--ink-sand)] sm:block" />
-              <span>시나리오</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('guide')}
-              aria-label="리소스 가이드"
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer max-[360px]:px-1 max-[360px]:text-[11px] sm:px-2.5 sm:text-[13px] ${
-                activeView === 'guide'
-                  ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5 hidden shrink-0 text-[var(--ink-green)] sm:block" />
-              <span className="hidden min-[420px]:inline">리소스 가이드</span>
-              <span className="min-[420px]:hidden">가이드</span>
-            </button>
+            {APP_VIEWS.map(({ id, label, compact, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={label}
+                aria-current={activeView === id ? 'page' : undefined}
+                onClick={() => setActiveView(id)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium transition cursor-pointer max-[360px]:px-1 sm:px-2.5 sm:text-[13px] ${
+                  activeView === id
+                    ? 'bg-[var(--bg-selection)] text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]'
+                }`}
+              >
+                <Icon aria-hidden="true" className="hidden size-3.5 shrink-0 text-[var(--ink-blue)] sm:block" />
+                <span className="hidden sm:inline">{label}</span>
+                <span className="sm:hidden">{compact}</span>
+              </button>
+            ))}
           </nav>
 
           {activeView === 'scenarios' && (sandboxOverride || mode === 'live') && (
@@ -234,11 +222,11 @@ export function TopCommandBar({ lightTheme, onToggleTheme }: { lightTheme: boole
               </span>
             </div>
           </div>
-        ) : (
+        ) : activeView === 'guide' ? (
           <div className="font-mono-tech hidden items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-1 text-xs text-[var(--ink-secondary)] lg:flex">
             <span>ARCHITECTURE &amp; YAML ANATOMY</span>
           </div>
-        )}
+        ) : null}
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">

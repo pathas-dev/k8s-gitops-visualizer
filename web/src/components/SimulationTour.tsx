@@ -54,7 +54,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     target: 'sim-dock',
     placement: 'top',
     title: '트래픽 추적 · 부하 급증 · GitOps 자가복구',
-    body: '하단 도크에서 curl 트래픽 경로 트레이스, 부하 급증(HPA 확장), Git 기준 저장 및 Argo CD Self-Heal을 실험해 보세요. 상단 탭에서는 시나리오와 리소스 가이드도 확인할 수 있습니다.',
+    body: '하단에서 요청 경로 추적, 부하 급증(HPA 확장), 모의 Git 기준 저장과 Argo CD 동기화를 실험해 보세요. 상단에서 입문 과정이나 시나리오를 열 수 있습니다.',
   },
 ]
 
@@ -91,7 +91,7 @@ function getEmptyTourSteps(manifestCount: number): TourStepDef[] {
           target: 'sim-dock',
           placement: 'top',
           title: '이제 트래픽과 GitOps 동작을 실험해 보세요',
-          body: '리소스가 추가되었습니다! 하단의 트래픽 전송(curl), 부하 급증 주입, Git 기준 저장, Argo CD Self-Heal 버튼으로 방금 구성한 클러스터의 동작을 바로 테스트할 수 있습니다.',
+          body: '하단의 트래픽 전송(curl), 부하 급증 주입, 모의 Git 기준 저장과 Argo CD 동기화로 방금 구성한 클러스터의 동작을 테스트해 보세요.',
         },
   ]
 }
