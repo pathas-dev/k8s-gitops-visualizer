@@ -439,7 +439,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     const suffix = Math.random().toString(36).slice(2, 7)
     const driftName = `${targetDep.name.replace(/\s+\(.*\)$/, '')}-drift-${suffix}`
     const z = findAvailablePodZ(sourceNodes)
-    const tag = targetDep.imageTag ?? 'v1.4.2'
+    const tag = targetDep.imageTag ?? 'v1.10'
 
     const driftPod: ClusterNode = {
       id: driftId,
@@ -451,7 +451,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
       imageTag: tag,
       metrics: 'Drift +1',
       summary: 'Git 선언 없이 샌드박스 수동 스케일로 추가된 Drift Pod입니다. Argo CD selfHeal 복구 대상입니다.',
-      yaml: `apiVersion: v1\nkind: Pod\nmetadata:\n  name: ${driftName}\n  namespace: ${targetDep.namespace}\nspec:\n  nodeName: k3d-agent-${driftIndex % 2}\n  containers:\n    - name: web\n      image: ghcr.io/demo/web-echo:${tag}\nstatus:\n  phase: Running\n  conditions:\n    - type: Ready\n      status: "True"`,
+      yaml: `apiVersion: v1\nkind: Pod\nmetadata:\n  name: ${driftName}\n  namespace: ${targetDep.namespace}\nspec:\n  nodeName: k3d-agent-${driftIndex % 2}\n  containers:\n    - name: web\n      image: traefik/whoami:${tag}\nstatus:\n  phase: Running\n  conditions:\n    - type: Ready\n      status: "True"`,
       upstreams: currentPods[0]?.upstreams,
     }
 

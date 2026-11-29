@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-web-canary
+  namespace: demo-prod
+  labels:
+    app: demo-web-canary
+    track: canary
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo-web-canary
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: demo-web-canary
+        track: canary
+    spec:
+      containers:
+        - name: web
+          image: traefik/whoami:v1.11.0
+          env:
+            - name: WHOAMI_NAME
+              value: canary-v1.11
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 3
+---
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: demo-web-weighted
+  namespace: demo-prod
+spec:
+  weighted:
+    services:
+      - name: demo-web-stable
+        port: 80
+        weight: 50
+      - name: demo-web-canary
+        port: 80
+        weight: 50

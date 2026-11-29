@@ -31,7 +31,7 @@
 
 ## 빠른 시작
 
-[웹에서 처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)를 열면 브라우저에서 요청 전송, Pod 복구, 복제본 변경, GitOps 동기화를 차례로 실습할 수 있습니다. [로컬 실습 가이드](./lab/README.md)는 같은 개념을 실제 클러스터에서 이어서 확인하는 과정입니다.
+[웹에서 처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)를 열면 **1단계 k3d 클러스터 띄우기**부터 웹 요청, Pod 복구, YAML 선언, **로컬 Git 서버 + Argo CD 동기화**까지 브라우저 미리보기와 터미널 명령을 보며 순서대로 따라 할 수 있습니다. [로컬 실습 가이드](./lab/README.md)에도 전체 터미널 절차가 정리되어 있습니다.
 
 ### 1. 3D 시각화 웹앱 실행 & Vercel 배포
 
@@ -57,4 +57,10 @@ pnpm build
 
 ### 2. 로컬 터미널 실습 환경 (`lab/`)
 
-[처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)의 **로컬 실습 준비물**에서 **실습 파일 만들기**, **클러스터 시작 및 웹앱 배포**를 차례대로 실행하면 저장소를 복제하지 않고도 시작할 수 있습니다. 저장소에서 직접 실습하거나 스냅샷을 내보내려면 [로컬 실습 가이드](./lab/README.md)의 단계별 명령을 사용하세요.
+[처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn) 화면에서 **웹만 보고 새 폴더 생성**을 선택해 폴더와 실습 파일을 만든 뒤 1단계부터 명령을 복사해 실행하거나, 이 저장소 루트에서 바로 시작하세요.
+
+```bash
+./lab/scripts/install-tools.sh && ./lab/scripts/cluster-up.sh
+# GitOps(로컬 Git 서버 + Argo CD) 단계에서 추가 실행:
+./lab/scripts/gitops-up.sh
+```

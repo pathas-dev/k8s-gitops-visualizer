@@ -59,7 +59,10 @@ require_tools docker
 
 case "$(uname -s)" in
   Darwin)
-    require_tools kubectl
+    if ! command -v kubectl >/dev/null 2>&1; then
+      require_tools brew
+      brew install kubernetes-cli
+    fi
     if ! command -v k3d >/dev/null 2>&1; then
       require_tools brew
       brew install k3d
@@ -77,3 +80,8 @@ echo "=== 설치 완료 버전 확인 ==="
 docker --version
 k3d version
 kubectl version --client
+if command -v git >/dev/null 2>&1; then
+  git --version
+else
+  echo "[INFO] git이 설치되어 있지 않습니다. GitOps(Argo CD) 단계 전에 git을 설치하세요."
+fi

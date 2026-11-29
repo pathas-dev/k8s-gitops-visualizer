@@ -136,6 +136,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
 
   const [draftYaml, setDraftYaml] = useState(activeManifest?.yaml ?? '')
   const [bundleCopied, setBundleCopied] = useState(false)
+  const [downloadedFile, setDownloadedFile] = useState<string | null>(null)
   const [requestPath, setRequestPath] = useState('/')
   const [experimentToolsOpen, setExperimentToolsOpen] = useState(false)
   const hasProxyRoutes = reconciled.nodes.some((node) => node.upstreams?.some(({ pathPrefix }) => pathPrefix))
@@ -194,13 +195,15 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
   const handleDownloadAllYaml = () => {
     const bundle = exportMultiDocumentYaml(manifests)
     if (!bundle) return
+    const filename = `k8s-sim-${templateId === 'empty' && manifests.length > 0 ? 'custom' : templateId}.yaml`
     const blob = new Blob([bundle], { type: 'application/yaml;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `k8s-sim-${templateId === 'empty' && manifests.length > 0 ? 'custom' : templateId}.yaml`
+    link.download = filename
     link.click()
     URL.revokeObjectURL(url)
+    setDownloadedFile(filename)
   }
 
   const canvasViewportClass = `fixed inset-x-0 bottom-0 top-[var(--app-header-height)] ${
@@ -223,6 +226,13 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
     const p = parseManifestYaml(m.yaml)
     return p.ok && p.kind === 'hpa'
   })
+
+  const hasArgoApp = manifests.some((m) => {
+    const p = parseManifestYaml(m.yaml)
+    return p.ok && p.kind === 'argocd'
+  })
+
+  const applyCommand = downloadedFile ? `kubectl --context k3d-k8s-gitops-lab apply -f ~/Downloads/${downloadedFile}` : null
 
   return (
     <>
@@ -325,7 +335,14 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           <div className="grid grid-cols-2 gap-1.5">
             {STARTER_TEMPLATES.map((tpl) => {
               const active = tpl.id === templateId
-              return (
+              const hasArgoApp = manifests.some((m) => {
+    const p = parseManifestYaml(m.yaml)
+    return p.ok && p.kind === 'argocd'
+  })
+
+  const applyCommand = downloadedFile ? `kubectl --context k3d-k8s-gitops-lab apply -f ~/Downloads/${downloadedFile}` : null
+
+  return (
                 <button
                   key={tpl.id}
                   type="button"
@@ -386,7 +403,14 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               const isSelected = activeManifestId === m.id
               const isWiringSource = wiringFromManifestId === m.id
 
-              return (
+              const hasArgoApp = manifests.some((m) => {
+    const p = parseManifestYaml(m.yaml)
+    return p.ok && p.kind === 'argocd'
+  })
+
+  const applyCommand = downloadedFile ? `kubectl --context k3d-k8s-gitops-lab apply -f ~/Downloads/${downloadedFile}` : null
+
+  return (
                 <div
                   key={m.id}
                   className={`relative flex items-center justify-between gap-2 px-3.5 transition ${
@@ -598,6 +622,38 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
           <p className="well-surface mt-2.5 rounded border border-[var(--border-hairline)] px-3 py-2 text-xs text-[var(--ink-muted)]">
             요청을 보내 Service가 어떤 Pod에 연결하는지 확인하세요.
           </p>
+        )}
+
+        {applyCommand && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-[#7ca4cc]/35 bg-[#7ca4cc]/10 px-3 py-1.5 text-xs">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="font-mono-tech truncate text-[var(--ink-blue-soft)]">
+                로컬 적용: <code>{applyCommand}</code>
+              </div>
+              {hasArgoApp && (
+                <div className="text-[11px] text-[var(--ink-secondary)]">
+                  Argo CD Application이 포함되어 있습니다. 미설치 상태라면 <code>./lab/scripts/gitops-up.sh</code>를 먼저 실행하세요.
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(applyCommand)}
+                className="cursor-pointer rounded border border-[#7ca4cc]/40 px-2 py-0.5 text-[11px] font-medium text-[var(--ink-blue-soft)] hover:bg-[#7ca4cc]/20"
+              >
+                명령 복사
+              </button>
+              <button
+                type="button"
+                onClick={() => setDownloadedFile(null)}
+                aria-label="로컬 적용 안내 닫기"
+                className="cursor-pointer p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         )}
       </section>
 

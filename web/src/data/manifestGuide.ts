@@ -1,11 +1,11 @@
 import type { ResourceKind } from '../types/topology'
-import { LAB_EXAMPLE_GIT_REPO, LAB_KUBECTL, LAB_PROD } from './localLab'
+import { LAB_KUBECTL, LAB_LOCAL_GIT_IN_CLUSTER, LAB_PROD } from './localLab.ts'
 import {
   WEB_DB_CLAIM,
   WEB_DB_SECRET,
   WEB_DB_STATEFULSET,
   WEB_SERVICE_SCENARIO_ID,
-} from './webServiceScenario'
+} from './webServiceScenario.ts'
 
 export type ManifestLayer = 'workload' | 'network' | 'config' | 'gitops'
 
@@ -158,7 +158,7 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
       '노드 장애가 나거나 IP가 바뀔 때 컨테이너 간 사이드카 공유나 헬스체크 기반 트래픽 격리를 표준화할 수 없습니다.',
     keyTakeaway:
       '교체가 필요한 앱은 Deployment나 StatefulSet의 spec.template에 Pod를 정의합니다. 단독 Pod를 삭제하면 워크로드 컨트롤러가 대신 만들어 주지 않습니다.',
-    controls: ['Container Runtime (web:8080)'],
+    controls: ['Container Runtime (web:80)'],
     controlledBy: ['ReplicaSet 또는 StatefulSet 등 소유 컨트롤러'],
     relatedScenarioId: 'pod-self-heal',
     nestingLayers: [
@@ -176,7 +176,7 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
       },
       {
         label: 'readinessProbe',
-        sublabel: '트래픽 유입 허용 기준 (/healthz)',
+        sublabel: '트래픽 유입 허용 기준 (/health)',
         accent: '#b3a188',
         annotationId: 'pod-probe',
       },
@@ -189,7 +189,7 @@ export const MANIFEST_GUIDE_ITEMS: ManifestGuideItem[] = [
         accent: '#6ca88e',
       },
       {
-        fromField: 'readinessProbe (/healthz:8080)',
+        fromField: 'readinessProbe (/health:80)',
         toTarget: 'Service EndpointSlice',
         mechanism: 'Pod 준비 상태가 트래픽 대상에 반영됨',
         accent: '#7ca4cc',
@@ -205,19 +205,19 @@ metadata:
 spec:
   containers:
     - name: web
-      image: ghcr.io/demo/web-echo:v1.4.2
+      image: traefik/whoami:v1.10
       ports:
-        - containerPort: 8080
+        - containerPort: 80
       resources:
         requests:
-          cpu: 100m
-          memory: 128Mi
+          cpu: 20m
+          memory: 16Mi
         limits:
-          memory: 256Mi
+          memory: 64Mi
       readinessProbe:
         httpGet:
-          path: /healthz
-          port: 8080
+          path: /health
+          port: 80
         periodSeconds: 3`,
     annotations: [
       {
@@ -275,7 +275,7 @@ spec:
         label: '준비 상태 프로브',
         category: '안정성',
         required: false,
-        what: 'kubelet이 /healthz의 HTTP 응답을 확인합니다. periodSeconds는 검사 간격의 기준이며, HTTP 200~399는 성공입니다.',
+        what: 'kubelet이 /health의 HTTP 응답을 확인합니다. periodSeconds는 검사 간격의 기준이며, HTTP 200~399는 성공입니다.',
         why: '프로브가 연속 실패 기준에 도달하면 Pod가 NotReady가 되고 보통 Service 트래픽 대상에서 빠집니다. readiness 실패 자체는 컨테이너를 재시작하지 않습니다.',
       },
     ],
@@ -354,7 +354,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v1.4.2`,
+          image: traefik/whoami:v1.10`,
     annotations: [
       {
         id: 'rs-kind',
@@ -446,7 +446,7 @@ spec:
       },
       {
         label: 'spec.template (Pod Blueprint)',
-        sublabel: '이미지 버전(v1.4.2) · envFrom ConfigMap',
+        sublabel: '이미지 버전(v1.10) · envFrom ConfigMap',
         accent: '#6ca88e',
         annotationId: 'dep-template',
       },
@@ -494,14 +494,14 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v1.4.2
+          image: traefik/whoami:v1.10
           envFrom:
             - configMapRef:
                 name: demo-web-config
           readinessProbe:
             httpGet:
-              path: /healthz
-              port: 8080`,
+              path: /health
+              port: 80`,
     annotations: [
       {
         id: 'dep-meta',
@@ -593,7 +593,7 @@ spec:
         annotationId: 'svc-selector',
       },
       {
-        label: 'spec.ports (80 -> 8080)',
+        label: 'spec.ports (80 -> 80)',
         sublabel: 'Service 포트와 앱 리슨 포트 연결',
         accent: '#b3a188',
         annotationId: 'svc-ports',
@@ -625,7 +625,7 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 8080`,
+      targetPort: 80`,
     annotations: [
       {
         id: 'svc-meta',
@@ -666,10 +666,10 @@ spec:
         startLine: 10,
         endLine: 13,
         fieldPath: 'spec.ports',
-        label: '포트 매핑 (80 → 8080)',
+        label: '포트 매핑 (80 → 80)',
         category: '연결 고리',
         required: true,
-        what: '클라이언트가 호출하는 Service 포트(80)를 실제 Pod 컨테이너가 리슨 중인 포트(8080)로 전달합니다.',
+        what: '클라이언트가 호출하는 Service 포트(80)를 실제 Pod 컨테이너가 리슨 중인 포트(80)로 전달합니다.',
         why: '컨테이너 내부 포트가 앱마다 달라도 호출 측(Ingress 등)은 표준 80 포트로 통일할 수 있습니다.',
       },
     ],
@@ -882,7 +882,7 @@ spec:
         accent: '#b3a188',
       },
       {
-        fromField: 'data (UPSTREAM_PORT 등)',
+        fromField: 'data (WHOAMI_PORT_NUMBER 등)',
         toTarget: 'Container 프로세스 env',
         mechanism: 'OS 환경변수 또는 /etc/config 파일',
         accent: '#7ca4cc',
@@ -894,12 +894,12 @@ metadata:
   name: demo-web-config
   namespace: demo-prod
 data:
-  UPSTREAM_PORT: "8080"
+  WHOAMI_PORT_NUMBER: "80"
   LOG_LEVEL: "info"
   APP_ENV: "production"
   FEATURE_FLAGS: |
     canary=false
-    health_endpoint=/healthz`,
+    health_endpoint=/health`,
     annotations: [
       {
         id: 'cfg-meta',
@@ -1202,8 +1202,8 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: ${LAB_EXAMPLE_GIT_REPO}
-    targetRevision: HEAD
+    repoURL: ${LAB_LOCAL_GIT_IN_CLUSTER}
+    targetRevision: main
     path: lab/gitops/overlays/prod
   destination:
     server: https://kubernetes.default.svc

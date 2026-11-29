@@ -1,5 +1,5 @@
 import * as yaml from 'js-yaml'
-import { LAB_EXAMPLE_GIT_REPO } from '../data/localLab.ts'
+import { LAB_LOCAL_GIT_IN_CLUSTER } from '../data/localLab.ts'
 import type { ApplicationUpstream, ClusterEdge, ClusterNode, ResourceHealth } from '../types/topology'
 import { traceHttpRequest, type CurlTraceResult } from './requestTrace.ts'
 
@@ -332,7 +332,7 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 8080`,
+      targetPort: 80`,
       }
     }
 
@@ -363,13 +363,17 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v1.4.2
+          image: traefik/whoami:v1.10
           ports:
-            - containerPort: 8080
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
           readinessProbe:
             httpGet:
-              path: /healthz
-              port: 8080
+              path: /health
+              port: 80
             periodSeconds: 3`,
       }
     }
@@ -444,9 +448,8 @@ metadata:
   name: ${name}
   namespace: demo-prod
 data:
-  UPSTREAM_PORT: "8080"
-  LOG_LEVEL: "info"
-  APP_ENV: "production"`,
+  WHOAMI_PORT_NUMBER: "80"
+  WHOAMI_NAME: "demo-web"`,
       }
     }
 
@@ -490,13 +493,13 @@ metadata:
 spec:
   containers:
     - name: web
-      image: ghcr.io/demo/web-echo:v1.4.2
+      image: traefik/whoami:v1.10
       ports:
-        - containerPort: 8080
+        - containerPort: 80
       readinessProbe:
         httpGet:
-          path: /healthz
-          port: 8080`,
+          path: /health
+          port: 80`,
       }
     }
 
@@ -513,8 +516,8 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: ${LAB_EXAMPLE_GIT_REPO}
-    targetRevision: HEAD
+    repoURL: ${LAB_LOCAL_GIT_IN_CLUSTER}
+    targetRevision: main
     path: lab/gitops/overlays/prod
   destination:
     server: https://kubernetes.default.svc
@@ -595,16 +598,20 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v1.4.2
+          image: traefik/whoami:v1.10
           ports:
-            - containerPort: 8080
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
           envFrom:
             - configMapRef:
                 name: demo-web-config
           readinessProbe:
             httpGet:
-              path: /healthz
-              port: 8080`,
+              path: /health
+              port: 80`,
       },
       {
         id: 'tpl-hpa',
@@ -661,7 +668,7 @@ spec:
     app: demo-web-stable
   ports:
     - port: 80
-      targetPort: 8080`,
+      targetPort: 80`,
     },
     {
       id: 'tpl-svc-canary',
@@ -676,7 +683,7 @@ spec:
     app: demo-web-canary
   ports:
     - port: 80
-      targetPort: 8080`,
+      targetPort: 80`,
     },
     {
       id: 'tpl-dep-stable',
@@ -697,9 +704,9 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v1.4.2
+          image: traefik/whoami:v1.10
           ports:
-            - containerPort: 8080`,
+            - containerPort: 80`,
     },
     {
       id: 'tpl-dep-canary',
@@ -720,9 +727,9 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/demo/web-echo:v2.0.0-rc1
+          image: traefik/whoami:v1.11.0
           ports:
-            - containerPort: 8080`,
+            - containerPort: 80`,
     },
     {
       id: 'tpl-argo',
@@ -902,7 +909,8 @@ export function reconcileCluster(
   const brokenConfigMaps = new Set<string>()
   entriesByKind.configmap.forEach((entry, idx) => {
     const data = asRecord(entry.parsed.doc.data)
-    const portRaw = data.UPSTREAM_PORT
+    const portKey = data.WHOAMI_PORT_NUMBER !== undefined ? 'WHOAMI_PORT_NUMBER' : 'UPSTREAM_PORT'
+    const portRaw = data[portKey]
     const brokenPort =
       portRaw !== undefined && !/^\d+$/.test(String(portRaw).trim())
     if (brokenPort) brokenConfigMaps.add(`${entry.parsed.namespace}/${entry.parsed.name}`)
@@ -918,7 +926,7 @@ export function reconcileCluster(
         id: `diag-cfg-${entry.manifest.id}`,
         severity: 'error',
         nodeId: entry.nodeId,
-        message: `ConfigMap ${entry.parsed.name}: UPSTREAM_PORT="${String(portRaw)}" 값이 숫자가 아닙니다 (CrashLoop 유발).`,
+        message: `ConfigMap ${entry.parsed.name}: ${portKey}="${String(portRaw)}" 값이 숫자가 아닙니다 (CrashLoop 유발).`,
       })
     }
 
@@ -936,7 +944,7 @@ export function reconcileCluster(
           ? `PORT="${String(portRaw)}"`
           : `${Object.keys(data).length} keys`,
       summary: brokenPort
-        ? `잘못된 UPSTREAM_PORT("${String(portRaw)}") 값 때문에 마운트한 Pod가 CrashLoop에 빠집니다.`
+        ? `잘못된 ${portKey}("${String(portRaw)}") 값 때문에 마운트한 Pod가 CrashLoop에 빠집니다.`
         : '환경 변수 및 설정 값을 보관하는 ConfigMap입니다.',
       yaml: entry.manifest.yaml,
     })
@@ -1131,7 +1139,7 @@ export function reconcileCluster(
     const imageTag = imageFull.includes(':') ? imageFull.split(':').pop() || 'latest' : 'latest'
 
     const probe = asRecord(container0.readinessProbe)
-    const probePath = String(asRecord(probe.httpGet).path ?? '/healthz')
+    const probePath = String(asRecord(probe.httpGet).path ?? '/health')
     const probeFails = /fail|error|500|bad/i.test(probePath) || /broken|bad|fail/i.test(imageTag)
 
     const { blocked, broken } = checkPodReferences(entry, templateSpec)
@@ -1889,7 +1897,7 @@ export function wireResourcesInYaml(
     const tplSpec = asRecord(tpl.spec)
     const containers = Array.isArray(tplSpec.containers) && tplSpec.containers.length > 0
       ? [...tplSpec.containers]
-      : [{ name: 'web', image: 'ghcr.io/demo/web-echo:v1.4.2' }]
+      : [{ name: 'web', image: 'traefik/whoami:v1.10' }]
     const c0 = asRecord(containers[0])
     const envFrom = Array.isArray(c0.envFrom) ? [...c0.envFrom] : []
     const ref = cfg.kind === 'secret' ? 'secretRef' : 'configMapRef'
@@ -1957,5 +1965,30 @@ export function simulateCurlRequest(
 }
 
 export function exportMultiDocumentYaml(manifests: ManagedManifest[]): string {
-  return manifests.map((m) => m.yaml.trim()).filter(Boolean).join('\n---\n')
+  const docs = manifests.map((m) => m.yaml.trim()).filter(Boolean)
+  if (docs.length === 0) return ''
+
+  const declaredNamespaces = new Set<string>()
+  const referencedNamespaces = new Set<string>()
+  for (const m of manifests) {
+    try {
+      const loaded = yaml.load(m.yaml) as K8sDoc | null
+      if (!loaded || typeof loaded !== 'object') continue
+      const kind = typeof loaded.kind === 'string' ? loaded.kind.trim() : ''
+      const name = typeof loaded.metadata?.name === 'string' ? loaded.metadata.name.trim() : ''
+      const ns = typeof loaded.metadata?.namespace === 'string' ? loaded.metadata.namespace.trim() : ''
+      if (kind === 'Namespace' && name) declaredNamespaces.add(name)
+      else if (ns && ns !== 'default' && ns !== 'argocd' && ns !== 'kube-system') {
+        referencedNamespaces.add(ns)
+      }
+    } catch {
+      // Ignore malformed YAML documents during namespace pre-declaration.
+    }
+  }
+
+  const namespaceDocs = [...referencedNamespaces]
+    .filter((ns) => !declaredNamespaces.has(ns))
+    .map((ns) => `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${ns}`)
+
+  return [...namespaceDocs, ...docs].join('\n---\n')
 }

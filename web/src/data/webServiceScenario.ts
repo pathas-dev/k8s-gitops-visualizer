@@ -1,6 +1,6 @@
 import { reconcileCluster, type ManagedManifest } from '../engine/k8sReconciler.ts'
 import type { ClusterNode, Scenario, ScenarioStep } from '../types/topology'
-import { LAB_PROD } from './localLab.ts'
+import { LAB_KUBECTL, LAB_PROD, LAB_WEB_API_REQUEST } from './localLab.ts'
 
 export const WEB_SERVICE_SCENARIO_ID = 'web-service'
 
@@ -265,22 +265,25 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       id: 'prepare',
       title: '설정, 자격 증명, 스토리지 준비',
       description: 'ConfigMap은 초기 SQL과 프런트엔드 파일을 제공합니다. Secret에는 DB와 API의 실습용 자격 증명을 넣고, PVC에서 DB 저장 공간 1Gi를 요청합니다.',
-      highlightNote: '이 재생에서는 PVC가 이미 Bound입니다. k3d 실습의 기본 local-path StorageClass는 WaitForFirstConsumer를 사용해 PVC를 쓰는 Pod가 배치될 때 볼륨을 준비합니다.',
-      command: 'kubectl -n demo-prod get configmap,secret,pvc',
+      highlightNote: '이 재생에서는 PVC가 이미 Bound입니다. k3d의 기본 local-path StorageClass는 WaitForFirstConsumer를 쓰므로, 로컬에서는 다음 단계(db-0 생성)에서 PVC가 Bound됩니다.',
+      labSection: 'web-stack',
+      command: `${LAB_KUBECTL} create namespace demo-prod --dry-run=client -o yaml | ${LAB_KUBECTL} apply -f - &&\n${LAB_KUBECTL} apply -f lab/gitops/experiments/web-stack/01-foundation.yaml &&\n${LAB_PROD} get configmap,secret,pvc`,
       eventLog: ['10:00:00 secret/db-auth created', '10:00:01 configmap/web-content created', '10:00:02 persistentvolumeclaim/db-data Bound'],
     }),
     buildStep(database, {
       id: 'database',
       title: 'PostgreSQL 기동',
       description: 'StatefulSet이 db-0을 만들고 db-data PVC를 마운트합니다. Headless Service db는 db-0의 DNS 이름을 제공하고, ClusterIP Service db-client는 백엔드가 접속할 고정 주소를 제공합니다.',
-      command: 'kubectl -n demo-prod get statefulset/db pod/db-0 service/db service/db-client pvc/db-data',
+      labSection: 'web-stack',
+      command: `${LAB_KUBECTL} apply -f lab/gitops/experiments/web-stack/02-database.yaml &&\n${LAB_PROD} rollout status statefulset/db --timeout=180s &&\n${LAB_PROD} get statefulset/db,pod/db-0,svc/db,svc/db-client,pvc/db-data`,
       eventLog: ['10:00:11 statefulset/db created pod/db-0', '10:00:13 pod/db-0: mounted db-data', '10:00:20 pod/db-0: PostgreSQL Ready'],
     }),
     buildStep(application, {
       id: 'application',
       title: '백엔드 API와 프런트엔드 기동',
       description: 'PostgREST 백엔드는 Secret의 비밀번호로 db-client:5432에 접속해 상품 API를 제공합니다. 프런트엔드는 HTML을 서빙하고 브라우저에서 같은 호스트의 /api/items를 요청합니다.',
-      command: 'kubectl -n demo-prod get deploy/backend deploy/frontend service/backend service/frontend',
+      labSection: 'web-stack',
+      command: `${LAB_KUBECTL} apply -f lab/gitops/experiments/web-stack/03-application.yaml &&\n${LAB_PROD} rollout status deployment/backend deployment/frontend --timeout=120s &&\n${LAB_PROD} get deploy/backend,deploy/frontend,svc/backend,svc/frontend`,
       eventLog: ['10:00:31 deployment/backend Available', '10:00:34 deployment/frontend Available', '10:00:35 service/backend: GET /items returns PostgreSQL rows'],
     }),
     buildStep(complete, {
@@ -289,7 +292,7 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       title: 'Nginx로 웹과 API 공개',
       description: 'Ingress가 web.localhost 요청을 Nginx로 보냅니다. Nginx는 /를 프런트엔드에 전달하고, /api/items는 /items로 바꿔 백엔드에 전달합니다.',
       labSection: 'web-stack',
-      command: `curl -fsS --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
+      command: `${LAB_KUBECTL} apply -f lab/gitops/experiments/web-stack/04-edge.yaml &&\n${LAB_PROD} rollout status deployment/nginx --timeout=120s &&\n${LAB_WEB_API_REQUEST}`,
       eventLog: ['10:00:45 ingress/web: web.localhost → service/nginx:80', '10:00:46 nginx: GET / → frontend:80', '10:00:47 nginx: GET /api/items → backend:3000/items → db-client:5432 · HTTP 200'],
     }),
     buildStep(complete, {
@@ -298,7 +301,7 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       title: 'DB Pod 교체 중 요청 흐름',
       description: 'db-0을 지우면 StatefulSet이 같은 이름의 Pod를 다시 만듭니다. 이 재생에서는 DB 장애가 readiness 실패 기준을 넘겨 backend EndpointSlice의 Ready 대상이 0개가 됩니다. 프런트엔드 HTML은 계속 제공됩니다.',
       labSection: 'web-stack',
-      command: `${LAB_PROD} delete pod db-0`,
+      command: `${LAB_PROD} delete pod db-0 --wait=false &&\n${LAB_PROD} get pods,endpointslice -l kubernetes.io/service-name=backend`,
       eventLog: ['10:01:00 pod/db-0 terminating', '10:01:01 service/db: 0 Ready endpoints', '10:01:02 backend readiness probe failed · GET / still available'],
     }, 'restarting'),
     buildStep(complete, {
@@ -307,7 +310,7 @@ export const WEB_SERVICE_SCENARIO: Scenario = {
       title: '같은 볼륨으로 DB와 API 복구',
       description: '새 db-0이 기존 db-data PVC를 마운트하고 PostgreSQL을 시작합니다. 백엔드가 db-client로 재연결하고 readiness 검사를 통과하면 API에서 기존 상품을 다시 조회할 수 있습니다.',
       labSection: 'web-stack',
-      command: `curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --resolve ${origin}:80:127.0.0.1 http://${origin}/api/items`,
+      command: `${LAB_PROD} rollout status statefulset/db --timeout=180s &&\n${LAB_PROD} rollout status deployment/backend --timeout=120s &&\n${LAB_WEB_API_REQUEST}`,
       eventLog: ['10:01:09 statefulset/db recreated pod/db-0', '10:01:11 pod/db-0: mounted existing claim db-data', '10:01:15 GET /api/items · HTTP 200 (existing rows)'],
     }, 'recovered'),
   ],

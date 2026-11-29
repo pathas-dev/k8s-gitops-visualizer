@@ -6,9 +6,9 @@ metadata:
 spec:
   project: default
   source:
-    # GitHub 또는 로컬 Gitea 저장소 URL로 변경한 뒤 적용하세요.
-    repoURL: https://example.com/team/gitops.git
-    targetRevision: HEAD
+    # 기본값은 k3d 클러스터 내부 로컬 Git 서버입니다. GitHub를 쓰려면 본인 저장소 URL로 바꾸세요.
+    repoURL: http://git-server.local-git.svc.cluster.local/git/demo-gitops.git
+    targetRevision: main
     path: lab/gitops/overlays/prod
   destination:
     server: https://kubernetes.default.svc

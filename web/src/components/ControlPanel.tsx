@@ -312,6 +312,12 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
           {currentStep.description}
         </p>
 
+        {currentStep.highlightNote && (
+          <p className="mt-2 rounded border border-[#7ca4cc]/30 bg-[#7ca4cc]/8 px-2.5 py-1.5 text-xs leading-relaxed text-[var(--ink-blue-soft)]">
+            {currentStep.highlightNote}
+          </p>
+        )}
+
         {currentStep.command && (
           <div className="mt-2.5">
             {labSection && (
@@ -321,9 +327,9 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
             )}
             <TerminalCommand
               key={currentStep.id}
-              label={labSection ? '로컬 실습' : activeScenario.category === 'Live' ? '스냅샷 명령' : '재생용 명령 예시'}
+              label={labSection ? '로컬 실습 명령' : activeScenario.category === 'Live' ? '스냅샷 명령' : '터미널 실습 명령'}
               command={currentStep.command}
-              copyable={Boolean(labSection) || activeScenario.category === 'Live'}
+              copyable
             />
           </div>
         )}

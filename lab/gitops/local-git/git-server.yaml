@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: local-git
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: git-repo-data
+  namespace: local-git
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git-server
+  namespace: local-git
+  labels:
+    app: git-server
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: git-server
+  template:
+    metadata:
+      labels:
+        app: git-server
+    spec:
+      containers:
+        - name: git-http
+          image: alpine:3.21
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              apk add --no-cache apache2 git git-daemon
+              GIT_BACKEND="$(find /usr/libexec/git-core /usr/lib/git-core -name git-http-backend 2>/dev/null | head -n 1)"
+              test -n "$GIT_BACKEND"
+              GIT_CORE_DIR="$(dirname "$GIT_BACKEND")"
+
+              mkdir -p /var/www/git /run/apache2
+              git config --system --add safe.directory '*'
+              if [ ! -d /var/www/git/demo-gitops.git ]; then
+                git init --bare -b main /var/www/git/demo-gitops.git
+              fi
+              git --git-dir=/var/www/git/demo-gitops.git config http.receivepack true
+              chown -R apache:apache /var/www/git
+
+              sed -i \
+                -e 's|^[[:space:]]*#LoadModule alias_module|LoadModule alias_module|' \
+                -e 's|^[[:space:]]*#LoadModule cgi_module|LoadModule cgi_module|' \
+                -e 's|^[[:space:]]*#LoadModule cgid_module|LoadModule cgid_module|' \
+                -e 's|^[[:space:]]*#LoadModule env_module|LoadModule env_module|' \
+                /etc/apache2/httpd.conf
+
+              cat > /etc/apache2/conf.d/git-http.conf <<EOF
+              ServerName git-server.local-git.svc.cluster.local
+              SetEnv GIT_PROJECT_ROOT /var/www/git
+              SetEnv GIT_HTTP_EXPORT_ALL 1
+              ScriptAlias /git/ ${GIT_BACKEND}/
+              <Directory "${GIT_CORE_DIR}">
+                Options +ExecCGI -MultiViews +SymLinksIfOwnerMatch
+                Require all granted
+              </Directory>
+              <Directory "/var/www/git">
+                Options FollowSymLinks
+                Require all granted
+              </Directory>
+              EOF
+
+              httpd -t
+              exec httpd -DFOREGROUND
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /git/demo-gitops.git/info/refs?service=git-upload-pack
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: git-data
+              mountPath: /var/www/git
+      volumes:
+        - name: git-data
+          persistentVolumeClaim:
+            claimName: git-repo-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-server
+  namespace: local-git
+  labels:
+    app: git-server
+spec:
+  type: NodePort
+  selector:
+    app: git-server
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

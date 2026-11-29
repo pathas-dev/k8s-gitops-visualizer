@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-web-config
+  namespace: demo-prod
+data:
+  WHOAMI_PORT_NUMBER: "invalid"
+  WHOAMI_NAME: "demo-web"

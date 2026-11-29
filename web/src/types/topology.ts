@@ -66,7 +66,7 @@ export interface ScenarioStep {
   id: string
   title: string
   command?: string
-  labSection?: 'kubernetes' | 'preview' | 'gitops' | 'image-rollout' | 'web-stack'
+  labSection?: 'kubernetes' | 'preview' | 'gitops' | 'image-rollout' | 'config-fault' | 'hpa' | 'canary' | 'web-stack'
   description: string
   gitOpsStatus?: 'Synced' | 'OutOfSync' | 'Progressing' | 'Degraded'
   highlightNote?: string
