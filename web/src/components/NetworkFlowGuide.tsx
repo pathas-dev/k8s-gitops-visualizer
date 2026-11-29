@@ -22,7 +22,7 @@ const FLOWS = [
   {
     id: 'internal',
     title: 'Pod → 내부 Service',
-    detail: '같은 네임스페이스에서는 짧은 Service 이름을 사용할 수 있습니다. DNS가 ClusterIP를 돌려주면 Service 데이터 플레인이 EndpointSlice에 기록된 IP·포트·Ready 상태를 바탕으로 Pod에 연결합니다.',
+    detail: 'Docker Compose 내부 네트워크에서 컨테이너 서비스명으로 부르듯, 같은 네임스페이스에서는 짧은 Service 이름(demo-web-svc, backend:3000)으로 통신합니다. DNS가 ClusterIP를 돌려주면 Service 데이터 플레인이 EndpointSlice에 기록된 IP·포트·Ready 상태를 바탕으로 Pod에 연결합니다.',
     hops: [
       { label: '클라이언트 Pod', value: 'demo-prod' },
       { label: '클러스터 DNS', value: 'demo-web-svc' },
@@ -36,7 +36,7 @@ const FLOWS = [
   {
     id: 'web-api',
     title: '웹 API → DB',
-    detail: 'Nginx가 /api/items를 /items로 바꿔 백엔드 Service에 전달합니다. DB 장애로 PostgREST가 readiness 실패 기준에 도달하면 backend EndpointSlice의 Ready 대상이 사라집니다. 프런트엔드의 EndpointSlice는 독립적으로 유지됩니다.',
+    detail: '브라우저(프런트 JS)는 클러스터 밖에서 실행되므로 내부 Service 주소를 직접 호출하지 못하고 같은 호스트의 /api/items 경로로 요청합니다. 클러스터 안의 Nginx가 /api/items를 /items로 바꿔 내부 Service(backend:3000)로 전달합니다. DB 장애로 PostgREST가 readiness 실패 기준에 도달하면 backend EndpointSlice의 Ready 대상이 사라집니다.',
     hops: [
       { label: 'Nginx', value: '/api/items → /items' },
       { label: 'API Service', value: 'backend:3000' },
@@ -110,6 +110,20 @@ export function NetworkFlowGuide() {
           ))}
         </ol>
         <p className="max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">{flow.detail}</p>
+        <div className="mt-3 grid gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3 text-xs leading-relaxed sm:grid-cols-2">
+          <div>
+            <div className="font-semibold text-[var(--ink-primary)]">클러스터 밖 (브라우저 · curl)</div>
+            <p className="mt-0.5 text-[var(--ink-secondary)]">
+              <code>backend:3000</code> 같은 내부 Service DNS에 직접 접속할 수 없습니다. <code>http://web.localhost/api/items</code>처럼 외부 도메인·경로로 보내 Ingress와 프록시를 거칩니다.
+            </p>
+          </div>
+          <div>
+            <div className="font-semibold text-[var(--ink-primary)]">클러스터 안 (Nginx · 백엔드 · SSR Pod)</div>
+            <p className="mt-0.5 text-[var(--ink-secondary)]">
+              Docker 네트워크처럼 같은 네임스페이스의 Service 이름(<code>http://backend:3000</code>, <code>db-client:5432</code>)을 호스트명으로 써서 Pod IP 변경과 무관하게 통신합니다.
+            </p>
+          </div>
+        </div>
         <details className="mt-3 text-xs text-[var(--ink-secondary)]">
           <summary className="w-fit cursor-pointer rounded text-[var(--ink-green-soft)]">demo-prod 실습 명령</summary>
           <p className="mt-2 leading-relaxed">{flow.prerequisite}</p>

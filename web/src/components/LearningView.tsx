@@ -72,6 +72,21 @@ const QUESTIONS = [
     correct: 'Git의 4개',
     why: 'Argo CD가 Deployment 설정을 Git의 4개로 되돌리면, Kubernetes(ReplicaSet)가 실제 Pod 수를 4개로 맞춥니다.',
   },
+  {
+    text: 'CI가 새 도커 이미지를 Harbor(레지스트리)에 푸시했을 때, 기본 설정의 Argo CD가 클러스터에 반영하려면 무엇이 바뀌어야 할까요?',
+    options: ['Harbor에 새 이미지가 올라오기만 하면 됨', 'Git 매니페스트의 이미지 태그가 변경·커밋되어야 함'],
+    correct: 'Git 매니페스트의 이미지 태그가 변경·커밋되어야 함',
+    why: 'Argo CD는 레지스트리가 아니라 Git 저장소의 선언(YAML·Kustomize·Helm)을 감시합니다. CI로 이미지를 푸시한 뒤 Git의 이미지 태그를 갱신해야 Argo CD가 변경분을 동기화합니다.',
+  },
+  {
+    text: '외부 도메인 요청을 내부 Service로 라우팅할 때, Ingress YAML과 Ingress Controller(Traefik/NGINX)의 역할 차이는 무엇일까요?',
+    options: [
+      'Ingress는 라우팅 규칙(YAML), Ingress Controller가 실제 트래픽을 전달하는 실행체',
+      'Ingress가 직접 웹 서버로 실행되고 Controller는 Git만 감시',
+    ],
+    correct: 'Ingress는 라우팅 규칙(YAML), Ingress Controller가 실제 트래픽을 전달하는 실행체',
+    why: 'Ingress 리소스만 만들어서는 트래픽이 흐르지 않습니다. 클러스터 안에서 실행 중인 Ingress Controller(k3d의 Traefik 등)가 Ingress 규칙을 읽어 실제 프록시·라우팅을 처리합니다.',
+  },
 ]
 
 const STARTER = buildStarterTemplate('basic-web')
@@ -193,6 +208,29 @@ export function LearningView({ active }: { active: boolean }) {
             onChangePlatform={handlePlatform}
             onChangeWorkspace={handleWorkspace}
           />
+          <details className="mt-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] px-3.5 py-2.5 text-xs text-[var(--ink-secondary)] sm:px-4">
+            <summary className="cursor-pointer py-1 font-semibold text-[var(--ink-primary)]">
+              배경 지식 연결하기: Docker Compose · CI/CD · GitOps · Rancher 역할 한눈에 보기
+            </summary>
+            <div className="mt-2.5 space-y-2 leading-relaxed">
+              <div className="font-mono-tech rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-[11.5px] text-[var(--ink-blue-soft)]">
+                Dockerfile / BuildKit 빌드 → Docker Hub · Harbor 푸시 → Git 매니페스트 태그 갱신 → Argo CD Pull 동기화 → K8s 클러스터
+              </div>
+              <p>
+                <strong>Compose vs. K8s:</strong> <code>docker-compose.yml</code>은 내 PC 개발 실행에 편리하고, Kubernetes YAML과 GitOps는 여러 노드에서의 자동 복구(Self-Heal)·무중단 배포·Git 이력 추적을 위해 역할을 나누어 씁니다.
+              </p>
+              <p>
+                <strong>Argo CD vs. Rancher:</strong> Argo CD가 <strong>앱 배포 자동화</strong>를 담당한다면, Rancher는 여러 K8s 클러스터를 한곳에서 생성·보안·모니터링하는 <strong>클러스터 통합 관리 도구</strong>입니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveView('guide')}
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[var(--ink-blue-soft)] underline underline-offset-4"
+              >
+                리소스 가이드에서 상세 비교 보기 <ArrowRight aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          </details>
         </header>
 
         <ol aria-label="학습 순서" className="mb-7 grid grid-cols-2 divide-x divide-y divide-[var(--border-hairline)] overflow-hidden rounded-lg border border-[var(--border-hairline)] sm:grid-cols-6 sm:divide-y-0">
@@ -264,9 +302,17 @@ export function LearningView({ active }: { active: boolean }) {
               </div>
               <details className="mt-4 border-t border-[var(--border-hairline)] pt-2 text-sm text-[var(--ink-secondary)]">
                 <summary className="min-h-10 cursor-pointer py-2 font-medium text-[var(--ink-primary)]">개념 요약: 이미지 · 컨테이너 · Pod · Service · Ingress</summary>
-                <p className="max-w-[68ch] leading-relaxed">
-                  <strong>이미지</strong>(<code>traefik/whoami:v1.10</code>)는 실행 파일 묶음이고, <strong>Pod</strong>는 그 컨테이너를 감싸 고유 IP를 주는 실행 단위입니다. Pod는 언제든 교체되며 IP가 바뀌기 때문에 <strong>Service</strong>가 고정 이름을 제공하고, <strong>Ingress</strong>가 <code>prod.localhost</code> 같은 외부 도메인 요청을 Service로 넘겨줍니다.
-                </p>
+                <div className="max-w-[68ch] space-y-2 leading-relaxed">
+                  <p>
+                    <strong>이미지</strong>(<code>traefik/whoami:v1.10</code>)는 실행 파일 묶음이고, <strong>Pod</strong>는 그 컨테이너를 감싸 고유 IP를 주는 실행 단위입니다. Pod는 언제든 교체되며 IP가 바뀌기 때문에 <strong>Service</strong>가 고정 이름을 제공하고, <strong>Ingress</strong>가 <code>prod.localhost</code> 같은 외부 도메인 요청을 Service로 넘겨줍니다.
+                  </p>
+                  <p className="text-xs sm:text-[13px]">
+                    <strong>Docker 네트워크 vs. Service &amp; 브라우저 호출 주소:</strong> Compose의 컨테이너 이름 통신처럼 클러스터 안에서는 Service 이름(<code>demo-web-svc</code>, <code>backend:3000</code>)으로 통신합니다. 단, 사용자 브라우저(프런트 JS)는 클러스터 밖에 있어 내부 Service 주소를 직접 부르지 못하고 외부 도메인 경로(<code>/api/items</code>)로 보내면 Ingress/프록시가 내부 Service로 전달합니다.
+                  </p>
+                  <p className="text-xs sm:text-[13px]">
+                    <strong>Ingress YAML vs. Ingress Controller(Traefik / NGINX):</strong> <code>Ingress</code>는 도메인·경로 라우팅 <strong>규칙표(YAML)</strong>이고, 그 규칙을 읽어 실제 외부 트래픽을 전달하는 실행 프로그램(Pod)이 <strong>Ingress Controller</strong>(k3d는 <code>Traefik</code> 내장, 실무에선 <code>NGINX Ingress Controller</code>도 흔함)입니다. 컨트롤러가 문지기 프록시 역할을 하므로 단순 라우팅만이라면 별도 Nginx Pod를 또 띄우지 않아도 됩니다.
+                  </p>
+                </div>
               </details>
             </>
           )}
@@ -291,38 +337,53 @@ export function LearningView({ active }: { active: boolean }) {
           )}
 
           {step === 3 && (
-            <form
-              className="mt-4 flex flex-wrap items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (replicaInput === '3') setAppliedReplicas(3)
-              }}
-            >
-              <div className="font-mono-tech rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-sm">
-                <div className="text-[var(--ink-secondary)]">kind: Deployment</div>
-                <div className="text-[var(--ink-secondary)]">spec:</div>
-                <label className="ml-4 inline-flex items-center gap-2 text-[var(--yaml-key)]">
-                  replicas:
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={replicaInput}
-                    onChange={(event) => setReplicaInput(event.target.value)}
-                    className="min-h-11 w-12 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-center text-[var(--yaml-number)]"
-                  />
-                </label>
-              </div>
-              <button type="submit" className={PRIMARY} disabled={replicaInput !== '3' || appliedReplicas === 3}>
-                YAML 적용 (3으로 변경)
-              </button>
-            </form>
+            <>
+              <form
+                className="mt-4 flex flex-wrap items-end gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (replicaInput === '3') setAppliedReplicas(3)
+                }}
+              >
+                <div className="font-mono-tech rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] px-3 py-2 text-sm">
+                  <div className="text-[var(--ink-secondary)]">kind: Deployment</div>
+                  <div className="text-[var(--ink-secondary)]">spec:</div>
+                  <label className="ml-4 inline-flex items-center gap-2 text-[var(--yaml-key)]">
+                    replicas:
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      value={replicaInput}
+                      onChange={(event) => setReplicaInput(event.target.value)}
+                      className="min-h-11 w-12 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-center text-[var(--yaml-number)]"
+                    />
+                  </label>
+                </div>
+                <button type="submit" className={PRIMARY} disabled={replicaInput !== '3' || appliedReplicas === 3}>
+                  YAML 적용 (3으로 변경)
+                </button>
+              </form>
+              <details className="mt-4 border-t border-[var(--border-hairline)] pt-2 text-xs leading-relaxed text-[var(--ink-secondary)] sm:text-[13px]">
+                <summary className="min-h-10 cursor-pointer py-2 font-medium text-[var(--ink-primary)]">
+                  수동 YAML 적용 vs. Kustomize vs. Helm — 언제 무엇을 쓸까요?
+                </summary>
+                <div className="max-w-[68ch] space-y-1.5">
+                  <p>
+                    Git 없이 YAML 파일을 직접 수정해 <code>kubectl apply</code>로 적용하는 것이 가장 기본적인 로컬 테스트 방법입니다.
+                  </p>
+                  <p>
+                    <strong>고정 YAML vs. Kustomize vs. Helm:</strong> 순수 YAML은 값을 그대로 적는(<code>replicas: 3</code>) 가장 단순한 방식입니다. 이 실습의 <strong>Kustomize</strong>는 원본(<code>base/</code>)을 유지한 채 환경별 차이만 <code>overlays/prod/patch-replicas.yaml</code>로 덮어씁니다. <strong>Helm Chart</strong>는 <code>{'{{ .Values.replicaCount }}'}</code>처럼 변수화해 <code>values.yaml</code>로 주입하는 패키지입니다. 복잡한 멀티 환경이 아니라면 YAML이나 Kustomize만으로도 충분합니다.
+                  </p>
+                </div>
+              </details>
+            </>
           )}
 
           {step === 4 && (
             <div className="mt-5">
               <p className="mb-3 max-w-[68ch] text-sm leading-relaxed text-[var(--ink-secondary)]">
-                Git은 배포 설정의 기준(단일 진실 원천)을 저장하고, Argo CD는 Git과 실제 클러스터를 계속 비교해 다르면(OutOfSync) 자동으로 맞춥니다(Self-Heal).
+                GitOps가 Git을 단일 진실 원천으로 삼는 방법론이라면, Argo CD는 이를 K8s에서 구현한 도구입니다(마치 VCS와 Git의 관계). Argo CD는 Git과 실제 클러스터를 계속 비교해 다르면(OutOfSync) 자동으로 맞춥니다(Self-Heal).
               </p>
               <dl aria-live="polite" className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] text-sm">
                 <div className="p-3"><dt className="text-[var(--ink-secondary)]">Git의 목표</dt><dd className="mt-1 text-lg font-semibold">{gitReplicas}개</dd></div>
@@ -339,6 +400,22 @@ export function LearningView({ active }: { active: boolean }) {
                   {GIT_ACTIONS[gitStage]}
                 </button>
               )}
+              <details className="mt-4 border-t border-[var(--border-hairline)] pt-2 text-xs leading-relaxed text-[var(--ink-secondary)] sm:text-[13px]">
+                <summary className="min-h-10 cursor-pointer py-2 font-medium text-[var(--ink-primary)]">
+                  GitLab Runner(CI)와 Argo CD(CD)는 어떻게 다르고 연결되나요?
+                </summary>
+                <div className="max-w-[68ch] space-y-1.5">
+                  <p>
+                    <strong>Push CI vs. Pull CD:</strong> GitLab Runner 등 CI는 <code>Dockerfile</code>을 <code>BuildKit(docker buildx)</code>으로 빌드해 <strong>Docker Hub · Harbor</strong>에 푸시하고, <strong>클러스터 내부</strong>에서 도는 Argo CD 컨트롤러는 <strong>Git 저장소</strong>를 Pull 감시해 변경분만 클러스터에 반영합니다.
+                  </p>
+                  <p>
+                    <strong>핵심 연결 고리:</strong> 기본 Argo CD는 Harbor가 아니라 <strong>Git 매니페스트의 <code>image:</code> 태그 변경</strong>을 감시합니다. CI가 새 이미지를 푸시한 뒤 Git의 이미지 태그를 갱신해야 배포가 시작됩니다.
+                  </p>
+                  <p>
+                    <strong>변수 주입 시점:</strong> Kustomize나 Helm 차트를 쓰는 경우, Argo CD가 Git에서 파일을 읽어 클러스터에 적용하기 직전에 <code>values.yaml</code>이나 패치를 렌더링해 최종 YAML을 만듭니다.
+                  </p>
+                </div>
+              </details>
             </div>
           )}
 

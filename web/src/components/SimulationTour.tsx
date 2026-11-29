@@ -39,7 +39,7 @@ const MAIN_TOUR_STEPS: TourStepDef[] = [
     placement: 'right',
     requiresLeftRail: true,
     title: '리소스 추가 & 자동 확장 바닥 구역',
-    body: 'Ingress, Service, Deployment로 요청 경로를 구성해 보세요. StatefulSet, Secret, PVC도 같은 팔레트에서 추가할 수 있습니다.',
+    body: 'Ingress → Service → Deployment로 웹·API 요청 경로를 조립하고, DB가 필요하면 StatefulSet · Secret · PVC를 함께 추가해 보세요.',
   },
   {
     id: 'main-editor',

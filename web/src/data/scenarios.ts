@@ -455,7 +455,7 @@ const GITOPS_BOOTSTRAP_SCENARIO: Scenario = {
         labSection: 'gitops',
         highlightNote: 'gitops-up.sh가 클러스터 안에 로컬 Git 서버(:30080)를 띄우고 main 브랜치로 초기 매니페스트를 자동 푸시합니다.',
         description:
-          'Argo CD가 로컬 Git 서버의 overlays/prod 경로를 읽고 클러스터와의 차이(OutOfSync)를 감지합니다.',
+          '외부에서 실행되는 CI 러너와 달리 Argo CD 컨트롤러는 클러스터 내부에서 동작하며, 로컬 Git 서버의 overlays/prod 경로를 Pull 방식으로 읽어 클러스터와의 차이(OutOfSync)를 감지합니다.',
         gitOpsStatus: 'OutOfSync',
         nodes: baseControlNodes('synced', 'out-of-sync'),
         edges: [
@@ -991,7 +991,7 @@ const ROLLING_UPDATE_SCENARIO: Scenario = {
         labSection: 'image-rollout',
         highlightNote: 'Argo CD Application(demo-prod)을 연결해 둔 상태라면 selfHeal이 이미지를 v1.10으로 되돌리므로 먼저 Argo CD Application을 잠시 지우거나(--ignore-not-found) Kubernetes 기본 배포 상태에서 실습하세요.',
         description:
-          '컨테이너 이미지 태그를 v1.10에서 v1.11.0으로 바꾸면 Deployment가 새 ReplicaSet을 만들고 새 Pod가 Ready 될 때까지 기존 Pod를 유지합니다.',
+          '컨테이너 이미지 태그를 v1.10에서 v1.11.0으로 바꾸면 Deployment가 새 ReplicaSet을 만들고 새 Pod가 Ready 될 때까지 기존 Pod를 유지합니다. 실무 GitOps에서는 CI(BuildKit 등)가 새 이미지를 레지스트리(Docker Hub/Harbor)에 푸시한 뒤 Git의 이미지 태그를 올리면 이 롤아웃이 자동으로 시작됩니다.',
         gitOpsStatus: 'Progressing',
         nodes: [
           ...baseControlNodes('synced', 'syncing', {
@@ -1621,6 +1621,7 @@ const KUSTOMIZE_PREVIEW_SCENARIO: Scenario = {
         title: 'Base 매니페스트 + Prod Overlay만 가동 중',
         command: LAB_DEPLOY,
         labSection: 'kubernetes',
+        highlightNote: '원본 YAML(base/)은 그대로 두고 환경별 차이(replicas, host)만 overlays/로 덮어쓰는 방식이 Kustomize입니다. 템플릿 변수(values.yaml)를 쓰는 Helm과 달리 순수 YAML 패치만으로 멀티 환경을 관리할 수 있습니다.',
         description:
           '공통 base/ 매니페스트에 overlays/prod 패치(replicas=2, prod.localhost)만 적용되어 demo-prod 네임스페이스가 운영 중입니다.',
         gitOpsStatus: 'Synced',

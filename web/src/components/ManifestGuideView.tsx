@@ -21,6 +21,7 @@ import { useSimulationStore } from '../store/useSimulationStore'
 import type { ResourceKind } from '../types/topology'
 import { ManifestArchitectureMap } from './ManifestArchitectureMap'
 import { ContainerImageGuide } from './ContainerImageGuide'
+import { EcosystemGuide } from './EcosystemGuide'
 import { NetworkFlowGuide } from './NetworkFlowGuide'
 import { TerminalCommand } from './TerminalCommand'
 import { highlightYamlLine } from './YamlCode'
@@ -82,13 +83,22 @@ export function ManifestGuideView() {
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
               리소스를 선택해 연결 관계를 확인하고, YAML 키를 누르거나 포커스하면 현재 값의 역할을 볼 수 있습니다.
             </p>
-            <button type="button" onClick={() => {
-              const flow = document.getElementById('network-flow')
-              flow?.focus({ preventScroll: true })
-              flow?.scrollIntoView({ block: 'start' })
-            }} className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-green-soft)] underline underline-offset-4">
-              Kubernetes 네트워크 흐름 보기
-            </button>
+            <div className="mt-2 flex flex-wrap gap-4">
+              <button type="button" onClick={() => {
+                const flow = document.getElementById('network-flow')
+                flow?.focus({ preventScroll: true })
+                flow?.scrollIntoView({ block: 'start' })
+              }} className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-green-soft)] underline underline-offset-4">
+                Kubernetes 네트워크 흐름 보기
+              </button>
+              <button type="button" onClick={() => {
+                const eco = document.getElementById('ecosystem-guide')
+                eco?.focus({ preventScroll: true })
+                eco?.scrollIntoView({ block: 'start' })
+              }} className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-blue-soft)] underline underline-offset-4">
+                실무 도구 지도 · YAML/Kustomize/Helm · Compose 매핑 보기
+              </button>
+            </div>
             <div className="font-mono-tech mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ink-secondary)]">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#6ca88e]" />
@@ -212,6 +222,40 @@ export function ManifestGuideView() {
             </div>
 
             {(item.id === 'pod' || item.id === 'deployment') && <ContainerImageGuide />}
+
+            {(item.id === 'configmap' || item.id === 'secret') && (
+              <div className="border-b border-[var(--border-hairline)] px-5 py-3.5 text-xs leading-relaxed">
+                <div className="font-semibold text-[var(--ink-primary)]">ConfigMap vs. Secret 한눈에 비교</div>
+                <div className="mt-2 overflow-hidden rounded border border-[var(--border-hairline)]">
+                  <table className="w-full text-left">
+                    <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-well)] font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                      <tr>
+                        <th className="px-2.5 py-1.5">구분</th>
+                        <th className="px-2.5 py-1.5">ConfigMap</th>
+                        <th className="px-2.5 py-1.5">Secret</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-hairline)] text-[var(--ink-secondary)]">
+                      <tr>
+                        <td className="px-2.5 py-1.5 font-medium text-[var(--ink-primary)]">저장 내용</td>
+                        <td className="px-2.5 py-1.5">포트·로그 레벨·설정 파일</td>
+                        <td className="px-2.5 py-1.5">DB 비밀번호·API 키·TLS</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2.5 py-1.5 font-medium text-[var(--ink-primary)]">주입 방식</td>
+                        <td className="px-2.5 py-1.5">envFrom / ConfigMap 볼륨</td>
+                        <td className="px-2.5 py-1.5">secretRef / Secret 볼륨</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2.5 py-1.5 font-medium text-[var(--ink-primary)]">보안 주의</td>
+                        <td className="px-2.5 py-1.5">일반 텍스트 (민감 정보 금지)</td>
+                        <td className="px-2.5 py-1.5 text-[var(--ink-amber-soft)]">Base64 ≠ 암호화 · Git 평문 커밋 금지</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {/* Interactive Nesting / Layering Visualizer */}
             <div className="border-b border-[var(--border-hairline)] px-5 py-4">
@@ -509,6 +553,8 @@ export function ManifestGuideView() {
         </section>
 
         <div id="network-flow" tabIndex={-1} className="scroll-mt-5"><NetworkFlowGuide /></div>
+
+        <div id="ecosystem-guide" tabIndex={-1} className="scroll-mt-5"><EcosystemGuide /></div>
 
         <section aria-labelledby="infra-checks" className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)]">
           <h2 id="infra-checks" className="font-display px-5 py-3.5 text-base font-semibold">클러스터에서 장애 원인 확인하기</h2>

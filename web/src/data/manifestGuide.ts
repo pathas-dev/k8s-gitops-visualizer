@@ -733,11 +733,11 @@ endpoints:
     accent: '#6ca88e',
     tagline: '클러스터 밖에서 들어오는 HTTP(S) 요청을 도메인(host)과 경로(path)별로 알맞은 내부 Service로 안내하는 L7 관문',
     whyItExists:
-      '서비스마다 클라우드 LoadBalancer를 붙이면 비용과 공인 IP가 폭증합니다. Ingress는 공통 진입점(이 실습에서는 Traefik) 뒤에서 여러 도메인과 경로를 라우팅합니다.',
+      'Ingress 리소스(YAML)는 라우팅 규칙표이고, 실제 트래픽을 받아 분배하는 실행 프로그램이 Ingress Controller(k3d의 Traefik, 또는 NGINX Ingress Controller)입니다. 서비스마다 LoadBalancer를 따로 붙이지 않고 공통 진입점 뒤에서 여러 도메인과 경로를 라우팅합니다.',
     withoutIt:
       '각 Service마다 NodePort나 별도 로드밸런서를 열어야 하고, TLS 인증서 종료나 도메인 기반 분기가 분산됩니다.',
     keyTakeaway:
-      'Ingress 규칙을 적용하려면 컨트롤러가 필요합니다. k3d 실습에서는 K3s에 포함된 Traefik이 처리합니다. Ingress API는 안정 상태로 유지되며, 신규 설계에는 Gateway API가 권장됩니다.',
+      'Ingress 규칙만 작성해서는 동작하지 않으며 클러스터에 Ingress Controller가 떠 있어야 합니다. NGINX를 Ingress Controller로 쓰면 단순 라우팅용 별도 Nginx Pod는 필요 없고, 정적 파일 서빙이나 복잡한 nginx.conf 프록시를 분리할 때만 앱용 Nginx Deployment를 추가합니다. 신규 설계에는 Gateway API도 권장됩니다.',
     controls: ['HTTP L7 라우팅 → Service'],
     controlledBy: ['Ingress Controller (이 실습에서는 Traefik)'],
     relatedScenarioId: 'kustomize-preview',
@@ -856,7 +856,7 @@ spec:
     withoutIt:
       '로그 레벨이나 연결 포트 하나를 바꿀 때마다 매번 앱 소스코드를 고치고 컨테이너 이미지를 새로 빌드해야 합니다.',
     keyTakeaway:
-      '비밀번호·API 키처럼 민감한 정보는 ConfigMap이 아니라 Secret(또는 External Secrets)에 저장해야 합니다.',
+      '일반 설정(포트·로그 레벨·기능 플래그)은 ConfigMap에, 비밀번호·API 키처럼 민감한 정보는 Secret에 분리합니다. 둘 다 envFrom이나 볼륨으로 Pod에 주입할 수 있습니다.',
     controls: ['Deployment envFrom / Volume 주입'],
     controlledBy: ['Argo CD / Kustomize configMapGenerator'],
     relatedScenarioId: 'config-crashloop',
@@ -976,7 +976,7 @@ data:
     tagline: '비밀번호, 토큰과 인증서 등을 Pod에 전달합니다.',
     whyItExists: '민감한 값을 컨테이너 이미지와 워크로드 정의에서 분리하고 RBAC로 읽기 권한을 제어할 수 있습니다.',
     withoutIt: '비밀번호를 이미지나 일반 매니페스트에 직접 넣으면 복사되거나 공유되는 범위가 넓어집니다.',
-    keyTakeaway: 'Base64 값은 원래 평문으로 복원할 수 있습니다. 운영에서는 저장 시 암호화와 최소 권한을 설정하고, 실습에는 아래 예시 값만 사용합니다.',
+    keyTakeaway: 'Secret의 data는 암호화가 아니라 Base64 인코딩이므로 권한이 있으면 평문으로 복원됩니다. 운영 GitOps에서는 평문 Secret을 Git에 직접 커밋하지 말고 Sealed Secrets · External Secrets · SOPS 등으로 암호화·외부 연동하며, 실습에는 예시 값만 사용합니다.',
     controls: ['PostgreSQL envFrom', 'PostgREST secretKeyRef'],
     controlledBy: ['Kubernetes API 접근 권한'],
     relatedScenarioId: WEB_SERVICE_SCENARIO_ID,
@@ -1152,7 +1152,7 @@ spec:
     accent: '#7ca4cc',
     tagline: 'Git 저장소의 특정 경로(Kustomize/Helm)를 클러스터의 특정 네임스페이스와 지속적으로 일치시키는 GitOps 제어 루프',
     whyItExists:
-      'GitOps는 목표 상태를 선언하고 불변 이력을 남기며, 에이전트가 선언을 자동으로 가져와 실제 상태와 계속 조정합니다. Argo CD는 Git에서 렌더링한 상태를 클러스터와 비교하고 동기화 정책에 따라 반영합니다.',
+      'GitOps는 Git을 단일 진실 원천으로 삼는 방법론이고, Argo CD는 이를 K8s에서 구현한 도구입니다(VCS와 Git의 관계). GitLab Runner 같은 외부 CI와 달리 Argo CD 컨트롤러는 클러스터 내부에서 Pull 방식으로 Git과 실제 상태를 계속 비교·동기화합니다.',
     withoutIt:
       '누군가 터미널에서 수동으로 kubectl scale을 쳐도 Git과 실제 상태의 차이를 감지하고 복구하는 절차를 별도로 운영해야 합니다.',
     keyTakeaway:
@@ -1235,7 +1235,7 @@ spec:
         category: '연결 고리',
         required: true,
         what: 'Git 저장소의 브랜치·태그·커밋(또는 HEAD)과 렌더링할 경로를 지정합니다.',
-        why: '폴더 안에 kustomization.yaml이 있으면 Argo CD가 자동으로 kustomize build를 실행해 최종 YAML을 뽑아냅니다.',
+        why: '폴더 안에 kustomization.yaml이나 Helm Chart가 있으면 Argo CD가 클러스터에 적용하기 직전에 kustomize build 또는 helm template(values.yaml 변수 주입)을 렌더링해 최종 YAML을 만듭니다. 기본 Argo CD는 레지스트리(Harbor 등)가 아니라 Git 매니페스트의 변경(예: 이미지 태그)을 감시합니다.',
       },
       {
         id: 'argo-dest',

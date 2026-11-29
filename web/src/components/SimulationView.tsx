@@ -33,17 +33,17 @@ import { SimulationTour } from './SimulationTour'
 import { YamlCode } from './YamlCode'
 import { YamlEditor } from './YamlEditor'
 
-const PALETTE_ITEMS: Array<{ kind: SimResourceKind; label: string; accent: string }> = [
-  { kind: 'ingress', label: 'Ingress', accent: '#6ca88e' },
-  { kind: 'service', label: 'Service', accent: '#6ca88e' },
-  { kind: 'deployment', label: 'Deploy', accent: '#b3a188' },
-  { kind: 'statefulset', label: 'StatefulSet', accent: '#b3a188' },
-  { kind: 'configmap', label: 'ConfigMap', accent: '#b3a188' },
-  { kind: 'secret', label: 'Secret', accent: '#a996c1' },
-  { kind: 'pvc', label: 'PVC', accent: '#a996c1' },
-  { kind: 'hpa', label: 'HPA', accent: '#c89f5d' },
-  { kind: 'pod', label: 'Pod', accent: '#6ca88e' },
-  { kind: 'argocd', label: 'Argo CD', accent: '#7ca4cc' },
+const PALETTE_ITEMS: Array<{ kind: SimResourceKind; label: string; accent: string; hint: string }> = [
+  { kind: 'ingress', label: 'Ingress', accent: '#6ca88e', hint: '외부 도메인·경로 라우팅 규칙 (실제 처리는 Ingress Controller)' },
+  { kind: 'service', label: 'Service', accent: '#6ca88e', hint: 'Pod 앞 고정 내부 주소·로드밸런서 (Docker 네트워크 역할)' },
+  { kind: 'deployment', label: 'Deploy', accent: '#b3a188', hint: '웹·API 같은 무상태 앱 배포 · 자가치유 · 롤링 업데이트' },
+  { kind: 'statefulset', label: 'StatefulSet', accent: '#b3a188', hint: 'DB처럼 재시작 후에도 Pod 이름과 볼륨을 유지하는 워크로드' },
+  { kind: 'configmap', label: 'ConfigMap', accent: '#b3a188', hint: '포트·로그 레벨 등 일반 환경 설정 키-값 저장소' },
+  { kind: 'secret', label: 'Secret', accent: '#a996c1', hint: 'DB 비밀번호·API 키 등 민감 정보 보관 (Base64 인코딩)' },
+  { kind: 'pvc', label: 'PVC', accent: '#a996c1', hint: 'DB 등이 Pod 교체 후에도 유지할 영속 저장 공간 요청' },
+  { kind: 'hpa', label: 'HPA', accent: '#c89f5d', hint: 'CPU 등 부하에 따라 Deployment 복제본 수를 자동 증감' },
+  { kind: 'pod', label: 'Pod', accent: '#6ca88e', hint: '컨테이너를 감싸 고유 IP를 부여하는 최소 실행 단위' },
+  { kind: 'argocd', label: 'Argo CD', accent: '#7ca4cc', hint: 'Git 선언과 클러스터 상태를 자동 동기화하는 GitOps 컨트롤러' },
 ]
 
 const HEALTH_STYLE: Record<ResourceHealth, { label: string; dot: string; cls: string }> = {
@@ -373,6 +373,7 @@ export function SimulationView({ lightTheme }: { lightTheme: boolean }) {
               <button
                 key={item.kind}
                 type="button"
+                title={item.hint}
                 onClick={() => addResource(item.kind)}
                 className="flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
