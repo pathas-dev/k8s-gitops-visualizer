@@ -29,7 +29,7 @@ export function ContainerImageGuide() {
       <TerminalCommand label="Docker 웹앱에 요청" command="curl -fsS http://127.0.0.1:18080/" />
       <details className="mt-2">
         <summary className="cursor-pointer py-1 text-xs text-[var(--ink-blue-soft)]">Windows에서 Ubuntu의 localhost 접속이 안 될 때</summary>
-        <TerminalCommand label="PowerShell · Docker 웹앱에 요청" command="curl.exe -fsS http://127.0.0.1:18080/" />
+        <TerminalCommand language="PowerShell" label="Windows에서 Docker 웹앱에 요청" command="curl.exe -fsS http://127.0.0.1:18080/" />
       </details>
 
       <h4 className="mt-4 font-semibold text-[var(--ink-primary)]">Kubernetes에서 이미지 버전 변경</h4>

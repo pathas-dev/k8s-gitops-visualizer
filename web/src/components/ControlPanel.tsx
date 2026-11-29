@@ -329,7 +329,6 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
               key={currentStep.id}
               label={labSection ? '로컬 실습 명령' : activeScenario.category === 'Live' ? '스냅샷 명령' : '터미널 실습 명령'}
               command={currentStep.command}
-              copyable
             />
           </div>
         )}

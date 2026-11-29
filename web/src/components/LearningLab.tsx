@@ -28,6 +28,7 @@ import {
   LAB_WINDOWS_REQUEST,
 } from '../data/localLab'
 import { LAB_CREATE_FILES, LAB_FILES, LAB_GUIDE_URL, downloadLabZip } from '../data/localLabFiles'
+import { CodeBlock } from './CodeBlock'
 import { TerminalCommand } from './TerminalCommand'
 
 export type LabPlatform = 'macos' | 'windows'
@@ -68,6 +69,13 @@ export function saveLabPreference(key: 'platform' | 'workspace', value: string) 
 
 const LINK = 'font-medium text-[var(--ink-blue-soft)] underline underline-offset-4'
 
+const LAB_FILE_LANGUAGES = {
+  yaml: 'YAML',
+  sh: 'Shell',
+  mjs: 'JavaScript',
+  md: 'Markdown',
+} as const
+
 function ExerciseStep({
   index,
   title,
@@ -92,7 +100,7 @@ function ExerciseStep({
           {note && <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{note}</p>}
         </div>
       </div>
-      <TerminalCommand label={title} command={command} />
+      <TerminalCommand label={title} command={command} showLabel={false} />
       {expected && (
         <p className="mt-2 rounded bg-[var(--bg-well)] px-2.5 py-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
           <strong className="text-[var(--ink-green-soft)]">확인 포인트:</strong> {expected}
@@ -114,6 +122,8 @@ export function LearningEnvBar({
   onChangeWorkspace: (next: LabWorkspaceMode) => void
 }) {
   const [selectedFile, setSelectedFile] = useState('lab/cluster/k3d-config.yaml')
+  const fileLanguage = Object.entries(LAB_FILE_LANGUAGES)
+    .find(([extension]) => selectedFile.endsWith(`.${extension}`))?.[1]
 
   return (
     <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-rail)] p-3 text-sm text-[var(--ink-secondary)] sm:p-4">
@@ -189,7 +199,7 @@ export function LearningEnvBar({
                 ))}
               </select>
             </label>
-            <TerminalCommand key={selectedFile} label={selectedFile} command={LAB_FILES[selectedFile]} collapsible />
+            <CodeBlock key={selectedFile} label={selectedFile} language={fileLanguage} code={LAB_FILES[selectedFile]} collapsible />
           </div>
           <div>
             <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-primary)]">
@@ -251,7 +261,7 @@ export function LearningClusterSetup({
           </summary>
           <div className="mt-2 space-y-2">
             <p>관리자 PowerShell에서 Ubuntu를 설치하고, Docker Desktop Settings → Resources → WSL Integration에서 Ubuntu를 켜세요.</p>
-            <TerminalCommand label="PowerShell · Ubuntu 설치" command="wsl --install -d Ubuntu" />
+            <TerminalCommand language="PowerShell" label="Ubuntu 설치" command="wsl --install -d Ubuntu" />
             <TerminalCommand label="Ubuntu · 필수 패키지 및 Docker 연결 확인" command={`sudo apt update && sudo apt install -y curl ca-certificates git &&\n${LAB_DOCKER_CHECK}`} />
           </div>
         </details>
@@ -389,7 +399,7 @@ export function LearningLabExercise({
               <summary className="cursor-pointer font-medium text-[var(--ink-blue-soft)]">
                 Ubuntu에서 127.0.0.1 접속이 안 될 때 (PowerShell 실행)
               </summary>
-              <TerminalCommand label="PowerShell · 기본 웹앱 요청" command={LAB_WINDOWS_REQUEST} />
+              <TerminalCommand language="PowerShell" label="기본 웹앱 요청" command={LAB_WINDOWS_REQUEST} />
             </details>
           )}
         </div>

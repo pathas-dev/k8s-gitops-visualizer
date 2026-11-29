@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ArrowRight, Layers } from 'lucide-react'
+import { CodeBlock } from './CodeBlock'
 
 type EcosystemTab = 'pipeline' | 'packaging' | 'compose'
 
@@ -59,18 +60,21 @@ const PIPELINE_ROWS = [
 const PACKAGING_CARDS = [
   {
     title: '순수 YAML',
+    language: 'YAML',
     badge: '단순 · 고정값',
     snippet: `spec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - image: app:v1.10`,
     pros: '변환 단계 없이 읽히는 그대로 적용됩니다. 단일 환경이나 소규모 서비스에 가장 직관적입니다.',
   },
   {
     title: 'Kustomize (이 프로젝트)',
+    language: 'YAML',
     badge: '원본 + 패치 오버레이',
     snippet: `# overlays/prod/patch-replicas.yaml\nspec:\n  replicas: 3`,
     pros: '공통 base/ YAML은 그대로 두고 환경별 차이(replicas, host)만 덮어씁니다. 별도 템플릿 문법이 없습니다.',
   },
   {
     title: 'Helm Chart',
+    language: 'Helm',
     badge: '템플릿 + values.yaml',
     snippet: `spec:\n  replicas: {{ .Values.replicaCount }}\n\n# values-prod.yaml\nreplicaCount: 3`,
     pros: '설정을 변수화해 한 패키지로 여러 환경·팀에 재사용하고 차트 버전별로 배포할 때 유리합니다.',
@@ -202,16 +206,14 @@ export function EcosystemGuide() {
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
               {PACKAGING_CARDS.map((card) => (
-                <div key={card.title} className="flex flex-col rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+                <div key={card.title} className="flex min-w-0 flex-col rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{card.title}</h3>
                     <span className="font-mono-tech rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10.5px] text-[var(--ink-blue-soft)]">
                       {card.badge}
                     </span>
                   </div>
-                  <pre className="font-mono-tech mt-2.5 overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-rail)] p-2.5 text-[11.5px] leading-relaxed text-[var(--ink-green-soft)]">
-                    <code>{card.snippet}</code>
-                  </pre>
+                  <CodeBlock code={card.snippet} label={card.title} language={card.language} showLabel={false} />
                   <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">{card.pros}</p>
                 </div>
               ))}

@@ -119,7 +119,7 @@ export function App() {
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
-        (e.target instanceof HTMLElement && e.target.closest('button, a, select, [role=button]'))
+        (e.target instanceof HTMLElement && e.target.closest('button, a, select, pre, [role=button]'))
       ) {
         return
       }
