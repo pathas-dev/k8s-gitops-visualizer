@@ -10,10 +10,9 @@
 
 ### macOS 준비
 
-macOS에 [Homebrew](https://brew.sh/), [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/), [Git](https://git-scm.com/install/mac)을 준비합니다. k3d는 Docker 컨테이너 안에 실습용 Kubernetes 노드를 띄웁니다. Docker Desktop을 켜고 아래 명령을 실행해 버전이 출력되는지 확인합니다.
+macOS에 [Homebrew](https://brew.sh/), [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)을 준비합니다. k3d는 Docker 컨테이너 안에 실습용 Kubernetes 노드를 띄웁니다. Docker Desktop을 켜고 아래 명령을 실행해 버전이 출력되는지 확인합니다.
 
 ```bash
-git --version
 brew --version
 docker info --format 'Docker Server {{.ServerVersion}}'
 kubectl version --client
@@ -37,12 +36,11 @@ curl --version
 4. Ubuntu 터미널에서 다음 명령으로 도구를 준비합니다. `docker info`에 서버 버전이 표시되면 Docker Desktop과 연결된 상태입니다.
 
    ```bash
-   sudo apt update && sudo apt install -y git curl ca-certificates
+   sudo apt update && sudo apt install -y curl ca-certificates
    docker info --format 'Docker Server {{.ServerVersion}}'
-   cd ~
    ```
 
-이제 저장소 복제, 설치 스크립트, `kubectl` 명령을 Ubuntu 터미널에서 실행합니다. Ubuntu에서 `prod.localhost`나 `preview.localhost`에 연결이 안 되면, 해당 요청을 Windows PowerShell에서 실행해 Docker Desktop이 Windows에 공개한 포트로 접속합니다.
+실습 파일 생성, 설치 스크립트, `kubectl` 명령은 Ubuntu 터미널에서 실행합니다. Ubuntu에서 `prod.localhost`나 `preview.localhost`에 연결이 안 되면, 해당 요청을 Windows PowerShell에서 실행해 Docker Desktop이 Windows에 공개한 포트로 접속합니다.
 
 ```powershell
 curl.exe -fsS --resolve prod.localhost:80:127.0.0.1 http://prod.localhost/
@@ -51,14 +49,9 @@ curl.exe -fsS --resolve preview.localhost:80:127.0.0.1 http://preview.localhost/
 
 ### 공통 실습 클러스터 만들기
 
-GitOps 단계에서는 내 원격 저장소에 배포 설정을 올립니다. 처음 시작한다면 [GitHub에서 이 저장소를 포크](https://github.com/pathas-dev/k8s-gitops-visualizer/fork)한 다음, 아래 URL의 `YOUR_USERNAME`을 내 계정 이름으로 바꿔 복제합니다.
+[브라우저 입문 과정](https://k8s-gitops-visualizer.vercel.app/#learn)의 **로컬 실습 준비물 → 실습 파일 만들기**에서 복사한 명령을 터미널에 붙여넣으세요. 홈 디렉터리에 새 실습 폴더가 만들어지고 현재 터미널이 그 폴더로 이동합니다. 저장소 접근 권한이 있다면 기존 작업 폴더에서 같은 실습을 진행할 수 있습니다.
 
-```bash
-git clone https://github.com/YOUR_USERNAME/k8s-gitops-visualizer.git
-cd k8s-gitops-visualizer
-```
-
-터미널에서 저장소 루트에 있는지 `ls lab/scripts`로 확인한 뒤 아래 명령을 실행합니다.
+`ls lab/scripts`로 설치 스크립트가 있는지 확인한 뒤 같은 폴더에서 아래 명령을 실행합니다.
 
 ```bash
 # 1) macOS는 Homebrew 도구 설치, Ubuntu는 k3d와 kubectl 설치
@@ -189,7 +182,17 @@ curl -fsS --max-time 5 --retry 8 --retry-all-errors --retry-delay 1 --retry-max-
 
 ## 4단계: Git으로 배포하고 Argo CD 자동 복구 확인
 
-1. 본인의 Git 원격 저장소에 `lab/gitops/` 매니페스트를 푸시합니다. `lab/gitops/argocd/application-prod.yaml`의 `repoURL`에 그 저장소 주소를 입력합니다. `targetRevision: HEAD`는 원격 기본 브랜치를 가리킵니다. 다른 브랜치에 푸시할 경우 브랜치 이름을 `targetRevision`에 적습니다. 비공개 저장소라면 Argo CD에 자격 증명도 등록합니다.
+1. [Git](https://git-scm.com/install)을 설치하고 본인 계정에 빈 원격 저장소를 만듭니다. 브라우저에서 만든 실습 폴더라면 아래 예시의 원격 URL을 본인 저장소 주소로 바꿔 실행하세요.
+
+   ```bash
+   git init -b main
+   git add lab/gitops/base lab/gitops/overlays
+   git commit -m 'Add lab deployment manifests'
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+   git push -u origin main
+   ```
+
+   기존 작업 폴더를 사용한다면 배포 매니페스트를 본인이 관리하는 원격 저장소에 올리세요. `lab/gitops/argocd/application-prod.yaml`의 `repoURL`에는 그 저장소 주소를 입력합니다. `targetRevision: HEAD`는 원격 기본 브랜치를 가리킵니다. 다른 브랜치를 쓰려면 `targetRevision`에 해당 이름을 적습니다. 비공개 저장소라면 Argo CD에도 읽기 자격 증명을 등록합니다.
 2. Argo CD Application을 적용합니다.
    ```bash
    kubectl --context k3d-k8s-gitops-lab apply -f lab/gitops/argocd/application-prod.yaml
@@ -203,7 +206,7 @@ curl -fsS --max-time 5 --retry 8 --retry-all-errors --retry-delay 1 --retry-max-
    ```
    자동 동기화와 `selfHeal: true`가 활성 상태이므로 Argo CD가 Deployment의 목표 복제본 수를 Git 선언(`replicas: 2`)으로 되돌립니다. ReplicaSet이 실제 Pod 수를 그 목표에 맞춥니다. 복구가 빠르면 Pod 네 개가 모두 준비되기 전에 다시 두 개로 줄어듭니다.
 4. **Git의 목표를 새 값으로 배포**
-   `lab/gitops/overlays/prod/patch-replicas.yaml`에서 `replicas`를 `4`로 바꾸고 이 파일만 커밋합니다. 아래는 내 포크의 `main` 브랜치를 추적하는 일반 Git 작업 복사본의 예입니다. `origin`이 내 포크인지 확인한 다음 푸시합니다.
+   `lab/gitops/overlays/prod/patch-replicas.yaml`에서 `replicas`를 `4`로 바꾸고 이 파일만 커밋합니다. `origin`이 본인의 실습용 원격 저장소인지 확인한 다음 푸시합니다.
 
    ```bash
    git remote get-url origin
@@ -227,10 +230,10 @@ curl -fsS --max-time 5 --retry 8 --retry-all-errors --retry-delay 1 --retry-max-
 
 ## 5단계: 실제 클러스터 상태를 3D 웹앱으로 내보내기
 
-Node.js와 pnpm은 스냅샷을 내보낼 때 필요합니다. 로컬 클러스터가 실행 중일 때 아래 명령을 실행하면 웹의 **시나리오 → 스냅샷 JSON 불러오기**에서 열 수 있는 파일이 생성됩니다.
+스냅샷을 내보낼 때는 Node.js가 필요합니다. 로컬 클러스터가 실행 중일 때 아래 명령을 실행하면 웹의 **시나리오 → 스냅샷 JSON 불러오기**에서 열 수 있는 파일이 생성됩니다.
 
 ```bash
-pnpm lab:export --context k3d-k8s-gitops-lab --namespace demo-prod --out lab/snapshots/live-prod.json
+node lab/scripts/export-snapshot.mjs --context k3d-k8s-gitops-lab --namespace demo-prod --out lab/snapshots/live-prod.json
 ```
 
 스냅샷은 캡처 시점의 네임스페이스 리소스를 보여줍니다. StatefulSet, ConfigMap, PVC와 조회 권한이 있는 경우 EndpointSlice 및 Secret 메타데이터도 포함됩니다. EndpointSlice는 Kubernetes가 관찰한 백엔드 주소와 준비 상태를 보여줍니다. Secret의 `data`와 `stringData`는 제외하지만, ConfigMap이나 매니페스트의 평문 환경 변수는 포함되므로 파일을 공유하기 전에 내용을 확인하세요. Argo CD의 동기화 상태는 4단계의 Application 조회 명령으로 확인합니다.

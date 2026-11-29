@@ -1,4 +1,3 @@
-export const LAB_GUIDE_URL = 'https://github.com/pathas-dev/k8s-gitops-visualizer/blob/main/lab/README.md'
 export const LAB_KUBECTL = 'kubectl --context k3d-k8s-gitops-lab'
 export const LAB_PROD = `${LAB_KUBECTL} -n demo-prod`
 function localRequest(environment: 'prod' | 'preview') {
@@ -15,7 +14,6 @@ export const LAB_NEXT_IMAGE = 'traefik/whoami:v1.11.0'
 export const LAB_DOCKER_CHECK = "docker info --format 'Docker Server {{.ServerVersion}}'"
 
 export const LAB_PREFLIGHT = [
-  'git --version',
   'brew --version',
   LAB_DOCKER_CHECK,
   'kubectl version --client',

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowRight, Network } from 'lucide-react'
-import { LAB_GUIDE_URL, LAB_PROD, LAB_REQUEST } from '../data/localLab'
+import { LAB_PROD, LAB_REQUEST } from '../data/localLab'
+import { LAB_GUIDE_URL } from '../data/localLabFiles'
 import { TerminalCommand } from './TerminalCommand'
 
 const FLOWS = [
@@ -112,7 +113,7 @@ export function NetworkFlowGuide() {
         <details className="mt-3 text-xs text-[var(--ink-secondary)]">
           <summary className="w-fit cursor-pointer rounded text-[var(--ink-green-soft)]">demo-prod 실습 명령</summary>
           <p className="mt-2 leading-relaxed">{flow.prerequisite}</p>
-          <a href={`${LAB_GUIDE_URL}#kubernetes`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[var(--ink-blue-soft)] underline underline-offset-4">로컬 기본 웹앱 배포 방법</a>
+          <a href={LAB_GUIDE_URL} download="k8s-local-lab.md" className="mt-2 inline-block text-[var(--ink-blue-soft)] underline underline-offset-4">로컬 실습 가이드 내려받기</a>
           <TerminalCommand key={flow.id} label={flow.title} command={flow.command} />
         </details>
       </div>

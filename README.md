@@ -57,7 +57,7 @@ pnpm build
 
 ### 2. 로컬 터미널 실습 환경 (`lab/`)
 
-자세한 단계별 실습 가이드는 [`lab/README.md`](./lab/README.md)를 참고하세요. Windows에서는 [WSL 2와 Docker Desktop을 준비](./lab/README.md#windows)한 뒤 아래 명령을 Ubuntu 터미널에서 실행합니다.
+브라우저의 [처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)에서 **로컬 실습 준비물 → 실습 파일 만들기** 명령을 복사하면 저장소 접근 권한 없이도 실습을 시작할 수 있습니다. 아래 명령은 생성된 실습 폴더나 저장소 루트에서 실행합니다. 자세한 절차와 Windows 준비는 [`lab/README.md`](./lab/README.md)에 있습니다.
 
 ```bash
 # 1) 실습 도구 설치 (macOS는 Homebrew, Windows는 WSL 2)
@@ -73,5 +73,5 @@ kubectl --context k3d-k8s-gitops-lab apply -k lab/gitops/overlays/prod
 kubectl --context k3d-k8s-gitops-lab -n demo-prod rollout status deployment/demo-web --timeout=120s
 
 # 4) 실제 리소스를 웹앱에서 열 JSON으로 추출
-pnpm lab:export --context k3d-k8s-gitops-lab --namespace demo-prod --out lab/snapshots/live-prod.json
+node lab/scripts/export-snapshot.mjs --context k3d-k8s-gitops-lab --namespace demo-prod --out lab/snapshots/live-prod.json
 ```

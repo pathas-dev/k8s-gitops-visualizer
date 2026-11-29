@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Box, Check, DoorOpen, Globe, Network, RotateCcw } from 'lucide-react'
-import { LAB_GUIDE_URL } from '../data/localLab'
+import { LAB_GUIDE_URL } from '../data/localLabFiles'
 import {
   buildStarterTemplate,
   reconcileCluster,
@@ -304,7 +304,7 @@ export function LearningView({ active }: { active: boolean }) {
                       자유 실험 열기 <ArrowRight aria-hidden="true" className="size-4" />
                     </button>
                     <button type="button" onClick={() => setActiveView('scenarios')} className={SECONDARY}>시나리오 둘러보기</button>
-                    <a href={LAB_GUIDE_URL} target="_blank" rel="noreferrer" className={SECONDARY}>터미널 실습 가이드</a>
+                    <a href={LAB_GUIDE_URL} download="k8s-local-lab.md" className={SECONDARY}>터미널 실습 가이드 내려받기</a>
                   </div>
                   <p className="mt-2 text-sm text-[var(--ink-secondary)]">터미널 실습에서는 Docker와 k3d로 실제 클러스터를 띄워 같은 흐름을 확인합니다.</p>
                 </div>

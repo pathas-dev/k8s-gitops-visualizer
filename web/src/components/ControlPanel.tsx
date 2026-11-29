@@ -14,7 +14,7 @@ import {
   type CategoryFilter,
 } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
-import { LAB_GUIDE_URL } from '../data/localLab'
+import { LAB_GUIDE_URL } from '../data/localLabFiles'
 import { traceHttpRequest } from '../engine/requestTrace'
 import { RequestTrace } from './RequestTrace'
 import { TerminalCommand } from './TerminalCommand'
@@ -315,8 +315,8 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
         {currentStep.command && (
           <div className="mt-2.5">
             {labSection && (
-              <a href={`${LAB_GUIDE_URL}#${labSection}`} target="_blank" rel="noreferrer" className="text-xs text-[var(--ink-blue-soft)] underline underline-offset-4">
-                로컬 실습 가이드
+              <a href={LAB_GUIDE_URL} download="k8s-local-lab.md" className="text-xs text-[var(--ink-blue-soft)] underline underline-offset-4">
+                로컬 실습 가이드 내려받기
               </a>
             )}
             <TerminalCommand
