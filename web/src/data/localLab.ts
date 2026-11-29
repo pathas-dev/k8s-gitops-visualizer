@@ -15,7 +15,7 @@ export const LAB_NEXT_IMAGE = 'traefik/whoami:v1.11.0'
 export const LAB_DOCKER_CHECK = "docker info --format 'Docker Server {{.ServerVersion}}'"
 
 export const LAB_PREFLIGHT = [
-  'brew --version',
+  'if command -v k3d >/dev/null 2>&1; then k3d version; else brew --version; fi',
   LAB_DOCKER_CHECK,
   'kubectl version --client',
   'curl --version',

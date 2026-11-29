@@ -18,9 +18,10 @@ import { LAB_CREATE_FILES, LAB_FILES, LAB_GUIDE_URL } from '../data/localLabFile
 import { TerminalCommand } from './TerminalCommand'
 
 const PREPARATION = [
-  { name: 'Homebrew', purpose: '실습용 CLI 설치', url: 'https://brew.sh/' },
-  { name: 'Docker Desktop', purpose: '실행한 상태에서 k3d로 클러스터 만들기', url: 'https://docs.docker.com/desktop/setup/install/mac-install/' },
-  { name: 'kubectl', purpose: '클러스터에 명령 보내기', url: 'https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/' },
+  { name: 'Docker Desktop', purpose: '실습용 컨테이너를 실행하는 엔진' },
+  { name: 'k3d', purpose: 'Docker 안에 Kubernetes 클러스터 만들기' },
+  { name: 'kubectl', purpose: '클러스터 상태 조회와 앱 배포' },
+  { name: 'curl', purpose: '웹앱에 HTTP 요청 보내기' },
 ]
 
 const LOCAL_LESSONS = [
@@ -56,8 +57,8 @@ function WindowsLabSetup() {
       <TerminalCommand label="PowerShell · WSL 버전 확인" command="wsl -l -v" />
       <p className="leading-relaxed">Ubuntu의 VERSION이 1이면 PowerShell에서 <code>wsl --set-version Ubuntu 2</code>로 바꿉니다. 목록에 표시된 배포판 이름이 다르면 그 이름을 사용하세요. <a href="https://learn.microsoft.com/ko-kr/windows/wsl/install" target="_blank" rel="noreferrer" className={LINK}>Microsoft WSL 설치 안내</a></p>
       <p className="leading-relaxed"><a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noreferrer" className={LINK}>Docker Desktop for Windows</a>를 설치하고 실행하세요. Settings → General에서 WSL 2 엔진을 사용하고, Resources → WSL Integration에서 Ubuntu를 켭니다. 메뉴가 보이지 않으면 Docker를 Linux 컨테이너 모드로 전환하세요. <a href="https://docs.docker.com/desktop/features/wsl/" target="_blank" rel="noreferrer" className={LINK}>Docker의 WSL 연동 안내</a></p>
-      <p className="leading-relaxed">이제 Ubuntu 터미널에서 아래 명령을 실행하세요. Docker 서버 버전이 보이면 연동이 준비된 상태입니다.</p>
-      <TerminalCommand label="Ubuntu · curl 설치" command="sudo apt update && sudo apt install -y curl ca-certificates" />
+      <p className="leading-relaxed">이제 Ubuntu 터미널에서 curl과 HTTPS 서버를 확인하는 데 쓰는 인증서 묶음을 준비하세요. Docker 서버 버전이 보이면 연동이 준비된 상태입니다.</p>
+      <TerminalCommand label="Ubuntu · curl과 CA 인증서 설치" command="sudo apt update && sudo apt install -y curl ca-certificates" />
       <TerminalCommand label="Ubuntu · Docker 연동 확인" command={LAB_DOCKER_CHECK} />
     </div>
   )
@@ -86,19 +87,19 @@ export function LearningLabSetup() {
             </button>
           ))}
         </div>
+        <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          {PREPARATION.map(({ name, purpose }) => (
+            <div key={name}>
+              <dt className="inline font-medium text-[var(--ink-primary)]">{name}</dt>
+              <dd className="ml-2 inline text-xs">{purpose}</dd>
+            </div>
+          ))}
+        </dl>
         {windows ? <WindowsLabSetup /> : (
           <>
-            <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-              {PREPARATION.map(({ name, purpose, url }) => (
-                <div key={name}>
-                  <dt className="inline"><a href={url} target="_blank" rel="noreferrer" className={LINK}>{name}</a></dt>
-                  <dd className="ml-2 inline text-xs">{purpose}</dd>
-                </div>
-              ))}
-              <div><dt className="inline font-medium text-[var(--ink-primary)]">curl</dt><dd className="ml-2 inline text-xs">웹 요청 보내기 · macOS 기본 도구</dd></div>
-            </dl>
+            <p className="leading-relaxed"><a href="https://docs.docker.com/desktop/setup/install/mac-install/" target="_blank" rel="noreferrer" className={LINK}>Docker Desktop</a>을 실행하고 <a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/" target="_blank" rel="noreferrer" className={LINK}>kubectl</a>을 준비하세요. k3d가 없으면 아래 설치 스크립트에서 쓸 <a href="https://brew.sh/" target="_blank" rel="noreferrer" className={LINK}>Homebrew</a>도 준비하세요. curl은 macOS 기본 도구입니다.</p>
             <TerminalCommand label="설치와 Docker 실행 상태 점검" command={LAB_PREFLIGHT} />
-            <p className="leading-relaxed">각 명령에 버전이 나오면 준비된 상태입니다. Docker 서버 버전이 나오면 Docker 엔진도 실행 중입니다.</p>
+            <p className="leading-relaxed">Docker 서버 버전이 나오면 Docker 엔진이 실행 중입니다.</p>
           </>
         )}
         <p className="leading-relaxed">{windows ? '아래 명령을 복사해 Ubuntu 터미널에 붙여넣으세요.' : '아래 명령을 복사해 macOS 터미널에 붙여넣으세요.'} 홈 디렉터리에 실습 파일을 만들고 새 폴더로 이동합니다. 출력된 경로를 보관하면 다른 터미널에서도 같은 폴더를 열 수 있습니다.</p>
@@ -119,7 +120,8 @@ export function LearningLabSetup() {
             <TerminalCommand key={selectedFile} label={selectedFile} copyLabel={`${selectedFile} 내용 복사`} command={LAB_FILES[selectedFile]} />
           </div>
         </details>
-        <p className="leading-relaxed">같은 터미널에서 클러스터를 만드세요. 로컬 포트 80, 443, 5050이 비어 있어야 합니다. 노드 세 개가 Ready가 되면 기본 웹앱을 배포합니다.</p>
+        <p className="leading-relaxed">같은 터미널에서 실행하세요. 설치 스크립트는 {windows ? 'k3d와 kubectl 중 없는 도구만' : 'k3d가 없을 때만'} 설치합니다. 클러스터를 만든 뒤 Git의 배포 설정을 적용하는 Argo CD를 클러스터 안에 설치합니다.</p>
+        <p className="leading-relaxed">로컬 포트 80, 443, 5050이 비어 있어야 합니다. 노드 세 개가 Ready가 되면 기본 웹앱을 배포합니다.</p>
         <TerminalCommand label="실습 클러스터 만들기" command={LAB_BOOTSTRAP} />
         <TerminalCommand label="기본 웹앱 배포" command={LAB_DEPLOY} />
         {windows && (

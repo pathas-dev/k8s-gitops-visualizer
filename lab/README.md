@@ -1,6 +1,6 @@
 # 로컬 Kubernetes · GitOps 실습 가이드 (터미널 전용)
 
-터미널에서 `kubectl`과 `curl`로 Kubernetes와 GitOps 핵심 원리를 실습합니다. 리소스 상태를 둘러볼 때는 `k9s`도 사용할 수 있습니다.
+터미널에서 `kubectl`과 `curl`로 Kubernetes와 GitOps 핵심 원리를 실습합니다. 리소스 상태를 터미널 UI로 둘러보고 싶다면 `k9s`를 선택해서 사용할 수 있습니다.
 
 [브라우저 입문 과정](https://k8s-gitops-visualizer.vercel.app/#learn)에서 보낸 웹 요청, Pod 교체, 복제본 수 변경을 실제 클러스터에서 다시 관찰할 수 있습니다. 여기서는 `traefik/whoami` 공개 이미지를 사용합니다. 응답의 `Hostname`으로 어느 Pod가 응답했는지 확인합니다.
 
@@ -8,24 +8,36 @@
 
 ## 1단계: 도구 설치 및 클러스터 부트스트랩
 
+| 도구 | 실습에서 하는 일 | 준비 방법 |
+| --- | --- | --- |
+| Docker Desktop | Kubernetes 노드를 담을 컨테이너를 실행합니다. | 실습 전에 실행합니다. |
+| `k3d` | Docker 안에 경량 Kubernetes 배포판인 k3s를 띄워 실습 클러스터를 만들고 정리합니다. | 없으면 `install-tools.sh`가 설치합니다. |
+| `kubectl` | 클러스터에 앱을 배포하고 상태를 조회합니다. | macOS에서 미리 준비합니다. Ubuntu에서는 없을 때 스크립트가 설치합니다. |
+| `curl` | 웹앱으로 HTTP 요청을 보내고 응답을 확인합니다. | macOS 기본 도구입니다. Ubuntu에서는 아래 명령으로 준비합니다. |
+| Homebrew | macOS용 패키지 관리자입니다. | macOS에서 스크립트로 `k3d`를 설치할 때 사용합니다. |
+| Kustomize | 공통 YAML에 prod와 preview의 설정 차이를 반영합니다. | `kubectl apply -k`에 내장되어 있습니다. |
+| Argo CD | Git에 저장한 배포 설정을 클러스터에 반영합니다. | `cluster-up.sh`가 클러스터 안에 설치합니다. |
+| Git | 실습에서 배포 설정의 변경을 기록하고 원격 저장소에 올립니다. | 4단계에서 GitOps 동기화를 실습할 때 사용합니다. |
+| Node.js | 클러스터 상태를 JSON 스냅샷으로 내보내는 스크립트를 실행합니다. | 5단계에서 스냅샷을 만들 때 사용합니다. |
+
 ### macOS 준비
 
-macOS에 [Homebrew](https://brew.sh/), [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)을 준비합니다. k3d는 Docker 컨테이너 안에 실습용 Kubernetes 노드를 띄웁니다. Docker Desktop을 켜고 아래 명령을 실행해 버전이 출력되는지 확인합니다.
+[Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/)을 실행하고 [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)을 준비합니다. `k3d`가 없다면 설치 스크립트에서 쓸 [Homebrew](https://brew.sh/)도 준비합니다. 아래 명령으로 도구를 확인합니다.
 
 ```bash
-brew --version
+if command -v k3d >/dev/null 2>&1; then k3d version; else brew --version; fi
 docker info --format 'Docker Server {{.ServerVersion}}'
 kubectl version --client
 curl --version
 ```
 
-`Docker Server` 버전은 Docker 엔진이 실행 중이라는 뜻입니다. `curl`은 macOS 기본 명령으로 웹 요청을 보냅니다.
+`Docker Server` 버전은 Docker 엔진이 실행 중이라는 뜻입니다. mise로 `k3d`를 설치했다면 `mise exec k3d@5.9.0 -- bash`로 연 셸에서 아래 실습 명령을 실행할 수 있습니다.
 
 <a id="windows"></a>
 
 ### Windows 준비 (WSL 2 + Ubuntu)
 
-1. 관리자 PowerShell에서 Ubuntu를 설치합니다. 재시작 안내가 나오면 재부팅하고 Ubuntu를 열어 Linux 사용자 이름과 비밀번호를 설정합니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
+1. WSL 2는 Windows에서 Linux 실습 환경을 실행합니다. 관리자 PowerShell에서 Ubuntu를 설치합니다. 재시작 안내가 나오면 재부팅하고 Ubuntu를 열어 Linux 사용자 이름과 비밀번호를 설정합니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
 
    ```powershell
    wsl --install -d Ubuntu
@@ -33,7 +45,7 @@ curl --version
 
 2. PowerShell에서 `wsl -l -v`를 실행해 Ubuntu의 `VERSION`이 `2`인지 확인합니다. `1`이면 `wsl --set-version Ubuntu 2`를 실행합니다. 목록의 배포판 이름이 다르면 그 이름을 사용하세요.
 3. [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)를 실행하고 Settings → General에서 WSL 2 엔진을 사용합니다. Resources → WSL Integration에서 Ubuntu를 켜고 적용합니다. 이 메뉴가 보이지 않으면 Linux 컨테이너 모드로 전환하세요. [Docker의 WSL 연동 안내](https://docs.docker.com/desktop/features/wsl/)
-4. Ubuntu 터미널에서 다음 명령으로 도구를 준비합니다. `docker info`에 서버 버전이 표시되면 Docker Desktop과 연결된 상태입니다.
+4. Ubuntu 터미널에서 `curl`과 HTTPS 접속에 필요한 CA 인증서 묶음을 준비합니다. `docker info`에 서버 버전이 표시되면 Docker Desktop과 연결된 상태입니다.
 
    ```bash
    sudo apt update && sudo apt install -y curl ca-certificates
@@ -54,7 +66,7 @@ curl.exe -fsS --resolve preview.localhost:80:127.0.0.1 http://preview.localhost/
 `ls lab/scripts`로 설치 스크립트가 있는지 확인한 뒤 같은 폴더에서 아래 명령을 실행합니다.
 
 ```bash
-# 1) macOS는 Homebrew 도구 설치, Ubuntu는 k3d와 kubectl 설치
+# 1) 빠진 도구 설치 (macOS는 k3d, Ubuntu는 k3d와 kubectl)
 ./lab/scripts/install-tools.sh
 
 # 2) k3d 클러스터(server 1 + agent 2) 생성 및 Argo CD 설치

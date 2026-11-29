@@ -60,7 +60,7 @@ pnpm build
 브라우저의 [처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)에서 **로컬 실습 준비물 → 실습 파일 만들기** 명령을 복사하면 저장소 접근 권한 없이도 실습을 시작할 수 있습니다. 아래 명령은 생성된 실습 폴더나 저장소 루트에서 실행합니다. 자세한 절차와 Windows 준비는 [`lab/README.md`](./lab/README.md)에 있습니다.
 
 ```bash
-# 1) 실습 도구 설치 (macOS는 Homebrew, Windows는 WSL 2)
+# 1) 빠진 도구 설치 (macOS는 k3d, Windows의 Ubuntu는 k3d와 kubectl)
 ./lab/scripts/install-tools.sh
 
 # 2) k3d 클러스터 생성 및 클러스터에 Argo CD 설치

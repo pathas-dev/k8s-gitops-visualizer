@@ -59,8 +59,11 @@ require_tools docker
 
 case "$(uname -s)" in
   Darwin)
-    require_tools kubectl brew
-    brew install k3d helm argocd k9s
+    require_tools kubectl
+    if ! command -v k3d >/dev/null 2>&1; then
+      require_tools brew
+      brew install k3d
+    fi
     ;;
   Linux)
     if ! command -v k3d >/dev/null 2>&1 || ! command -v kubectl >/dev/null 2>&1; then
@@ -74,8 +77,3 @@ echo "=== 설치 완료 버전 확인 ==="
 docker --version
 k3d version
 kubectl version --client
-if [[ "$(uname -s)" == Darwin ]]; then
-  helm version --short
-  argocd version --client --short
-  k9s version --short
-fi
