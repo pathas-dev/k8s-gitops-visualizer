@@ -188,7 +188,7 @@ export const useClusterStore = create<ClusterStoreState>((set, get) => ({
     reference: true,
     labels: true,
   },
-  topologyView: typeof window !== 'undefined' && window.matchMedia('(width < 40rem)').matches ? '2d' : '3d',
+  topologyView: typeof window !== 'undefined' && window.matchMedia('(width < 40rem), (pointer: coarse)').matches ? '2d' : '3d',
   cameraPreset: 'iso',
   cameraNonce: 0,
   leftOpen: typeof window !== 'undefined' && window.matchMedia(WIDE_TOPOLOGY).matches,

@@ -17,6 +17,7 @@ import {
   type CategoryFilter,
 } from '../store/useClusterStore'
 import { useSimulationStore } from '../store/useSimulationStore'
+import { LAB_GUIDE_URL } from '../data/scenarios'
 import { traceHttpRequest } from '../engine/requestTrace'
 import { RequestTrace } from './RequestTrace'
 
@@ -321,29 +322,38 @@ export function ControlPanel({ dockRef }: { dockRef: Ref<HTMLElement> }) {
         </p>
 
         {currentStep.command && (
-          <div className="well-surface mt-2.5 flex items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2">
-            <div className="font-mono-tech flex min-w-0 items-center gap-2 text-xs text-[var(--ink-green-soft)]">
-              <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-              <code className="overflow-x-auto whitespace-nowrap">{currentStep.command}</code>
+          <div className="mt-2.5">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--ink-secondary)]">
+              {currentStep.labSection && activeScenario.category !== 'Live' ? (
+                <a href={`${LAB_GUIDE_URL}#${currentStep.labSection}`} target="_blank" rel="noreferrer" className="text-[var(--ink-blue-soft)] underline underline-offset-4">
+                  로컬 실습 가이드
+                </a>
+              ) : <span>{activeScenario.category === 'Live' ? '스냅샷 명령' : '재생용 명령 예시'}</span>}
             </div>
-            <button
-              type="button"
-              onClick={handleCopyCommand}
-              className="flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11px] text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
-              title="명령어 복사"
-            >
-              {cmdCopied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
-                  <span className="text-[var(--ink-green-soft)]">복사됨</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">복사</span>
-                </>
-              )}
-            </button>
+            <div className="well-surface flex items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-3 py-2">
+              <div className="font-mono-tech flex min-w-0 items-center gap-2 text-xs text-[var(--ink-green-soft)]">
+                <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                <code className="overflow-x-auto whitespace-nowrap">{currentStep.command}</code>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCommand}
+                className="flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11px] text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] cursor-pointer"
+                title="명령어 복사"
+              >
+                {cmdCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[var(--ink-green)]" />
+                    <span className="text-[var(--ink-green-soft)]">복사됨</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">복사</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         )}
 

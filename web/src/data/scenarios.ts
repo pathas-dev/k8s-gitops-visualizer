@@ -1,6 +1,8 @@
 import { WEB_SERVICE_SCENARIO } from './webServiceScenario.ts'
 import type { ClusterEdge, ClusterNode, ResourceHealth, Scenario } from '../types/topology'
 
+export const LAB_GUIDE_URL = 'https://github.com/pathas-dev/k8s-gitops-visualizer/blob/main/lab/README.md'
+
 const YAML_GIT_COMMIT = `# gitops/overlays/prod/kustomization.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -413,6 +415,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         id: 'boot-1',
         title: 'Git 저장소에 매니페스트 커밋 & Argo CD 등록',
         command: 'kubectl apply -f lab/gitops/argocd/application-prod.yaml',
+        labSection: 'gitops',
         description:
           '아직 demo-prod 네임스페이스에는 아무 리소스도 없습니다. Argo CD가 Git의 overlay 설정을 읽고 클러스터와의 차이(OutOfSync)를 감지합니다.',
         gitOpsStatus: 'OutOfSync',
@@ -429,7 +432,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'boot-2',
         title: 'Argo CD가 Ingress · Service · Deployment 적용',
-        command: 'argocd app sync demo-prod && argocd app get demo-prod',
+        command: 'kubectl get application demo-prod -n argocd -w',
+        labSection: 'gitops',
         description:
           'Argo CD가 Kubernetes API 서버에 선언형 YAML을 적용합니다. Ingress, Service, Deployment가 먼저 생성되며 Deployment는 ReplicaSet을 만듭니다.',
         gitOpsStatus: 'Progressing',
@@ -495,7 +499,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'boot-3',
         title: 'Pod 2개 ReadinessProbe 통과 & Synced 완료',
-        command: 'curl -sI http://prod.localhost/healthz',
+        command: 'curl -fsS http://prod.localhost/',
+        labSection: 'gitops',
         description:
           '2개의 Pod가 k3d 워커 노드에 스케줄링되어 /healthz 프로브를 통과했습니다. 이제 Service가 트래픽을 분산하고 GitOps 상태가 Synced로 수렴합니다.',
         gitOpsStatus: 'Synced',
@@ -545,6 +550,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         id: 'heal-1',
         title: '정상 운영 상태 (2/2 Ready)',
         command: 'kubectl get pods -n demo-prod -o wide',
+        labSection: 'kubernetes',
         description:
           '2개의 Pod가 모두 정상 응답하며 Ingress와 Service가 양쪽 Pod로 균등하게 HTTP 트래픽을 전달하는 상태입니다.',
         gitOpsStatus: 'Synced',
@@ -581,7 +587,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'heal-2',
         title: 'Pod 1개 강제 삭제 (장애 발생 및 트래픽 우회)',
-        command: 'kubectl delete pod demo-web-7f9c8b4d-m4p1z -n demo-prod',
+        command: `kubectl delete pod -n demo-prod "$(kubectl get pod -n demo-prod -l app=demo-web -o jsonpath='{.items[0].metadata.name}')"`,
+        labSection: 'kubernetes',
         description:
           'm4p1z Pod가 Terminating 상태가 되자 EndpointSlice의 해당 엔드포인트가 종료 중으로 표시됩니다. 일반적으로 새 요청은 남은 Ready Pod로 가며, 기존 연결이 어떻게 종료되는지는 데이터 플레인과 앱에 따라 달라집니다.',
         gitOpsStatus: 'Degraded',
@@ -669,6 +676,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         id: 'heal-3',
         title: '신규 Pod 스케줄링 & 자가치유 완료',
         command: 'kubectl get events -n demo-prod --sort-by=.lastTimestamp',
+        labSection: 'kubernetes',
         description:
           'ReplicaSet이 새로 만든 q8v7n Pod가 ReadinessProbe를 통과해 Service에 편입되었습니다. 별도 개입 없이 2/2 정상 상태로 자가치유되었습니다.',
         gitOpsStatus: 'Synced',
@@ -717,6 +725,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         id: 'drift-1',
         title: '터미널에서 수동으로 replicas=4 스케일 변경 (Drift 발생)',
         command: 'kubectl scale deployment/demo-web -n demo-prod --replicas=4',
+        labSection: 'gitops',
         description:
           '누군가 Git 커밋 없이 kubectl로 직접 replicas를 4로 올렸습니다. Pod 4개가 뜨지만 Git(replicas=2)과 불일치하므로 Argo CD는 즉시 OutOfSync를 표시합니다.',
         gitOpsStatus: 'OutOfSync',
@@ -902,7 +911,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'drift-3',
         title: 'Git 단일 진실 원천(Single Source of Truth) 복원 완료',
-        command: 'kubectl get deploy -n demo-prod && argocd app get demo-prod',
+        command: 'kubectl get deployment demo-web -n demo-prod && kubectl get application demo-prod -n argocd',
+        labSection: 'gitops',
         description:
           '클러스터가 Git 저장소의 선언(replicas=2)과 100% 일치하는 Synced 상태로 복구되었습니다. 진정한 변경은 반드시 Git 커밋으로만 반영됩니다.',
         gitOpsStatus: 'Synced',
@@ -1554,6 +1564,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
         id: 'kus-1',
         title: 'Base 매니페스트 + Prod Overlay만 가동 중',
         command: 'kubectl apply -k lab/gitops/overlays/prod',
+        labSection: 'kubernetes',
         description:
           '공통 base/ 매니페스트에 overlays/prod 패치(replicas=2, prod.localhost)만 적용되어 demo-prod 네임스페이스가 운영 중입니다.',
         gitOpsStatus: 'Synced',
@@ -1625,7 +1636,8 @@ const LEARNING_SCENARIOS: Scenario[] = [
       {
         id: 'kus-2',
         title: 'PR 오픈 → overlays/preview 네임스페이스 병렬 배포',
-        command: 'kubectl apply -k lab/gitops/overlays/preview && curl -s http://preview.localhost',
+        command: 'kubectl apply -k lab/gitops/overlays/preview',
+        labSection: 'preview',
         description:
           '같은 base를 사용하면서 Preview 호스트와 네임스페이스를 따로 설정합니다. 네임스페이스 분리만으로 Pod 간 네트워크 접근을 제한하지는 않습니다.',
         gitOpsStatus: 'Synced',
@@ -1842,7 +1854,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
   {
     id: 'hpa-autoscale',
     title: 'HPA 트래픽 급증 오토스케일링',
-    subtitle: '평균 CPU 목표 60%를 기준으로 확장과 안정화 축소를 시뮬레이션합니다. 실제 HPA는 메트릭 API가 필요합니다.',
+    subtitle: 'CPU에 따라 확장과 축소를 재생합니다. 로컬 기본 실습에서 재현하려면 Metrics Server와 HPA를 추가해야 합니다.',
     badge: 'HPA Scale',
     category: 'Scaling',
     difficulty: 'Intermediate',
@@ -2047,7 +2059,7 @@ const LEARNING_SCENARIOS: Scenario[] = [
   {
     id: 'canary-release',
     title: 'Canary 점진 배포 (90/10 → 100%)',
-    subtitle: 'HTTPRoute의 첫 규칙으로 Stable·Canary의 가중치 분할을 재생합니다. 실제 배포에는 Gateway API와 demo-gateway 구성이 필요합니다.',
+    subtitle: 'HTTPRoute의 가중치 분할을 재생합니다. 터미널에서 재현하려면 Gateway API와 별도 Canary 오버레이를 준비해야 합니다.',
     badge: 'Canary',
     category: 'Release',
     difficulty: 'Advanced',

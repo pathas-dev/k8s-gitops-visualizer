@@ -31,6 +31,8 @@
 
 ## 빠른 시작
 
+[웹에서 처음 배우기](https://k8s-gitops-visualizer.vercel.app/#learn)를 열면 브라우저에서 요청 전송, Pod 복구, 복제본 변경, GitOps 동기화를 차례로 실습할 수 있습니다. [로컬 실습 가이드](./lab/README.md)는 같은 개념을 실제 클러스터에서 이어서 확인하는 과정입니다.
+
 ### 1. 3D 시각화 웹앱 실행 & Vercel 배포
 
 ```bash

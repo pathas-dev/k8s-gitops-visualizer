@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Box, Check, DoorOpen, Globe, Network, RotateCcw } from 'lucide-react'
+import { LAB_GUIDE_URL } from '../data/scenarios'
 import {
   buildStarterTemplate,
   reconcileCluster,
@@ -185,7 +186,7 @@ export function LearningView({ active }: { active: boolean }) {
               <p className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--ink-sand-soft)]">
                 Deployment <ArrowRight aria-hidden="true" className="size-4" /> ReplicaSet <ArrowRight aria-hidden="true" className="size-4" /> Pod
               </p>
-              <p className="mt-2 text-sm text-[var(--ink-secondary)]">Deployment가 목표를 정하고, ReplicaSet이 그 수만큼 Pod를 유지합니다.</p>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">클러스터는 앱을 실행하는 한 대 이상의 컴퓨터입니다. 그 안에서 Deployment가 목표를 정하고 ReplicaSet이 그 수만큼 Pod를 유지합니다.</p>
             </div>
           )}
 
@@ -289,9 +290,14 @@ export function LearningView({ active }: { active: boolean }) {
               {allCorrect && (
                 <div className="mt-4">
                   <p role="status" className="font-semibold text-[var(--ink-green-soft)]">입문 과정을 마쳤습니다.</p>
-                  <button type="button" onClick={() => setActiveView('simulation')} className={`mt-3 ${PRIMARY}`}>
-                    자유 실험 열기 <ArrowRight aria-hidden="true" className="size-4" />
-                  </button>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setActiveView('simulation')} className={PRIMARY}>
+                      자유 실험 열기 <ArrowRight aria-hidden="true" className="size-4" />
+                    </button>
+                    <button type="button" onClick={() => setActiveView('scenarios')} className={SECONDARY}>시나리오 둘러보기</button>
+                    <a href={LAB_GUIDE_URL} target="_blank" rel="noreferrer" className={SECONDARY}>터미널 실습 가이드</a>
+                  </div>
+                  <p className="mt-2 text-sm text-[var(--ink-secondary)]">터미널 실습에서는 Docker와 k3d로 실제 클러스터를 띄워 같은 흐름을 확인합니다.</p>
                 </div>
               )}
             </>
